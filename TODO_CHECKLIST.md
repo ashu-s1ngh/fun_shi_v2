@@ -1,6 +1,6 @@
 # TODO checklist: desktop cat companion
 
-Spec: `CAT_COMPANION.md`. One item per turn, in order. Each item is
+Spec: `CAT_COMPANION.md`. The owner's rules: `PREFERENCES.md`. One item per turn, in order. Each item is
 self-contained: why, files, steps, tests, done-when.
 
 Rules for every item:
@@ -66,7 +66,7 @@ Rules for every item:
     here, so it is only checked as text (line endings, every jump has a
     label, it waits before closing). First real run is by the owner.
 
-- [ ] **2. Sprite format and the idle animation**
+- [x] **2. Sprite format and the idle animation** (done 2026-11-28)
   - Why: every later item needs something to show.
   - Files: `deskcat/sprites.py`, `tests/test_sprites.py`.
   - Steps: define a frame as 32 rows of 32 characters, one character per pixel,
@@ -79,26 +79,96 @@ Rules for every item:
     twice gives the original; `to_rgba` length is 32*32*4 and `.` is alpha 0;
     no palette colour has an alpha other than 0 or 255.
   - Done when: tests pass and the frames read as a cat when printed.
+  - Done: `deskcat/sprites.py` has `SIZE`, `CLEAR`, `ORANGE_TABBY` (7
+    colours), `mirror`, `to_rgba` and `IDLE` (tail right, eyes shut, tail
+    left around the standing pose). A frame is a tuple of 32 strings. The
+    frames were drawn to a picture and looked at: they read as a cat. 31
+    tests pass.
+  - Also fixed: `run_cat.command` is stored in the last commit without its
+    "can be run" mark, which failed a launcher test; it is set again in the
+    working folder (see 5b: it lasts only once committed).
 
-- [ ] **3. Remaining v1 sprites**
-  - Why: v1 needs walk, sit, sleep, dragged, fall and land.
+- **3. Remaining v1 sprites** (split on 2026-11-28 into 3a, 3b and 3c: 18
+  frames in five poses were too much for one turn)
+  - Rules for all three: all art faces right. Where a frame differs from the
+    standing pose `_STAND` in a few rows only, build it with `_with_rows`.
+    Every animation goes into the `ANIMATIONS` table in `deskcat/sprites.py`
+    (name, frames, frames per second, loops or not); the format checks in
+    `tests/test_sprites.py` then cover its frames with no further change,
+    and `V1_FRAME_COUNTS` there holds the frame counts from spec section 3.
+    Look at each new pose as a picture before calling it done.
+
+- [x] **3a. Walk frames and the animation table** (done 2026-11-28)
+  - Why: walking is the first movement, and the table is what item 4 reads.
   - Files: `deskcat/sprites.py`, `tests/test_sprites.py`.
-  - Steps: add walk (6), sit (2), sleep (4), dragged (2), fall and land (4) and
-    an `ANIMATIONS` table: name, frames, frames per second, loops or not.
-  - Tests: the table holds exactly the six v1 names with the frame counts from
-    spec section 3; the format checks from item 2 run over all of them.
-  - Done when: tests pass.
+  - Done: `WALK` (6 frames; only the lower legs, rows 28 to 31, differ from
+    standing; the outer and inner leg pairs take turns on the ground),
+    `Animation(frames, fps, loops)` and `ANIMATIONS` with `idle` (2 fps,
+    loops) and `walk` (8 fps, loops). Looked at as a picture: it reads as
+    walking. 57 tests pass.
 
-- [ ] **4. Animation player**
+- [x] **3b. Sit and sleep frames** (done 2026-11-28)
+  - Why: sitting is the click reaction and part of idle; sleep is the nap.
+  - Files: `deskcat/sprites.py`, `tests/test_sprites.py`.
+  - Steps: draw sit (2 frames: sitting upright, then the same with a small
+    change such as a tail flick or blink) and sleep (4 frames: curled or
+    lying, breathing by moving the back one pixel, with a "zzz" that grows).
+    Both are new poses, so each needs its own base frame; feet or belly on
+    the bottom row. Add `sit` and `sleep` to `ANIMATIONS`, both looping.
+  - Tests: both stand on the bottom row and loop; the checks that run over
+    the whole table pass.
+  - Done when: tests pass and both poses read as a cat when looked at.
+  - Done: `SIT` (2 frames: sitting upright, tail on the ground; the tail tip
+    lifts in the second) and `SLEEP` (4 frames: lying with eyes shut, the
+    back rises on frames 2 and 4, a "zzz" grows from nothing to three
+    letters), both in `ANIMATIONS` at 1 frame a second, looping. Looked at
+    as pictures on a light and a dark background. 83 tests pass.
+  - Carried forward: the "zzz" reads backwards when mirrored, so item 8
+    shows sleep facing right only (written into item 8).
+
+- [x] **3c. Dragged, fall and land frames** (done 2026-11-28)
+  - Why: needed for picking the cat up and dropping it.
+  - Files: `deskcat/sprites.py`, `tests/test_sprites.py`.
+  - Steps: draw dragged (2 frames: dangling by the scruff, legs swinging)
+    and fall and land (4 frames). Add `dragged` (loops) and `fall` to
+    `ANIMATIONS`. A fall lasts as long as the drop is high, so decide here
+    how the 4 frames split between "in the air" and "landing" and write the
+    answer into items 4 and 8, which have to play it.
+  - Tests: the table holds exactly the six v1 names (change the count test
+    from "each name is a v1 name" to "the names are exactly the six"); the
+    checks that run over the whole table pass.
+  - Done when: tests pass and both poses read as a cat when looked at.
+  - Done: `DRAGGED` (2 frames: hanging by the scruff seen from the front,
+    legs and tail swing left then right), `FALL` (2 frames: standing body,
+    wide eyes, legs thrown out, feet off the bottom row) and `LAND` (2
+    frames: squashed flat with eyes shut, then almost standing). Looked at
+    as pictures on a light and a dark background. 110 tests pass.
+  - Decided: the spec's "fall and land, 4 frames" is two table entries, so
+    the table has seven names, not six: `fall` loops for as long as the cat
+    is in the air, `land` plays once on touching the ground. Written into
+    items 4 and 8 and the spec table.
+  - All v1 art is now drawn: 22 frames.
+
+- [x] **4. Animation player** (done 2026-11-28)
   - Why: turns elapsed time into "which frame is showing".
   - Files: `deskcat/animation.py`, `tests/test_animation.py`.
   - Steps: `Player.play(name)`, `Player.advance(seconds)`, `Player.frame`,
     `Player.finished` (one-shots stop on the last frame), `facing` left or right.
+    Read frames, speed and looping from `ANIMATIONS` in `deskcat/sprites.py`.
+    `land` is the only one-shot in v1; every other animation loops.
+    `Player.frame` gives the frame already mirrored when facing left.
   - Tests: looping wraps; a one-shot stops and reports finished; a large time
     step skips frames correctly; playing the current animation does not restart it.
   - Done when: tests pass.
+  - Done: `deskcat/animation.py` with `Player(name="idle")`, `play`,
+    `advance`, `frame`, `finished`, `name`, `facing` (`LEFT` or `RIGHT`).
+    Time going backwards is ignored; an unknown name or side is refused and
+    changes nothing. 124 tests pass.
+  - For item 8: `play` with the name already playing does nothing, also for
+    a finished `land`. The cat always goes fall, land, idle, so this never
+    blocks a second landing.
 
-- [ ] **5. Energy need**
+- [x] **5. Energy need** (done 2026-11-28)
   - Why: drives the sleep and wake cycle (spec section 6, v1 part).
   - Files: `deskcat/needs.py`, `tests/test_needs.py`.
   - Steps: `Energy` value 0 to 100; falls while awake, rises while asleep, both
@@ -109,6 +179,54 @@ Rules for every item:
     raises energy by the exact expected amount; a long absence gives 100;
     a negative absence (clock moved back) changes nothing.
   - Done when: tests pass.
+  - Done: `deskcat/needs.py` with `Energy(value=100)`, `tick(seconds,
+    asleep)`, `catch_up(seconds_away)` and a checked `value`. Falls 2 a
+    minute awake, rises 10 a minute asleep (guesses until the cat is on
+    screen). Anything that is not a real number is refused as a value.
+
+- [x] **5b. Blind review of everything built so far, and its fixes** (done 2026-11-28)
+  - Why: asked for an agent that knows nothing about the project to look
+    for errors and bugs. It was given the folder, the test command and the
+    hard rules only. 12 findings; each was re-run before it was accepted.
+  - Files: `deskcat/animation.py`, `deskcat/needs.py`, `deskcat/sprites.py`,
+    `pytest.ini`, `tests/test_animation.py`, `tests/test_needs.py`,
+    `tests/test_sprites.py`, `tests/test_package.py`, the walkthrough.
+  - Fixed in code: the player no longer breaks on a huge or endless time
+    step, no longer drifts a tick late after about 22 minutes of one
+    animation, and refuses a missing name or an animation with no frames or
+    no speed; energy checks a value set later the same way as a first one
+    and takes a huge time step; a row number that is not in the frame is
+    refused when drawing; walk, fall and land now run at 10 frames a second
+    and dragged at 5, so no frame is held twice as long as the next.
+  - Fixed in tests: idle and dragged art now have content checks; the
+    "no window libraries" check also reads the source, so an import hidden
+    inside a function is caught; pytest keeps captured output in memory
+    (`--capture=sys` in `pytest.ini`), because its default opened two temp
+    files outside the repo before our own setup could run.
+  - Fixed in the walkthrough: macOS and Windows, not macOS only; the cause
+    of the lost "can be run" mark; the speeds. Table in its section 10.
+  - Not fixed here: the three launcher findings, which are item 5c.
+  - Open for the owner: `run_cat.command` is stored in the last commit
+    without its "can be run" mark. It is set in the working folder, but
+    that only lasts once it is committed, which is the owner's call.
+  - Done: 156 tests pass.
+
+- [ ] **5c. Launcher fixes from the review**
+  - Why: three findings from 5b that are about the launchers, kept apart
+    because the `.bat` cannot be run here and each change needs care.
+  - Files: `run_cat.command`, `run_cat.bat`, `tests/test_launcher.py`.
+  - Steps: (1) both launchers take "the `.venv` Python exists" to mean
+    "setup finished", so a failed install is never retried: write a marker
+    file inside `.venv` only after the install succeeds, and run the setup
+    whenever the marker is missing. (2) Both say "3.11 or newer" and check
+    nothing: check the version before making `.venv` and say so plainly.
+    (3) `run_cat.bat` uses `if errorlevel 1`, which is false for a negative
+    exit code, so a hard crash is reported as success: compare
+    `%errorlevel%` with 0 instead. (4) `test_launcher_can_be_double_clicked`
+    needs `bash`: skip it where there is none.
+  - Tests: text checks for each of the four; `bash -n` still passes.
+  - Done when: tests pass. The `.bat` stays unchecked on a real Windows PC
+    until the owner runs it.
 
 - [ ] **6. Brain: idle, wander, sleep**
   - Why: decides what the cat does next.
@@ -141,7 +259,12 @@ Rules for every item:
 - [ ] **8. Cat: tie brain, world, energy and animation together**
   - Why: one `Cat.tick(seconds, now)` that the app can call.
   - Files: `deskcat/cat.py`, `tests/test_cat.py`.
-  - Steps: map state to animation (idle or sit, walk, sleep, dragged, fall);
+  - Steps: map state to animation (idle or sit, walk, sleep, dragged, fall,
+    land): play `fall` while the cat is above the ground, `land` once when
+    the world reports the landing, and go to idle when the player says
+    `land` has finished;
+    sleep is always shown facing right, because its "zzz" reads backwards
+    when mirrored;
     `pick_up()`, `drop(x, y)`, `nap()`, `poke()` (wakes a sleeping cat;
     otherwise switches between sitting and standing, which is the v1 click
     reaction and needs no new art).
@@ -188,7 +311,9 @@ Rules for every item:
     start; make `run_cat.command` start the cat without a Terminal window
     staying open and without the closing "press any key" (detach, or a small
     `.app` wrapper). Accessory app (no Dock icon); at start, load the saved state and
-    call `catch_up` with the time since it was saved; a timer at 10 fps calls
+    call `catch_up` with the time since it was saved; a timer at 10 fps (the
+    animation speeds in `deskcat/sprites.py` are chosen to divide 10, and a
+    test holds them to it; change both together) calls
     `Cat.tick`, pushes the frame and position to the window, drops to 1 fps
     while asleep; reads the visible screen frame for the world bounds; saves
     on quit and every minute.

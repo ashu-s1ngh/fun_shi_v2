@@ -1,3 +1,4 @@
+import ast
 import os
 import subprocess
 import sys
@@ -18,9 +19,28 @@ for path in sorted((root / "deskcat").rglob("*.py")):
     if "macos" in parts or "windows" in parts or parts[-1] == "__main__":
         continue
     importlib.import_module(".".join(p for p in parts if p != "__init__"))
-banned = ("AppKit", "objc", "Foundation", "tkinter", "_tkinter", "ctypes")
+banned = ("AppKit", "objc", "Foundation", "tkinter", "_tkinter", "ctypes", "_ctypes", "winreg", "msvcrt")
 print(",".join(m for m in banned if m in sys.modules))
 """
+
+BANNED_IN_LOGIC = {"AppKit", "objc", "Foundation", "tkinter", "_tkinter", "ctypes", "_ctypes", "winreg", "msvcrt"}
+
+
+def banned_imports_written_in(root):
+    """Every banned import statement in the logic, also inside a function."""
+    found = []
+    for path in sorted((root / "deskcat").rglob("*.py")):
+        parts = path.relative_to(root).parts
+        if "macos" in parts or "windows" in parts:
+            continue
+        for node in ast.walk(ast.parse(path.read_text())):
+            names = []
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names = [node.module]
+            found += [f"{path.name}: {name}" for name in names if name.split(".")[0] in BANNED_IN_LOGIC]
+    return found
 
 
 def frameworks_loaded_by(root):
@@ -58,3 +78,13 @@ def test_the_framework_check_catches_an_offending_module(tmp_path):
 
     (package / "brain.py").write_text("import AppKit\n")
     assert "AppKit" in frameworks_loaded_by(tmp_path)
+
+
+def test_no_logic_module_names_a_window_library_even_inside_a_function(tmp_path):
+    assert banned_imports_written_in(REPO_ROOT) == []
+
+    package = tmp_path / "deskcat"
+    (package / "macos").mkdir(parents=True)
+    (package / "macos" / "window.py").write_text("import AppKit\n")
+    (package / "brain.py").write_text("def late():\n    from tkinter import Tk\n    import ctypes.util\n")
+    assert banned_imports_written_in(tmp_path) == ["brain.py: tkinter", "brain.py: ctypes.util"]

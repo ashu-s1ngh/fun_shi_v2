@@ -1,0 +1,360 @@
+"""Cat art as text grids: one character per pixel, coloured by a palette."""
+
+from typing import NamedTuple
+
+SIZE = 32
+CLEAR = "."
+
+# Alpha is 0 or 255 only: the Windows window can make just one colour clear.
+ORANGE_TABBY = {
+    CLEAR: (0, 0, 0, 0),
+    "k": (74, 44, 30, 255),  # outline
+    "o": (240, 150, 60, 255),  # fur
+    "d": (200, 105, 35, 255),  # stripes
+    "w": (255, 240, 220, 255),  # muzzle, chest, paws
+    "e": (34, 60, 44, 255),  # eyes
+    "p": (245, 150, 160, 255),  # nose, inner ears
+}
+
+
+def mirror(frame):
+    """The same frame facing the other way."""
+    return tuple(row[::-1] for row in frame)
+
+
+def to_rgba(frame, palette):
+    """Flat RGBA bytes, rows from the top, four bytes per pixel."""
+    return bytes(part for row in frame for char in row for part in palette[char])
+
+
+def _with_rows(frame, rows):
+    """A copy of frame with some rows replaced: {row number: new text}."""
+    unknown = sorted(set(rows) - set(range(len(frame))))
+    if unknown:
+        raise ValueError(f"no such rows in the frame: {unknown}")
+    return tuple(rows.get(number, row) for number, row in enumerate(frame))
+
+
+# All art faces right; mirror() gives the left-facing version.
+_STAND = (
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................kk........kk....",
+    "...............kook......kook...",
+    "...............kopokkkkkkopok...",
+    "...............kopoodoodoopok...",
+    "...............koooodoodooook...",
+    "..kk...........kooooooooooook...",
+    ".kook..........koeeooooooeeok...",
+    ".kddk..........koeeooooooeeok...",
+    ".kook..........koooowppwooook...",
+    ".kook..........kooowwwwwwoook...",
+    ".kddk...........koowwkkwwook....",
+    ".kookkkkkkkkkkkkkkkowwwwokk.....",
+    ".koooooodooodooodoowwwwwwok.....",
+    "..kooooodooodooodoowwwwwwok.....",
+    "...koooodooodooodooowwwwwok.....",
+    "....kooooooooooooooowwwwook.....",
+    "....koooooooooooooooooooook.....",
+    "....koooooooooooooooooooook.....",
+    "....koooooooooooooooooooook.....",
+    "....koooooooooooooooooooook.....",
+    "....koooooooooooooooooooook.....",
+    ".....kooooooooooooooooooook.....",
+    ".....kookkkookkkkkkookkkook.....",
+    ".....kook.kook....kook.kook.....",
+    ".....kook.kook....kook.kook.....",
+    ".....kook.kook....kook.kook.....",
+    ".....kwwk.kwwk....kwwk.kwwk.....",
+    ".....kkkk.kkkk....kkkk.kkkk.....",
+)
+
+_TAIL_RIGHT = {
+    9: "...kk..........kooooooooooook...",
+    10: "..kook.........koeeooooooeeok...",
+    11: "..kddk.........koeeooooooeeok...",
+    12: "..kook.........koooowppwooook...",
+}
+_TAIL_LEFT = {
+    9: ".kk............kooooooooooook...",
+    10: "kook...........koeeooooooeeok...",
+    11: "kddk...........koeeooooooeeok...",
+    12: "kook...........koooowppwooook...",
+}
+_EYES_SHUT = {
+    10: ".kook..........kooooooooooook...",
+    11: ".kddk..........kokkooooookkok...",
+}
+
+# Tail sways right, back, left; the eyes close on the way back.
+IDLE = (
+    _STAND,
+    _with_rows(_STAND, _TAIL_RIGHT),
+    _with_rows(_STAND, _EYES_SHUT),
+    _with_rows(_STAND, _TAIL_LEFT),
+)
+
+# Rows 28 to 31 are the lower legs. The outer pair and the inner pair take
+# turns: one pair on the ground sliding back, the other lifted and swinging
+# forward.
+WALK = (
+    _with_rows(_STAND, {
+        28: "......kookook....kook...kook....",
+        29: "......kookwwk....kwwk...kook....",
+        30: "......kwwkkkk....kkkk...kwwk....",
+        31: "......kkkk..............kkkk....",
+    }),
+    _with_rows(_STAND, {
+        28: ".....kook.kook....kook.kook.....",
+        29: ".....kook.kwwk....kwwk.kook.....",
+        30: ".....kwwk.kkkk....kkkk.kwwk.....",
+        31: ".....kkkk..............kkkk.....",
+    }),
+    _with_rows(_STAND, {
+        28: "....kook...kook....kookook......",
+        29: "....kook...kwwk....kwwkook......",
+        30: "....kwwk...kkkk....kkkkwwk......",
+        31: "....kkkk..............kkkk......",
+    }),
+    _with_rows(_STAND, {
+        28: "....kook...kook....kookook......",
+        29: "....kwwk...kook....kookwwk......",
+        30: "....kkkk...kwwk....kwwkkkk......",
+        31: "...........kkkk....kkkk.........",
+    }),
+    _with_rows(_STAND, {
+        28: ".....kook.kook....kook.kook.....",
+        29: ".....kwwk.kook....kook.kwwk.....",
+        30: ".....kkkk.kwwk....kwwk.kkkk.....",
+        31: "..........kkkk....kkkk..........",
+    }),
+    _with_rows(_STAND, {
+        28: "......kookook....kook...kook....",
+        29: "......kwwkook....kook...kwwk....",
+        30: "......kkkkwwk....kwwk...kkkk....",
+        31: ".........kkkk....kkkk...........",
+    }),
+)
+
+_SIT = (
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................kk........kk....",
+    "...............kook......kook...",
+    "...............kopokkkkkkopok...",
+    "...............kopoodoodoopok...",
+    "...............koooodoodooook...",
+    "...............kooooooooooook...",
+    "...............koeeooooooeeok...",
+    "...............koeeooooooeeok...",
+    "...............koooowppwooook...",
+    "...............kooowwwwwwoook...",
+    "................koowwkkwwook....",
+    ".............kkkkkkowwwwokk.....",
+    "...........kkoooooowwwwwwok.....",
+    "..........koooooooowwwwwwok.....",
+    ".........kdddooooooowwwwwok.....",
+    "........kooooooooooowwwwook.....",
+    ".......kooooooooooooooooook.....",
+    "......kdddooooooooooooooook.....",
+    "......koooooooooooooooooook.....",
+    ".....kooookkkkkoooooooooook.....",
+    ".....kdddkoooookoooooookook.....",
+    ".....kookoooooookoookookook.....",
+    ".....koooooooooookookookook.....",
+    ".....koooooooooookookookook.....",
+    ".kkkkkoooooooooookookookook.....",
+    "kododooooooooooookookookook.....",
+    "kododoooooookwwwwkookwwkwwk.....",
+    ".kkkkkkkkkkkkkkkkkkkkkkkkkk.....",
+)
+
+_SIT_TAIL_UP = {
+    27: ".kk..koooooooooookookookook.....",
+    28: "kodkkkoooooooooookookookook.....",
+    30: ".kkodoooooookwwwwkookwwkwwk.....",
+    31: "...kkkkkkkkkkkkkkkkkkkkkkkk.....",
+}
+
+# The tail tip lifts off the ground and drops again.
+SIT = (_SIT, _with_rows(_SIT, _SIT_TAIL_UP))
+
+_SLEEP = (
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................kk........kk....",
+    "......kkkkkk...kook......kook...",
+    "....kkooooookk.kopokkkkkkopok...",
+    "...kodoodoodookkopoodoodoopok...",
+    "..koodoodoodoookoooodoodooook...",
+    ".kooodoodoodoookooooooooooook...",
+    ".koooooooooooookooooooooooook...",
+    ".koooooooooooookokkooooookkok...",
+    ".koooooooooooookoooowppwooook...",
+    ".koooooooooooookooowwwwwwoook...",
+    ".kkkkkkkkkkkkkookoowwkkwwook....",
+    ".koodoodoodookoookkowwwwokk.....",
+    ".koodoodoodookoookwwwkkwwwk.....",
+    "..kkkkkkkkkkkkkkkkkkkkkkkkk.....",
+)
+
+# The back rises one pixel; the head stays where it is.
+_BREATHE_IN = {
+    18: "......kkkkkk....kk........kk....",
+    19: "....kkooooookk.kook......kook...",
+    20: "...kodoodoodookkopokkkkkkopok...",
+    21: "..koodoodoodoookopoodoodoopok...",
+    22: ".kooodoodoodoookoooodoodooook...",
+    23: ".koooooooooooookooooooooooook...",
+}
+# Stripe colour, not outline colour: it shows on light and on dark desktops.
+_Z_SMALL = {
+    13: "...........dddd.................",
+    14: ".............d..................",
+    15: "............d...................",
+    16: "...........dddd.................",
+}
+_Z_MEDIUM = {
+    7: "......ddddd.....................",
+    8: ".........d......................",
+    9: "........d.......................",
+    10: ".......d........................",
+    11: "......ddddd.....................",
+}
+_Z_LARGE = {
+    0: "dddddd..........................",
+    1: "....d...........................",
+    2: "...d............................",
+    3: "..d.............................",
+    4: ".d..............................",
+    5: "dddddd..........................",
+}
+
+# One breath every two frames while the "zzz" grows. The letters read
+# backwards when mirrored, so sleep is meant to be shown facing right only.
+SLEEP = (
+    _SLEEP,
+    _with_rows(_SLEEP, {**_BREATHE_IN, **_Z_SMALL}),
+    _with_rows(_SLEEP, {**_Z_SMALL, **_Z_MEDIUM}),
+    _with_rows(_SLEEP, {**_BREATHE_IN, **_Z_SMALL, **_Z_MEDIUM, **_Z_LARGE}),
+)
+
+# Held by the scruff, seen from the front; the legs and tail hang to the left.
+_DRAGGED = (
+    "................................",
+    "..........kk........kk..........",
+    ".........kook......kook.........",
+    ".........kopokkkkkkopok.........",
+    ".........kopoodoodoopok.........",
+    ".........koooodoodooook.........",
+    ".........kooooooooooook.........",
+    ".........koeeooooooeeok.........",
+    ".........koeeooooooeeok.........",
+    ".........koooowppwooook.........",
+    ".........kooowwwwwwoook.........",
+    "..........koowwkkwwook..........",
+    "...........kkowwwwokk...........",
+    ".........kkoowwwwwwookk.........",
+    "........koooowwwwwwooook........",
+    "........kookowwwwwwokook........",
+    "........kookowwwwwwokook........",
+    "........kookowwwwwwokook........",
+    "........kookowwwwwwokook........",
+    "........kwwkowwwwwwokwwk........",
+    "........kkkkowwwwwwokkkk........",
+    "...........koowwwwook...........",
+    "...........koowwwwookkkkk.......",
+    "...........koowwwwoooooook......",
+    "...........kooooooookkkook......",
+    "...........kookkkkook.kook......",
+    "...........kook..kook.kddk......",
+    "..........kook..kook.kook.......",
+    "..........kook..kook.kook.......",
+    "..........kwwk..kwwk.kddk.......",
+    "..........kkkk..kkkk.kook.......",
+    "......................kk........",
+)
+
+_SWING_RIGHT = {
+    27: "............kook..kook.kook.....",
+    28: "............kook..kook.kook.....",
+    29: "............kwwk..kwwk.kddk.....",
+    30: "............kkkk..kkkk.kook.....",
+    31: "........................kk......",
+}
+
+DRAGGED = (_DRAGGED, _with_rows(_DRAGGED, _SWING_RIGHT))
+
+# In the air: eyes wide, legs thrown out, feet off the bottom row.
+FALL = (
+    _with_rows(_STAND, {
+        9: "..kk...........koeeooooooeeok...",
+        27: "....kook.kook......kook.kook....",
+        28: "...kook.kook........kook.kook...",
+        29: "..kwwk.kwwk..........kwwk.kwwk..",
+        30: "..kkkk.kkkk..........kkkk.kkkk..",
+        31: "................................",
+    }),
+    _with_rows(_STAND, {
+        **_TAIL_LEFT,
+        9: ".kk............koeeooooooeeok...",
+        27: ".....kook.kook....kook.kook.....",
+        28: "....kook.kook......kook.kook....",
+        29: "....kwwk.kwwk......kwwk.kwwk....",
+        30: "....kkkk.kkkk......kkkk.kkkk....",
+        31: "................................",
+    }),
+)
+
+
+def _crouched(frame, drop):
+    """The standing frame moved down `drop` rows, its legs shortened to fit."""
+    return (CLEAR * SIZE,) * drop + frame[:27] + frame[27 + drop:]
+
+
+# Hits the ground with legs folded and eyes shut, then is almost up again.
+LAND = (
+    _with_rows(_crouched(_STAND, 3), {13: _EYES_SHUT[10], 14: _EYES_SHUT[11]}),
+    _crouched(_STAND, 1),
+)
+
+
+class Animation(NamedTuple):
+    frames: tuple
+    fps: float
+    loops: bool
+
+
+# Every speed divides 10, the app's ticks a second, so each frame shows for a
+# whole number of ticks and none is shown twice as long as its neighbours.
+ANIMATIONS = {
+    "idle": Animation(IDLE, fps=2, loops=True),
+    "walk": Animation(WALK, fps=10, loops=True),
+    "sit": Animation(SIT, fps=1, loops=True),
+    "sleep": Animation(SLEEP, fps=1, loops=True),
+    "dragged": Animation(DRAGGED, fps=5, loops=True),
+    # "Fall and land" in the spec: fall loops for as long as the drop lasts,
+    # land plays once when the ground is reached.
+    "fall": Animation(FALL, fps=10, loops=True),
+    "land": Animation(LAND, fps=10, loops=False),
+}

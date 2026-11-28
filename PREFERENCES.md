@@ -1,0 +1,94 @@
+# Preferences and rules
+
+Every rule and preference the owner has given for this work, in one place.
+Anyone (person or agent) working in this repo follows them. When the owner
+gives a new one or changes one, this file is updated in the same turn.
+Last updated: 2026-11-28.
+
+## 1. Replies
+
+- Short and plain. Concise explanations, under 5 bullets.
+- No offers of future work ("want me to...?"). Say what was done.
+- End every reply with a short "Next" section naming the next checklist
+  item or step, so the owner does not have to ask.
+- A promise (something to be done later) goes in its own named section at
+  the very end of the reply, never mixed into the body.
+
+## 2. Size of a turn
+
+- One checklist item per turn, and only when the owner says to continue.
+- A task that is too long is never done in one try: split it into small
+  items in `TODO_CHECKLIST.md` and do one per turn.
+- For creative or many-phase work: a full written plan first (every phase,
+  in a Markdown file) and a maintained todo list, before building.
+- On a setup turn: edit no source code, and end the reply with a 3-bullet
+  next-steps list only.
+
+## 3. Tests
+
+- Short, offline, automated tests written with pytest.
+- Anything outside the code is faked: network services, audio, the screen,
+  the mouse, system calls. No real keys, logins, microphones or windows.
+- Run the full pytest suite after every code change.
+
+## 4. Where things live
+
+- Work strictly inside the repo root: read and create nothing outside it.
+  Temp files included (`TMPDIR` points into the repo).
+- No scratch files, stray changes or unrelated edits left behind.
+
+## 5. Living docs
+
+- Kept current at the repo root and updated with every item:
+  `TODO_CHECKLIST.md` (what to build, what is done), `PROJECT_JOURNAL.md`
+  (dated log), `PROJECT_WALKTHROUGH_AND_LESSONS.md` (how it works, why,
+  what was learned). The spec is `CAT_COMPANION.md`.
+
+## 6. History
+
+- Never change history or contaminate it.
+- Git: no amend, rebase, reset, force-push or squash of existing commits.
+  No commits, stashes or branch changes unless the owner asks. Commits are
+  the owner's call.
+- Journals and logs are append only: add entries, never rewrite or delete
+  old ones.
+
+## 7. Decisions
+
+- Design is delegated: do not ask design questions. Decide, write the
+  reason down, get an independent review where it helps, add tests.
+- Rights, publishing, commits and scope stay with the owner.
+- Open decisions are shown all at once in one table: what each means in
+  plain words, the options, and the recommended pick. Not one at a time.
+- Anything that needs the owner's credentials, real hardware or personal
+  details is parked, without asking again, until the owner brings it up.
+
+## 8. Agents
+
+- Never more than two agents, ever. That is a cap on how many exist, not
+  on how many run at once.
+- Start the two once and reuse the same two for all later work; never
+  start a fresh pair.
+- Each has its own role and one task at a time. A task that grows too
+  large is split into todo items, one per agent at a time.
+- Agents follow every rule in this file.
+
+## 9. Background work
+
+- Nothing is left running after a turn: no background commands, monitors,
+  routines or agents.
+- A routine, if asked for, is kept easy to remove.
+- The two agents get no new work until the owner says to continue.
+
+## 10. Online lookups
+
+- Never look up benchmarks or AI model details online, in any form (web
+  search, web pages, docs sites, lookup tools). Agents are told the same.
+- Model choices are the owner's.
+
+## 11. This project
+
+- The cat runs on macOS and Windows: one logic, two thin window layers.
+- A one-click launcher for each: `run_cat.command` and `run_cat.bat`.
+- Later-phase features the owner asked for are in the spec and in the
+  checklist's phase 2 list.

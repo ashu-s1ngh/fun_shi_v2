@@ -38,7 +38,7 @@ versions made by mirroring.
 | Sit | 2 | v1 |
 | Sleep (breathing, "zzz") | 4 | v1 |
 | Dragged (dangling by the scruff) | 2 | v1 |
-| Fall and land | 4 | v1 |
+| Fall (2, loops while in the air) and land (2, plays once) | 4 | v1 |
 | Run | 6 | later |
 | Jump | 5 | later |
 | Groom (lick paw) | 6 | later |
