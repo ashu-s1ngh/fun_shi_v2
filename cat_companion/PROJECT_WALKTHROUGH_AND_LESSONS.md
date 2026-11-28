@@ -7,7 +7,7 @@ Updated with every item.
 
 A small pixel-art cat that lives on the macOS or Windows desktop in its own transparent
 window. Full feature list: `CAT_COMPANION.md`. Work order: `TODO_CHECKLIST.md`.
-History: `PROJECT_JOURNAL.md`. The owner's rules: `PREFERENCES.md`.
+History: `PROJECT_JOURNAL.md`. The owner's rules: `../PREFERENCES.md`.
 
 ## 2. Stack decision
 
@@ -56,7 +56,9 @@ deskcat/            plain Python, no system imports, fully tested
 ```
 
 Only `deskcat/__init__.py`, `deskcat/sprites.py` (all v1 art: 22 frames in 7
-animations), `deskcat/animation.py`, `deskcat/needs.py` and a
+animations), `deskcat/animation.py`, `deskcat/needs.py`, `deskcat/brain.py`,
+`deskcat/world.py`, `deskcat/cat.py`, `deskcat/store.py`,
+`deskcat/macos/window.py`, `deskcat/windows/window.py` and a
 placeholder `deskcat/__main__.py` exist so far; the rest are planned in the
 checklist.
 
@@ -77,7 +79,8 @@ Time and randomness are passed in as arguments, so tests are instant and repeata
 
 Needs macOS or Windows and Python 3.11 or newer (built and checked with 3.15.2
 on macOS; nothing has been run on Windows yet); if
-`python3` is older, name a newer one in the `venv` line.
+`python3` is older, name a newer one in the `venv` line. Run these from
+inside `cat_companion/` (see section 17).
 
 ```bash
 mkdir -p .venv/tmp
@@ -268,3 +271,158 @@ fur pixel without an outline beside it), the walk cycle, `_crouched`, the
 sleep breathing and "zzz", `mirror` and `to_rgba`; the player's looping,
 play-once, facing and unknown-name handling; energy's rates, clamping and
 `catch_up`; both launchers' syntax, line endings and labels.
+
+## 11. Launcher fixes (item 5c, 2026-11-28)
+
+| Decision | Why |
+|---|---|
+| Setup is "done" when `.venv/setup_done` exists, not when the `.venv` Python exists | The Python appears before the install runs, so a first run without internet used to leave a half-made setup that was never tried again. The marker is written on the line after a successful install and nowhere else. |
+| `-m venv` is simply run again when the marker is missing | Making it over an existing `.venv` is harmless and needs no extra branch. |
+| The version is checked by the found Python itself (`sys.version_info < (3, 11)`), before `.venv` is made | No parsing of version text in bash or batch; an old Python is refused before it leaves anything behind. The message shows the version found. |
+| Every check in the `.bat` reads `"%errorlevel%"=="0"` | `if errorlevel 1` means "1 or more", so a crash with a negative exit code looked like success. One spelling throughout, held by a test. |
+| The `.bat` keeps labels and `goto`, no `( )` blocks | Inside a block `%errorlevel%` is read when the block is parsed, before the command ran. A test refuses blocks. |
+| The bash launcher is tested by running a copy in a temp folder with a fake `python3` | A text check shows the lines are there; this shows a failed install really is tried again. The fake keeps it offline and inside the repo. |
+| The bash tests skip on Windows even when `bash` is found | There it may only be the WSL starter, which cannot read Windows paths. |
+| A failed `-m venv` says "Check that the folder is not read-only" in both launchers (item 5d) | The old `.bat` message told the user to install Python 3.11, but by then the version has already passed its check; the bash one gave no hint. |
+
+## 12. Brain decisions (item 6, 2026-11-28)
+
+| Decision | Why |
+|---|---|
+| The brain is given `energy` and `hour` as plain numbers | It needs no `Energy` object and no clock, so every rule can be tested with two numbers. Item 8 turns its clock value into the hour. |
+| "Always" and "never" are rules, not long odds | Below 20 energy, sleep is the only entry in the table. A weight of zero is taken out before the draw, so "never" does not depend on how the generator rounds. Tests use a rigged generator that always takes the first or last choice. |
+| Exactly 20 and exactly 80 fall under the sliding rule | "Below 20" and "above 80" are what the spec says; the edges are tested so they cannot drift. |
+| Wander has a time limit (30 s) and `arrived()` ends it early | The world decides when the cat gets there; the limit is only for a cat that never does. |
+| At most one change per tick; left-over time is dropped | The app ticks every 0.1 s, and a long gap with the app closed is counted as rest by `Energy.catch_up`, so replaying hours of states would be work for nothing. |
+| Inputs are checked on every tick | A bad value is reported at once, not only on the rare tick where a state ends. |
+| Energy above 100 counts as 100 | Otherwise the sleep weight goes below zero at night. Same clamp as `Energy`. |
+| `weights(energy, hour)` is public | The night doubling and the slide are tested on the numbers themselves, not by counting lucky draws. |
+
+## 13. The two agents (2026-11-28)
+
+Two helper agents, and never more: `platform` (the launchers and the macOS
+and Windows window layers) and `logic` (everything plain Python under
+`deskcat/`). Each gets one checklist item at a time and only the files of
+that item, so they can work at the same moment without touching the same
+file. The three docs are written by the main chat after it has read the
+change, run the suite and broken a few things on purpose to see the tests
+fail. Reviews of one agent's work can go to the other, which has not seen
+it. Lesson from the first round: giving each agent the design decisions in
+its brief, and asking it to list every place it departed from them, made
+the result quick to check.
+
+## 14. World decisions (item 7, 2026-11-28)
+
+| Decision | Why |
+|---|---|
+| x grows to the right, y is the height above the ground, in screen points | macOS counts up from the bottom of the screen and Windows down from the top. With the ground at y = 0 the logic never needs to know which, and neither does it know about the Dock or the taskbar; each window layer does that one conversion. |
+| The position is the bottom-left corner of the cat's box | The art has its feet on the bottom row, so y = 0 is "standing on the ground". |
+| The bounds are the values the position itself may take | The caller takes the cat's drawn size off the usable screen area once, so the world needs no sprite size and clamping is two `min`/`max` calls. |
+| A start position outside the bounds is clamped, not refused | A position saved on a bigger screen must still load. |
+| `walk_toward` returns true once the cat is at the target | Item 8 hands that straight to `Brain.arrived()`. It never steps past the target, so the cat does not jitter around it. |
+| Facing turns only when the cat has to move | A cat already at its target keeps looking the way it was. |
+| A cat in the air does not walk | Falling and walking at once would need rules nobody asked for. |
+| `fall` uses the exact formula for each step and keeps its speed between calls | One big tick and many small ones land at the same moment, so nothing depends on how often the app ticks. |
+| The landing is reported by exactly one call to `fall` | Item 8 plays the `land` animation once on that report. Being put on the ground by `move_to` is not a landing. |
+| `move_to` sets the fall speed back to zero | A cat picked up in mid-fall and let go starts its new fall from rest. |
+| The number check is repeated in `world.py` and `brain.py` | Each agent had only its own files in its round. Small enough to leave; a shared helper can come with item 8 if a third copy appears. |
+
+Lesson from the second round: a deliberate break has to break only the rule
+it is about. Taking the speed reset out of `move_to` also stopped a world
+from being made at all, so 13 tests failed and proved nothing about the
+rule; done again narrowly, exactly one test failed.
+
+## 15. Cat decisions (item 8, 2026-11-28)
+
+| Decision | Why |
+|---|---|
+| One order of priority: held, in the air, landing, free | Each tick asks the same four questions from the top, so there is no table of "from this state to that one" to keep right. |
+| The brain waits while the cat is held, in the air or landing | Its timer is about what the cat chooses to do; being carried is not a choice. Clicks and the menu's Sleep are ignored for the same reason. |
+| A tick first spends its time in the animation already showing, then picks the next | A new animation always starts on its first frame, and `land` is seen from first frame to last in full. |
+| An action (`pick_up`, `drop`, `nap`, `poke`) shows at once, not on the next tick | A click should be answered now; while asleep the app ticks once a second. |
+| `sleep` is always shown facing right | Its "zzz" reads backwards when mirrored. |
+| `now` is a local `datetime` | The loop has one anyway for the save file; the cat takes the hour from it and the brain stays free of clocks. |
+| `drag_to(x, y)` was added | While held, the cat's position follows the pointer through the world, so it is clamped to the screen and the loop can push it to the window like any other tick. Without it the window layer would have to move the window itself and fight the loop. |
+| After a walk the cat sits down one time in three; a poke switches sit and stand | The spec's idle is "stand or sit", and the sit art would otherwise be seen only after a click. Sitting is dropped whenever the cat leaves idle. |
+| Dropped exactly on the ground, the cat just stands | No fall, so no landing to play. |
+| Energy for a tick is counted by what was showing before it | The time that passed was spent in that state. |
+
+## 16. macOS window decisions (item 10, 2026-11-28)
+
+| Decision | Why |
+|---|---|
+| `NSPanel` with the non-activating style, not `NSWindow` | A click on it does not bring this app to the front, so the app being typed in keeps the keyboard. |
+| Hide-on-deactivate is switched off | A panel hides while its app is not the active one, and this app never is: the cat would vanish. |
+| On all Spaces, stationary, out of the window cycle | The cat stays put in Mission Control and is not reached by the window-switching keys. |
+| The view wipes itself before drawing | Otherwise the clear parts keep the frame drawn before. |
+| The frame is drawn with interpolation off | Hard pixel edges at 2x; smoothing would blur the art. |
+| `show_frame` does nothing for the frame already shown | Ten ticks a second, and most show the same frame. |
+| `move_to` adds the bottom of the visible screen to y; `bounds()` takes the panel's own size off that screen | This is the one place that turns the logic's "height above the ground" into screen coordinates. Both read the visible frame on every call, so a Dock that moves is followed. |
+| The screen is the one with the menu bar, not the "main" one | "Main" means the screen being typed on, so the cat would jump between monitors. |
+| A test asks the real `AppKit` whether every name and method used exists | A fake accepts any name, so a misspelling would pass every other test. It runs in a child process that only looks names up. |
+
+Unchecked until a real window is seen in item 11: that clicks pass through
+the clear parts, that the panel leaves the keyboard with the app in front,
+how it behaves in Mission Control, and that the drawing looks right. So
+far `window.py` has only been imported under the real PyObjC; no panel has
+been made.
+
+## 17. One folder per project (2026-11-28)
+
+The owner wants more companions and other small projects in this repo, each
+in its own folder. The cat moved from the top of the repo into
+`cat_companion/`, whole: code, tests, launchers, `pytest.ini`, the
+requirements, the spec and the three living docs.
+
+| Decision | Why |
+|---|---|
+| The folder is called `cat_companion` | It matches the spec's name and says what is inside; `deskcat` stays the name of the Python package. Easy to rename. |
+| `PREFERENCES.md` stays at the top | The rules hold for every project. The docs here point to `../PREFERENCES.md`. |
+| Each project has its own `.venv`, `pytest.ini`, requirements and living docs | A project can then be built, tested, copied or thrown away without touching its neighbours. |
+| The top `.gitignore` keeps what every project shares (`.venv/`, caches); `/data/` moved to `cat_companion/.gitignore` | `/data/` is tied to one folder, and that folder is now the cat's. |
+| `.gitattributes` stays at the top | Its line-ending rules for `.bat` and `.command` files go by file name and hold in every folder. |
+| The `.venv` was made again, not moved | A `.venv` remembers the full path it was made in. |
+| The files were moved with a plain move, with nothing staged or committed | Commits are the owner's. Git sees the old paths as removed and the new folder as new until the owner commits; then it shows them as moves. |
+| `REPO_ROOT` in the tests became `PROJECT_ROOT` | It is the project's folder now, not the repo's, and the tests keep temp files inside it. |
+
+Nothing inside the project had to change to keep working: the tests find
+their folder from their own location, and both launchers change into the
+folder they are in. 320 tests passed before the move and after it.
+
+## 18. Save and restore decisions (item 9, 2026-11-28)
+
+| Decision | Why |
+|---|---|
+| Every function takes the path; `DEFAULT_PATH` is only a name for the app to use | Tests never go near the real file, and a second companion can keep its own. It is worked out from the module's own place, not from the folder the app was started in. |
+| `load` never fails on what is in the file | A save file can be cut short by a crash or edited by hand. A cat that will not start because of it is worse than a cat that forgot its name. |
+| Each field is read on its own | One bad value costs one default, not the whole state. |
+| `NaN`, `Infinity` and true/false are not numbers here | Python's `json` reads the first two, and `True` counts as 1; any of them would later poison the energy or the position. |
+| Energy is checked by the cat's own `Energy` class | One rule for what an energy is, clamping included. |
+| Written to `state.json.tmp`, flushed, then moved over the real file | The move is one step for the system, so a crash or a full disk leaves either the old file or the new one, never half of one. |
+| A failed save removes the temp file and raises | The store cannot know whether that matters; the loop decides (item 11a: it must not stop a running cat). |
+| `save` does not change the state it is given | The saved-at time belongs to the file; nothing changes behind the caller's back. |
+| Written as plain ASCII, read as bytes | Any editor and any system reads it back the same; a hand-edited file in another encoding still loads. |
+| `seconds_away` is never negative | A clock set back must not un-rest the cat. |
+| The version is written and not yet acted on | There is one version. The number is there for the day there are two. |
+
+## 19. Windows window decisions (item W1, 2026-11-28)
+
+Nothing here has run on Windows. The decisions are what the code does; that
+Windows then behaves as hoped is unchecked, and the list of what to look for
+is under item W1 in the checklist.
+
+| Decision | Why |
+|---|---|
+| The same class name and the same four methods as the macOS window, held by a test | The loop is written once against "a window". The test reads both source files, so neither system's libraries are needed to run it. |
+| One key colour (`#ff00ff`) is made see-through | It is what a `tkinter` window on Windows offers: one colour, fully clear. This is why the art's alpha is 0 or 255 only. |
+| A half-clear pixel and a solid pixel in the key colour are refused | The first cannot be shown at all; the second would be a hole in the cat. A test runs every frame of every animation through it. |
+| The picture is built at sprite size and enlarged by whole pixels | Hard edges, the same as on macOS. |
+| The image is kept on the object | Tk drops an image nobody holds and then shows nothing. |
+| `move_to` takes the window's top-left corner to `(x, work bottom - y - side)` | Windows counts down from the top; the logic counts up from the ground. This is the one place that converts. |
+| The work area is read through `ctypes` here, on every call | It belongs next to `move_to`, as on macOS, and a taskbar that moves is followed. A failed call raises rather than putting the cat at zero. |
+| The name guard reads tkinter's own source file instead of importing it | This Mac's Python has no working `tkinter`. The file is part of the Python install, outside the project folder; it is only read, as importing it would. |
+
+Lesson: when two layers must offer the same thing, a test that compares
+them by name is cheap, and it already paid off once: it showed that the
+Windows app will need a way to reach its window that the macOS one does not
+have yet (see W1's note for W2 and W3).

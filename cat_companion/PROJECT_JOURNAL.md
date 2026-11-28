@@ -312,3 +312,173 @@ Append only. Newest entry at the bottom.
   into items 4 and 8 (done in 3c). None is open.
 - The unticked items in `TODO_CHECKLIST.md`, including 5c, are the plan,
   not promises; none was started.
+
+## 2026-11-28: new checkout, two agents, items 5c and 6
+
+- New checkout `fun-shi-dev`. Read `PREFERENCES.md` and followed it. Set up
+  `.venv` inside the repo; one launcher test failed until `run_cat.command`
+  got its "can be run" mark back (`chmod +x`, an uncommitted mode change, as
+  in the other checkout). 156 tests passed.
+- Asked to start the agents and give them tasks. Two were started, the only
+  two there will be: `platform` (launchers and, later, the two window
+  layers) and `logic` (the plain-Python cat logic). Each got one item and
+  its own files, so they never edit the same file; the docs stay with the
+  main chat. Both finished; neither is running.
+- Item 5c, by `platform`: marker file `.venv/setup_done` written only after
+  a successful install; Python 3.11 check before `.venv` is made; every
+  check in the `.bat` compares `%errorlevel%` with 0; the bash syntax test
+  skips without a Unix bash. 8 new tests, two of which run a copy of the
+  bash launcher against a fake `python3` in a temp folder.
+- Item 6, by `logic`: `deskcat/brain.py` with idle, wander and sleep, the
+  hard rules for tired and rested cats, `wake()`, `nap()` and `arrived()`.
+  60 new tests.
+- Checked by the main chat, not taken on trust: read both changes, ran the
+  suite, and broke four things on purpose (tired threshold, night doubling,
+  marker written before the install, `.bat` back to `if errorlevel 1`);
+  each failed the suite (6, 5, 2 and 1 tests) and was put back.
+- Found by `platform`, not fixed: the `.bat` message for a failed `.venv`
+  still advises installing Python 3.11. Added as item 5d.
+- Not checked: the `.bat` on real Windows; either launcher with the real
+  installer.
+- Tests: 224 passed. Nothing committed.
+
+## 2026-11-28: items 5d and 7, second round for the two agents
+
+- Asked for `platform` on 5d and `logic` on 7. The same two agents were
+  sent the work; no new one was started. Both finished; neither is running.
+- Item 5d, by `platform`: both launchers now say "Could not create .venv in
+  this folder. Check that the folder is not read-only, then start this
+  again." The item first named only the `.bat`; the bash launcher got the
+  same sentence because its old message gave no hint at all. 3 new tests,
+  one of which runs the bash launcher with a fake `python3` whose `-m venv`
+  fails.
+- Item 7, by `logic`: `deskcat/world.py` with the coordinate rule (x to the
+  right, y the height above the ground), `walk_toward`, `fall`, `move_to`
+  and `set_bounds`. 50 new tests. Walk speed (60 points a second) and
+  gravity (1500) are guesses until the cat is on screen; the tests read the
+  speed from the constant and do not fix its value.
+- Checked by the main chat: read both changes, ran the suite, and broke
+  five things on purpose (walking past the target, the landing never
+  reported, a cat in the air allowed to walk, `move_to` keeping the fall
+  speed, the `.bat` message back to "Install Python 3.11"); each failed
+  the suite (14, 7, 1, 1 and 1 tests) and was put back. A first try at the
+  fall-speed break failed 13 tests for the wrong reason (it also broke
+  making a world at all), so it was done again more narrowly.
+- Not checked: the `.bat` on real Windows; a real read-only folder.
+- Tests: 277 passed. Nothing committed.
+
+## 2026-11-28: items 8 and 10, third round for the two agents
+
+- Asked to continue with items 8 and 10 and to finish any promise left
+  hanging. Promises: went back through the chat; none was open. What was
+  said each round (check the agents' work, run the suite, update the docs)
+  had been done, and the "Next" lists are information, not promises.
+- The same two agents were sent the work; no new one was started. Both
+  finished; neither is running.
+- Item 8, by `logic`: `deskcat/cat.py`, one `Cat.tick(seconds, now)` over
+  brain, world, energy and player, with `pick_up`, `drag_to`, `drop`,
+  `nap`, `poke`, `catch_up` and `set_bounds`. 32 new tests. `drag_to` and
+  the one-in-three sit after a walk were added by the main chat's brief,
+  not by the checklist text; reasons in walkthrough section 15.
+- Item 10, by `platform`: `deskcat/macos/window.py`, `CatWindow` with
+  `show`, `show_frame`, `move_to` and `bounds`. 11 new tests against a
+  fake `AppKit`. It chose the screen with the menu bar over the "main"
+  screen (which is the one being typed on, so the cat would jump between
+  monitors) and wipes the view before each draw; both accepted.
+- Checked by the main chat: read both changes, ran the suite, imported
+  `window.py` once under the real PyObjC in a child process (it loads; no
+  window was made), and broke nine things on purpose: sleep mirrored, no
+  landing, nap while busy, energy never rising in sleep, dragging a cat
+  that is not held, hide-on-deactivate left on, the Dock height left out
+  of `move_to`, a misspelt AppKit name, the non-activating style dropped.
+  Each failed the suite (1, 6, 1, 1, 1, 1, 2, 2 and 1 tests) and was put
+  back.
+- Not checked: anything on a real screen. No window has been opened yet.
+- Notes for items 11, 12 and W1 were added under those items.
+- Tests: 320 passed. Nothing committed.
+
+## 2026-11-28: the cat moves into its own folder
+
+- The owner wants several companions and other small projects in this
+  repo, one folder each, and asked for this whole project to be moved into
+  a folder of its own.
+- Moved everything of the cat's into `cat_companion/` (code, tests,
+  launchers, `pytest.ini`, requirements, spec, checklist, walkthrough and
+  this journal). `PREFERENCES.md`, `.gitattributes` and a shared
+  `.gitignore` stay at the top; `/data/` is now ignored by
+  `cat_companion/.gitignore`. Earlier entries in this journal name paths
+  as they were then, at the top of the repo; they are left as written.
+- Plain move, nothing staged or committed. The old `.venv` was deleted and
+  a new one made inside `cat_companion/`. `REPO_ROOT` in the tests was
+  renamed `PROJECT_ROOT`.
+- `PREFERENCES.md` gained the rule (one folder per project, each with its
+  own `.venv` and living docs); the checklist and walkthrough now point to
+  `../PREFERENCES.md`. Reasons in walkthrough section 17.
+- Tests: 320 passed from inside `cat_companion/`. Nothing committed.
+
+## 2026-11-28: items 9 and W1, fourth round for the two agents
+
+- Asked to continue. The same two agents were sent the work, with the new
+  folder; no new one was started. Both finished; neither is running.
+- Item 9, by `logic`: `deskcat/store.py` with `State`, `load`, `save` and
+  `seconds_away`. 73 new tests. Its own additions, accepted: the first-run
+  date is filled in when missing, `save` leaves the state it is given
+  alone, energy is checked by the `Energy` class, the file is plain ASCII.
+- Item W1, by `platform`: `deskcat/windows/window.py`, the Windows twin of
+  the macOS window, against a fake `tkinter` and a fake Windows call. 18
+  new tests. This Mac's Python has no working `tkinter`, so the guard
+  against misspelt names reads tkinter's own source file (in the Python
+  install, outside the project folder, read only) instead of importing it.
+  Nothing in this item has run on Windows.
+- Checked by the main chat: read both changes, ran the suite, and broke
+  nine things on purpose: the temp file left behind, `NaN` let through, a
+  negative time away, writing straight onto the real file, the Windows y
+  conversion, the see-through setting dropped, a hole-coloured pixel
+  allowed, the wrong work-area constant, a misspelt `tkinter` method. Each
+  failed the suite (2, 4, 1, 7, 2, 1, 2, 1 and 2 tests) and was put back.
+- Item 11 was split into 11a (the loop, plain Python), 11b (macOS app and
+  the real start), 11c (launcher without a Terminal window) and 11d (the
+  owner's first look on a real screen): as one item it was too much for a
+  turn and mixed both agents' files.
+- Not checked: anything on Windows; anything on a real screen.
+- Tests: 411 passed from inside `cat_companion/`. Nothing committed.
+
+## 2026-11-28: background check (third)
+
+- Asked to close and delete any stray background task or automation.
+- Checked: no background command or monitor in this chat; no routine on
+  the account; no stash and no extra worktree; no process started from
+  this repo apart from the Ink session itself; nothing in `.venv/tmp` but
+  pytest's own cache; no `data/` folder and no temp file left by a test.
+- The two agents (`logic`, `platform`) are finished and not running. They
+  remain as finished records so the same two can be reused.
+- One test run was going on the machine at the time; it belongs to
+  another project (`alfred-core`) and another chat, so it was left alone.
+- Nothing needed removing.
+
+## 2026-11-28: closing this chat
+
+- Asked whether any promise was left hanging (none) and then to start
+  finishing up the chat. No new checklist item was started.
+- State at the close: 411 tests pass from inside `cat_companion/`. Done:
+  items 1 to 10 and W1 (with 1b to 1d, 3a to 3c, 5b to 5d). Open, in
+  order: 11a (the loop), 11b (macOS app and the real start), 11c (launcher
+  without a Terminal window), 11d (the owner's first look on a real
+  screen), 12, 13, W2, W3, 14.
+- Next in line: `logic` on 11a and `platform` on 12, which does not need
+  11a. Neither was sent.
+- Nothing is committed. Against the last commit, git shows 21 old paths
+  as deleted, `cat_companion/` as new, and `.gitignore` and
+  `PREFERENCES.md` as changed. Once the owner commits, `run_cat.command`
+  is stored with its "can be run" mark, which settles the open point from
+  item 5b.
+- Still unchecked, all waiting for the owner: anything on a real screen
+  (no window has been opened; item 11d), anything on Windows, and either
+  launcher with a real install.
+- The two agents (`logic`, `platform`) are finished and not running. They
+  live in this chat only: another chat cannot reach them.
+- `PREFERENCES.md` gained three lines the owner's standing rules already
+  held but the file did not say: the "Next" section is information, not a
+  promise; each round names which task goes to which agent; and the two
+  agents' names and roles here.
+- Nothing is running: no background command, monitor or routine.

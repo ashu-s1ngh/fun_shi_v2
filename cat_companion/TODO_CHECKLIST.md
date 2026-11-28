@@ -1,6 +1,7 @@
 # TODO checklist: desktop cat companion
 
-Spec: `CAT_COMPANION.md`. The owner's rules: `PREFERENCES.md`. One item per turn, in order. Each item is
+Spec: `CAT_COMPANION.md`. The owner's rules: `../PREFERENCES.md` (one level up; it holds for every project in the repo).
+This project lives in `cat_companion/`; run every command from inside it. One item per turn, in order. Each item is
 self-contained: why, files, steps, tests, done-when.
 
 Rules for every item:
@@ -211,125 +212,223 @@ Rules for every item:
     that only lasts once it is committed, which is the owner's call.
   - Done: 156 tests pass.
 
-- [ ] **5c. Launcher fixes from the review**
+- [x] **5c. Launcher fixes from the review** (done 2026-11-28, by agent `platform`)
   - Why: three findings from 5b that are about the launchers, kept apart
     because the `.bat` cannot be run here and each change needs care.
   - Files: `run_cat.command`, `run_cat.bat`, `tests/test_launcher.py`.
-  - Steps: (1) both launchers take "the `.venv` Python exists" to mean
-    "setup finished", so a failed install is never retried: write a marker
-    file inside `.venv` only after the install succeeds, and run the setup
-    whenever the marker is missing. (2) Both say "3.11 or newer" and check
-    nothing: check the version before making `.venv` and say so plainly.
-    (3) `run_cat.bat` uses `if errorlevel 1`, which is false for a negative
-    exit code, so a hard crash is reported as success: compare
-    `%errorlevel%` with 0 instead. (4) `test_launcher_can_be_double_clicked`
-    needs `bash`: skip it where there is none.
-  - Tests: text checks for each of the four; `bash -n` still passes.
-  - Done when: tests pass. The `.bat` stays unchecked on a real Windows PC
-    until the owner runs it.
+  - Done: (1) both launchers run the setup whenever `.venv/setup_done` is
+    missing and write that file only after the install worked, so a failed
+    install is tried again on the next start. (2) Both check for Python 3.11
+    or newer before making `.venv` and say which version they found.
+    (3) Every check in `run_cat.bat` now compares `%errorlevel%` with 0, so
+    a hard crash with a negative exit code is reported as a failure; the
+    file still has no `( )` blocks, where that value would be read too
+    early. (4) The bash syntax check is its own test and skips where there
+    is no Unix bash; the checks that need no bash run everywhere.
+  - Tests: a text check for each fix in both launchers, plus two that run a
+    copy of `run_cat.command` in a temp folder with a fake `python3`: a
+    failed install is tried again and the marker appears only after it
+    works; a Python that is too old is refused before `.venv` is made.
+  - Not checked: `run_cat.bat` on a real Windows PC and either launcher with
+    the real installer. Both stay with the owner.
+  - Done: 224 tests pass (with item 6).
 
-- [ ] **6. Brain: idle, wander, sleep**
+- [x] **5d. One stale message in the launchers** (done 2026-11-28, by agent `platform`)
+  - Why: "Could not create .venv. Install Python 3.11 or newer from
+    python.org first." in `run_cat.bat` misled, because the version was
+    already checked on the lines before. Found by `platform` during 5c. The
+    same failure in `run_cat.command` said only "Could not create .venv.".
+  - Files: `run_cat.bat`, `run_cat.command`, `tests/test_launcher.py`.
+  - Done: both now say "Could not create .venv in this folder. Check that
+    the folder is not read-only, then start this again."
+  - Tests: a text check per launcher (the new sentence, no version, no
+    python.org; the `.bat` line has no character that means something to
+    `cmd`), and one that runs the bash launcher with a fake `python3` whose
+    `-m venv` fails: it stops, shows the sentence and installs nothing.
+  - Not checked: the `.bat` on real Windows; a real read-only folder.
+  - Done: 277 tests pass (with item 7).
+
+- [x] **6. Brain: idle, wander, sleep** (done 2026-11-28, by agent `logic`)
   - Why: decides what the cat does next.
   - Files: `deskcat/brain.py`, `tests/test_brain.py`.
-  - Steps: states `idle`, `wander`, `sleep`; each has a duration; when it ends
-    the next is picked by weighted random choice. Hard rules so the edges do
-    not depend on luck: energy below 20 always picks sleep; energy above 80 in
-    daytime (07:00 to 21:00) gives sleep a weight of exactly zero; in between,
-    the sleep weight grows as energy drops and is doubled at night. Wander
-    picks a target x inside given bounds; `wake()` ends sleep at once; `nap()`
-    starts sleep at once (used by the menu).
-  - Tests: over 200 seeds, energy 10 always sleeps and energy 90 at noon never
-    sleeps; wander targets stay inside bounds; sleep lasts 1 to 5 minutes;
-    `wake()` and `nap()` work.
-  - Done when: tests pass.
+  - Done: `Brain(rng)` with `state`, `target_x`, `remaining`;
+    `tick(seconds, energy, hour, bounds)`; `weights(energy, hour)`;
+    `arrived()`, `wake()`, `nap()`. Idle lasts 3 to 10 s, sleep 60 to 300 s,
+    wander at most 30 s or until `arrived()`. Energy below 20 leaves sleep
+    as the only choice; energy above 80 between 07:00 and 21:00 gives sleep
+    a weight of exactly zero, and a zero weight is left out of the draw;
+    otherwise sleep weighs `(100 - energy) / 20`, doubled at night, against
+    2 each for idle and wander. `hour` is a plain number from 0 to below 24,
+    so the brain needs no clock. At most one change per tick.
+  - For item 8: call `arrived()` when the walk reaches `target_x`; a state
+    that ends can be picked again; `nap()` on a sleeping cat starts the
+    sleep over; energy above 100 counts as 100.
+  - Done: 224 tests pass (with item 5c). Decisions in walkthrough section 12.
 
-- [ ] **7. World: ground, walking, falling**
+- [x] **7. World: ground, walking, falling** (done 2026-11-28, by agent `logic`)
   - Why: keeps the cat on screen and standing above the Dock or taskbar.
   - Files: `deskcat/world.py`, `tests/test_world.py`.
-  - Steps: one coordinate rule for the logic: x grows to the right, y is the
-    height above the ground. Each window layer converts to its own screen
-    coordinates (macOS counts up from the bottom, Windows down from the top).
-    `World(bounds)` with the usable screen rectangle; position; `walk_toward(x, seconds)`
-    at a fixed speed with facing; `fall(seconds)` with gravity until the ground;
-    clamp to bounds; `set_bounds` re-clamps when the screen changes.
-  - Tests: walking reaches and stops at the target; never leaves bounds; a drop
-    from height lands exactly on the ground and reports landing once.
-  - Done when: tests pass.
+  - Done: one coordinate rule for the logic: x grows to the right, y is the
+    height above the ground (the ground is y = 0), in screen points; the
+    position is the bottom-left corner of the cat's box. Each window layer
+    converts to its own screen coordinates. `World(bounds, x=None, y=0.0)`
+    with `bounds = (left, right, top)`, the values the position itself may
+    take (the caller takes the cat's own size off the usable screen area
+    first); `x`, `y`, `facing`, `on_ground`, `bounds`, `x_range`;
+    `walk_toward(target_x, seconds)` at 60 points a second, never past the
+    target, true once the cat is there; `fall(seconds)` under gravity, true
+    on the one call that reaches the ground; `move_to(x, y)`;
+    `set_bounds(bounds)` re-clamps when the screen changes.
+  - For item 8: pass `world.x_range` to `Brain.tick`; a cat in the air does
+    not walk; only `fall` reports a landing (`move_to(x, 0)` and a
+    `set_bounds` that flattens the top do not); `walk_toward` with no time
+    passed returns false even at the target. For items 10, 11 and W1: the
+    loop works out the bounds from the usable screen area minus the cat's
+    drawn size, and each window layer adds the Dock or taskbar height.
+  - Done: 277 tests pass (with item 5d). Decisions in walkthrough section 14.
 
-- [ ] **8. Cat: tie brain, world, energy and animation together**
+- [x] **8. Cat: tie brain, world, energy and animation together** (done 2026-11-28, by agent `logic`)
   - Why: one `Cat.tick(seconds, now)` that the app can call.
   - Files: `deskcat/cat.py`, `tests/test_cat.py`.
-  - Steps: map state to animation (idle or sit, walk, sleep, dragged, fall,
-    land): play `fall` while the cat is above the ground, `land` once when
-    the world reports the landing, and go to idle when the player says
-    `land` has finished;
-    sleep is always shown facing right, because its "zzz" reads backwards
-    when mirrored;
-    `pick_up()`, `drop(x, y)`, `nap()`, `poke()` (wakes a sleeping cat;
-    otherwise switches between sitting and standing, which is the v1 click
-    reaction and needs no new art).
-  - Tests: a simulated hour never leaves the screen; picking up shows dragged;
-    dropping falls then lands then goes idle; poke wakes a sleeping cat and
-    toggles sit and stand on an awake one; `nap()` puts it to sleep.
-  - Done when: tests pass.
+  - Done: `Cat(world, rng, energy=100.0)` makes its own brain, energy and
+    player. `tick(seconds, now)` takes `now` as a local `datetime`. In order
+    of priority the cat is held (`dragged`), in the air (`fall`), landing
+    (`land`, once, every frame in full) or free (brain decides: `walk`,
+    `sleep`, or `idle`/`sit`). The brain waits while the cat is held, in
+    the air or landing. `sleep` is always shown facing right. `pick_up()`,
+    `drag_to(x, y)` (new: the cat follows the pointer while held),
+    `drop(x, y)`, `nap()`, `poke()`, `catch_up(seconds_away)`,
+    `set_bounds(bounds)`; read-only `frame`, `animation`, `x`, `y`,
+    `energy`, `asleep`, `held`, `sitting`. After a walk the cat sits down
+    one time in three, since the spec says idle is "stand or sit".
+  - Tests: a simulated hour stays on screen and on the ground; pick up,
+    drag, drop, fall, land, idle; poke and nap, also ignored while busy;
+    facing; energy; the same seed gives the same hour twice.
+  - Done: 320 tests pass (with item 10). Decisions in walkthrough section 15.
 
-- [ ] **9. Save and restore**
+- [x] **9. Save and restore** (done 2026-11-28, by agent `logic`)
   - Why: the same cat comes back after a restart (spec section 10).
   - Files: `deskcat/store.py`, `tests/test_store.py`.
-  - Steps: one JSON file (name, energy, position, first-run date, saved-at
-    time, version); written to a temp file then renamed; a missing or broken
-    file gives defaults. Name is the only setting in v1. Location:
-    `data/state.json` in the repo for now (git-ignored).
-  - Tests (pytest `tmp_path`): round trip; broken JSON gives defaults; wrong
-    types are ignored; write is atomic (no partial file on failure).
-  - Done when: tests pass.
+  - Done: one JSON file (version, name, energy, x, y, first-run date,
+    saved-at time). `State` holds the fields; `load(path, now)` never
+    fails on what is in the file: a missing or broken file gives the
+    defaults, and each field is read on its own, so one bad value falls
+    back to its default while the good ones are kept (`NaN`, `Infinity`,
+    a blank or over-long name, true/false where a number belongs).
+    `save(path, state, now)` writes to `state.json.tmp` beside the file,
+    then moves it over the real one in one step; a failure leaves the old
+    file as it was, removes the temp file and is raised to the caller.
+    `seconds_away(state, now)` is the time since the save, never negative.
+    `DEFAULT_PATH` is `data/state.json` in the project folder
+    (git-ignored); every function takes the path, and no test touches it.
+  - For item 11: keep the loaded `State` for the name and first-run date,
+    and copy `cat.energy`, `cat.x` and `cat.y` into it before each save;
+    `save` raises `OSError` or `ValueError`, and the loop decides what a
+    failed save means for a running cat.
+  - Done: 411 tests pass (with item W1). Decisions in walkthrough section 18.
 
-- [ ] **10. macOS window**
+- [x] **10. macOS window** (done 2026-11-28, by agent `platform`)
   - Why: the first thing visible on screen.
   - Files: `deskcat/macos/__init__.py`, `deskcat/macos/window.py`, `tests/test_macos_window.py`.
-  - Steps: borderless, clear, non-opaque, floating-level `NSPanel` with the
-    non-activating style (a plain `NSWindow` may bring the app to the front
-    when clicked, which would take keyboard focus), on all Spaces, no shadow;
-    a view that draws one RGBA frame scaled 2x without smoothing;
-    `show_frame(rgba)`, `move_to(x, y)`.
-  - Tests: with a fake `AppKit` module in `sys.modules`, the panel is created
-    with the right style, level and flags, and `move_to` sets the frame origin.
-  - Done when: tests pass. Nothing can be launched yet; the first look on a
-    real screen is in item 11.
+  - Done: `CatWindow(size=SIZE, scale=SCALE)`: a borderless, clear,
+    non-opaque, floating-level `NSPanel` with the non-activating style, on
+    all Spaces, no shadow, not hidden when the app is not the active one;
+    a view that wipes, then draws one RGBA frame scaled 2x without
+    smoothing. `show()`, `show_frame(rgba)` (a repeat of the frame already
+    shown costs nothing), `move_to(x, y)` in the logic's coordinates (the
+    ground is the bottom of the visible screen, above the Dock), and
+    `bounds()`, which gives `(left, right, top)` for `World`.
+  - Tests: with a fake `AppKit` in `sys.modules`: style, level and flags;
+    not on screen until `show()`; `move_to` and `bounds()` with a Dock at
+    the bottom and at the left; `show_frame`; the view's drawing. One more
+    test reads `window.py` and asks the real `AppKit`, in a child process
+    that opens nothing, whether every name and method it uses exists.
+  - Not checked: anything on a real screen. No window has been opened;
+    `window.py` has only been imported under the real PyObjC. First look
+    is in item 11.
+  - Done: 320 tests pass (with item 8). Decisions in walkthrough section 16.
 
-- [ ] **11. App loop**
-  - Why: makes the cat move.
-  - Files: `deskcat/loop.py`, `deskcat/macos/app.py`, `deskcat/__main__.py`,
-    `tests/test_loop.py`, `tests/test_macos_app.py`.
-  - Steps: put everything that is not macOS-specific into `deskcat/loop.py`
-    (plain Python: restore, tick, push frame and position to "a window", pick
-    the timer rate, save), so item W2 reuses it. `deskcat/__main__.py` picks
-    the layer from `sys.platform` and says so plainly on a system with no
-    layer yet; until W2 that is the message Windows gets. Replace the
-    placeholder in `deskcat/__main__.py` (it only prints a
-    message, and `tests/test_launcher.py` checks that message) with the real
-    start; make `run_cat.command` start the cat without a Terminal window
-    staying open and without the closing "press any key" (detach, or a small
-    `.app` wrapper). Accessory app (no Dock icon); at start, load the saved state and
-    call `catch_up` with the time since it was saved; a timer at 10 fps (the
-    animation speeds in `deskcat/sprites.py` are chosen to divide 10, and a
-    test holds them to it; change both together) calls
-    `Cat.tick`, pushes the frame and position to the window, drops to 1 fps
-    while asleep; reads the visible screen frame for the world bounds; saves
-    on quit and every minute.
-  - Tests: with fakes, start restores the saved cat and applies the time away;
-    one timer tick moves the window and updates the frame; the sleep rate is
-    used while asleep; quit saves.
-  - Done when: tests pass and, by hand, `python -m deskcat` shows the cat
-    wandering and napping, clicks pass through the transparent parts, clicking
-    the cat does not take typing away from the app in front, and a restart
-    brings the cat back where it was.
+- [ ] **11. App loop** (split 2026-11-28 into 11a to 11d: too much for one turn)
+  - Why: makes the cat move. The parts below are done one at a time; the
+    notes here hold for all of them.
+  - Notes from items 8, 9 and 10: the world bounds come from
+    `CatWindow.bounds()`, not from the loop; ask again when the screen
+    changes and pass them to `Cat.set_bounds`. Make the app before the
+    `CatWindow`. `Cat.tick` wants `now` as a local `datetime`. `Cat.asleep`
+    can turn false between ticks (a poke or a pick-up), so look at the
+    timer rate again after a mouse event. The loop turns `Cat.frame` into
+    bytes with `to_rgba`. Keep the loaded `State` for the name and
+    first-run date and copy `cat.energy`, `cat.x`, `cat.y` into it before
+    each save; `save` can raise.
+
+- [ ] **11a. The loop, in plain Python** (agent `logic`)
+  - Why: everything that is not tied to one system is written once, so the
+    Windows item W2 reuses it.
+  - Files: `deskcat/loop.py`, `tests/test_loop.py`.
+  - Steps: a `Loop` given "a window" (anything with `show`, `show_frame`,
+    `move_to`, `bounds`), a save path, a seeded generator and a clock value.
+    Start: load the saved state, make the world from the window's bounds
+    and the cat from the state, call `catch_up` with the time away, show
+    the window. One tick: `Cat.tick`, turn the frame into bytes, push frame
+    and position to the window. It says which rate the timer should run at
+    (10 a second; 1 a second while asleep; the animation speeds in
+    `deskcat/sprites.py` are chosen to divide 10 and a test holds them to
+    it, change both together). Save on quit and every minute; a failed save
+    must not stop a running cat. A screen change re-reads the bounds.
+  - Tests: with a fake window and `tmp_path`: start restores the saved cat
+    and applies the time away; one tick moves the window and updates the
+    frame; the sleep rate is used while asleep; quit saves; a failed save
+    does not stop the loop.
+  - Done when: tests pass.
+
+- [ ] **11b. macOS app and the real start** (agent `platform`; needs 11a)
+  - Why: the timer and the app object that drive the loop on macOS.
+  - Files: `deskcat/macos/app.py`, `deskcat/__main__.py`,
+    `tests/test_macos_app.py`, `tests/test_launcher.py`.
+  - Steps: accessory app (no Dock icon), made before the `CatWindow`; a
+    timer that calls the loop's tick and follows the rate the loop asks
+    for; save on quit. `deskcat/__main__.py` picks the layer from
+    `sys.platform` and says so plainly on a system with no layer yet; until
+    W2 that is the message Windows gets. This replaces the placeholder in
+    `deskcat/__main__.py` (it only prints a message, and
+    `tests/test_launcher.py` checks that message).
+  - Tests: with a fake `AppKit`: the app is an accessory app; one timer
+    tick reaches the loop; the timer changes rate when the loop asks; quit
+    saves; `__main__` picks the macOS layer on macOS and prints the plain
+    message elsewhere.
+  - Done when: tests pass. Nothing is opened by a test.
+
+- [ ] **11c. Launcher without a Terminal window** (agent `platform`; needs 11b)
+  - Why: a double-click should show the cat and nothing else.
+  - Files: `run_cat.command`, `tests/test_launcher.py`.
+  - Steps: make `run_cat.command` start the cat without a Terminal window
+    staying open and without the closing "press any key" (detach, or a
+    small `.app` wrapper); errors during setup must still be readable.
+  - Tests: text checks, and the fake-`python3` run still passes.
+  - Done when: tests pass.
+
+- [ ] **11d. First look on a real screen** (the owner, by hand)
+  - Why: nothing so far has opened a real window; every claim about how
+    macOS behaves is unchecked until this.
+  - Steps: run `python -m deskcat` (or double-click `run_cat.command`) and
+    look for: the cat wandering and napping; clicks passing through the
+    transparent parts; clicking the cat not taking typing away from the app
+    in front; the cat staying on every Space; a restart bringing the cat
+    back where it was.
+  - Done when: the owner has seen it, and anything that looked wrong is
+    written here as a new item.
 
 - [ ] **12. Drag, drop and click**
   - Why: spec section 5, v1 part.
   - Files: `deskcat/macos/window.py`, `tests/test_macos_window.py`.
   - Steps: mouse down on the cat starts a drag after a small movement, the
     window follows the pointer, mouse up drops; a click without movement pokes.
+  - Notes from items 8 and 10: call `Cat.drag_to(x, y)` on every mouse
+    move while held, so the loop keeps pushing the cat's position to the
+    window as on any tick; `drag_to` and `drop` take the logic's
+    coordinates (bottom-left corner, y above the ground). Anything added to
+    `DeskcatView` must be a real Objective-C method that AppKit calls:
+    PyObjC reads every method name there as an Objective-C one.
   - Tests: fake mouse events call `pick_up`, `drop` and `poke` as expected.
   - Done when: tests pass and it works by hand.
 
@@ -351,22 +450,38 @@ built and tested against a fake `tkinter`, and its hand check is done by the
 owner on a Windows PC. Everything said below about how Windows behaves is
 unchecked until then.
 
-- [ ] **W1. Windows window**
+- [x] **W1. Windows window** (done 2026-11-28, by agent `platform`; never run on Windows)
   - Why: the same cat on a Windows desktop.
   - Files: `deskcat/windows/__init__.py`, `deskcat/windows/window.py`,
     `tests/test_windows_window.py`.
-  - Steps: a `tkinter` window with no border (`overrideredirect`), always on
-    top (`-topmost`), and one key colour made see-through
-    (`-transparentcolor`), which is expected to let clicks through the clear
-    parts; draw the frame into a `PhotoImage` scaled 2x; the same
-    `show_frame(rgba)` and `move_to(x, y)` as the macOS window, converting y
-    from "height above the ground" to Windows screen coordinates. The key
-    colour must be one no palette uses.
-  - Tests: with a fake `tkinter` in `sys.modules`, the window gets the three
-    settings above; `show_frame` paints clear pixels in the key colour;
-    `move_to` sets the expected geometry; a palette containing the key colour
-    is refused.
-  - Done when: tests pass. First look on a real screen is in W2.
+  - Done: `CatWindow(size=SIZE, scale=SCALE)` with the same four methods
+    as the macOS one (`show`, `show_frame`, `move_to`, `bounds`; a test
+    compares the two classes). A `tkinter` window with no border
+    (`overrideredirect`), always on top (`-topmost`), and the key colour
+    `#ff00ff` made see-through (`-transparentcolor`). `show_frame` paints
+    clear pixels in the key colour, enlarges by whole pixels, and refuses
+    a half-clear pixel or a solid pixel in the key colour. `move_to` turns
+    "height above the ground" into Windows screen coordinates from the
+    work area (the screen without the taskbar), read through `ctypes`;
+    `bounds()` gives `(left, right, top)` for `World` from the same area.
+  - Tests: with a fake `tkinter` and a fake Windows call: the three window
+    settings; nothing shown until `show()`; every frame of every animation
+    is accepted with the real palette; geometry and bounds with the
+    taskbar at the bottom, the left and the top; a guard that checks every
+    `tkinter` name used against tkinter's own source (this Mac's Python
+    has no working `tkinter`, so it cannot be imported here).
+  - Not checked, all waiting for a Windows PC: that the key colour is
+    see-through and lets clicks through; always on top, no border, no
+    taskbar button; showing a borderless window after hiding it; the
+    colour text handed to the picture and the option names; whether
+    positions agree on a scaled display and whether the art blurs there;
+    more than one monitor; whether a click takes the keyboard.
+  - For W2 and W3: the Tk window and its label are private, and a test
+    refuses extra public methods on `CatWindow`, so how the app reaches
+    the window for its timer, main loop and mouse events must be decided
+    there (and the macOS side kept the same). A failed work-area call
+    raises `OSError`.
+  - Done: 411 tests pass (with item 9). Decisions in walkthrough section 19.
 
 - [ ] **W2. Windows app loop**
   - Why: makes the cat move on Windows.

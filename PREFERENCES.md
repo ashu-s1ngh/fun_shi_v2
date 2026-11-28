@@ -1,7 +1,8 @@
 # Preferences and rules
 
 Every rule and preference the owner has given for this work, in one place.
-Anyone (person or agent) working in this repo follows them. When the owner
+Anyone (person or agent) working in this repo follows them, in every project
+folder. When the owner
 gives a new one or changes one, this file is updated in the same turn.
 Last updated: 2026-11-28.
 
@@ -10,7 +11,9 @@ Last updated: 2026-11-28.
 - Short and plain. Concise explanations, under 5 bullets.
 - No offers of future work ("want me to...?"). Say what was done.
 - End every reply with a short "Next" section naming the next checklist
-  item or step, so the owner does not have to ask.
+  item or step, so the owner does not have to ask. It is information only:
+  not a promise and not an offer, and nothing in it is started until the
+  owner says so.
 - A promise (something to be done later) goes in its own named section at
   the very end of the reply, never mixed into the body.
 
@@ -33,16 +36,22 @@ Last updated: 2026-11-28.
 
 ## 4. Where things live
 
+- One folder per project at the top of the repo (the cat is in
+  `cat_companion/`). A new companion or small project gets its own folder
+  next to it, holding everything that project needs: code, tests, its own
+  `.venv`, launchers and its own three living docs. This file stays at the
+  top because it holds for all of them.
 - Work strictly inside the repo root: read and create nothing outside it.
-  Temp files included (`TMPDIR` points into the repo).
+  Temp files included (`TMPDIR` points into the project's own `.venv/tmp`).
+- Commands for a project are run from inside its folder.
 - No scratch files, stray changes or unrelated edits left behind.
 
 ## 5. Living docs
 
-- Kept current at the repo root and updated with every item:
+- Kept current in each project's folder and updated with every item:
   `TODO_CHECKLIST.md` (what to build, what is done), `PROJECT_JOURNAL.md`
   (dated log), `PROJECT_WALKTHROUGH_AND_LESSONS.md` (how it works, why,
-  what was learned). The spec is `CAT_COMPANION.md`.
+  what was learned). The cat's spec is `cat_companion/CAT_COMPANION.md`.
 
 ## 6. History
 
@@ -72,6 +81,11 @@ Last updated: 2026-11-28.
 - Each has its own role and one task at a time. A task that grows too
   large is split into todo items, one per agent at a time.
 - Agents follow every rule in this file.
+- Before each round, say in plain words which task goes to which agent,
+  and name each agent's next task at the end of the round's report. That
+  list is information, not a promise.
+- In `cat_companion/` the two are `logic` (the plain-Python cat logic) and
+  `platform` (the launchers and the macOS and Windows window layers).
 
 ## 9. Background work
 
@@ -86,7 +100,7 @@ Last updated: 2026-11-28.
   search, web pages, docs sites, lookup tools). Agents are told the same.
 - Model choices are the owner's.
 
-## 11. This project
+## 11. The cat companion (`cat_companion/`)
 
 - The cat runs on macOS and Windows: one logic, two thin window layers.
 - A one-click launcher for each: `run_cat.command` and `run_cat.bat`.

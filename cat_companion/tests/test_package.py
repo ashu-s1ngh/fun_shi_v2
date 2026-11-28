@@ -7,7 +7,7 @@ from pathlib import Path
 
 import deskcat
 
-from .conftest import REPO_ROOT, TMP_ROOT
+from .conftest import PROJECT_ROOT, TMP_ROOT
 
 # Imports every module under deskcat/ except the two window layers and the
 # launcher, then prints the system and window libraries that got loaded.
@@ -65,7 +65,7 @@ def test_temp_files_stay_inside_the_repo(tmp_path):
 
 
 def test_logic_modules_load_no_window_libraries():
-    assert frameworks_loaded_by(REPO_ROOT) == ""
+    assert frameworks_loaded_by(PROJECT_ROOT) == ""
 
 
 def test_the_framework_check_catches_an_offending_module(tmp_path):
@@ -81,7 +81,7 @@ def test_the_framework_check_catches_an_offending_module(tmp_path):
 
 
 def test_no_logic_module_names_a_window_library_even_inside_a_function(tmp_path):
-    assert banned_imports_written_in(REPO_ROOT) == []
+    assert banned_imports_written_in(PROJECT_ROOT) == []
 
     package = tmp_path / "deskcat"
     (package / "macos").mkdir(parents=True)
