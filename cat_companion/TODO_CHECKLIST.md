@@ -348,6 +348,43 @@ Rules for every item:
     is in item 11.
   - Done: 320 tests pass (with item 8). Decisions in walkthrough section 16.
 
+- [x] **10b. A Mac with no screen must not crash the cat** (done 2026-11-28, by agent `platform`; found while checking item 12)
+  - Why: `_visible_frame()` in `deskcat/macos/window.py` takes
+    `NSScreen.screens()[0]`. With no screen attached that list is empty,
+    and asking for its first entry ends the whole Python process at once
+    ("Fatal error: Array index out of range"), not with a Python error
+    that could be caught. Seen for real in a session without a screen.
+    A laptop with its lid shut or a display being unplugged may give the
+    same empty list for a moment (unchecked).
+  - Files: `deskcat/macos/window.py`, `tests/test_macos_window.py`.
+  - Steps: look at the length of `screens()` before taking the first one;
+    with none, raise `OSError` from `bounds()` and `move_to()` (the loop
+    already keeps the cat running when `screen_changed()` gets an
+    `OSError`, and W1's window raises the same), and make `_pointer()`
+    safe for a mouse event that arrives then. Decide what `Loop.tick`
+    should do when `move_to` raises, and write it under 11b and W2.
+  - Tests: with the fake `AppKit` giving no screens: `bounds()` and
+    `move_to()` raise `OSError`; a mouse event does nothing; with a
+    screen back, everything works again.
+  - Done: `_visible_frame()` counts the screens with `len()` before taking
+    the first one and raises `OSError` when there is none. `bounds()` and
+    `move_to()` let it out, and `move_to` sends nothing to the panel then.
+    A mouse event with no screen makes no call on the hand and raises
+    nothing. What `Loop.tick` does when `move_to` raises: nothing new in
+    the loop; the timer of each system catches `OSError` around
+    `loop.tick` and `loop.refresh` (written under 11b and W2).
+  - Tests: 4 new. The fake's empty screen list allows only `len()`; any
+    other use fails the test outright, because the real one would end the
+    process. One test asks the real AppKit in a child process (no window,
+    no app): with no screen it must get `OSError`, with one a frame.
+  - Not checked: the branch with a real screen has run only on the fake;
+    whether a shut lid or an unplugged display really gives an empty list.
+  - Side effect, said plainly: the crash was produced on purpose twice (once
+    by me when finding it, once by the agent to prove the test). macOS may
+    have written a crash report for each under the user's
+    `Library/Logs/DiagnosticReports`, outside the repo. Not looked at.
+  - Done: 462 tests pass. Decisions in walkthrough section 22.
+
 - [ ] **11. App loop** (split 2026-11-28 into 11a to 11d: too much for one turn)
   - Why: makes the cat move. The parts below are done one at a time; the
     notes here hold for all of them.
@@ -361,7 +398,7 @@ Rules for every item:
     first-run date and copy `cat.energy`, `cat.x`, `cat.y` into it before
     each save; `save` can raise.
 
-- [ ] **11a. The loop, in plain Python** (agent `logic`)
+- [x] **11a. The loop, in plain Python** (done 2026-11-28, by agent `logic`)
   - Why: everything that is not tied to one system is written once, so the
     Windows item W2 reuses it.
   - Files: `deskcat/loop.py`, `tests/test_loop.py`.
@@ -379,9 +416,22 @@ Rules for every item:
     and applies the time away; one tick moves the window and updates the
     frame; the sleep rate is used while asleep; quit saves; a failed save
     does not stop the loop.
-  - Done when: tests pass.
+  - Done: `Loop(window, path, rng)` with `start(now)`, `tick(now)`,
+    `refresh()` (push frame and position, no time passes),
+    `screen_changed()`, `quit(now)` (never raises), and the facts `rate`
+    (10, or 1 asleep, worked out on every read), `cat` (None before
+    `start`), `save_error` and `screen_error` (the last failure, or None).
+    Constants `AWAKE_RATE`, `ASLEEP_RATE`, `SAVE_SECONDS`, `LONGEST_TICK`.
+    Time comes only from the `now` values. A gap of more than 2 seconds
+    between ticks counts as rest and is followed by one ordinary tick. A
+    clock that goes back moves nothing. A failed save is kept in
+    `save_error` and tried again a minute later. Calls in the wrong order
+    do nothing, and a quit before a start never writes the file.
+  - Tests: 30 in `tests/test_loop.py`, with a fake window and `tmp_path`.
+  - Not checked: nothing has run with a real timer or a real window.
+  - Done: 458 tests pass (with item 12). Decisions in walkthrough section 20.
 
-- [ ] **11b. macOS app and the real start** (agent `platform`; needs 11a)
+- [x] **11b. macOS app and the real start** (done 2026-11-28, by agent `platform`; never run with a screen)
   - Why: the timer and the app object that drive the loop on macOS.
   - Files: `deskcat/macos/app.py`, `deskcat/__main__.py`,
     `tests/test_macos_app.py`, `tests/test_launcher.py`.
@@ -392,20 +442,103 @@ Rules for every item:
     W2 that is the message Windows gets. This replaces the placeholder in
     `deskcat/__main__.py` (it only prints a message, and
     `tests/test_launcher.py` checks that message).
+  - Notes from items 11a and 12: the order is app, `CatWindow`,
+    `Loop(window, store.DEFAULT_PATH, rng)`, `loop.start(now)`, then
+    `window.set_hand(...)`. Do not hand over the `Hand(loop.cat)` itself
+    but a thin wrapper with the same `press`, `move`, `release` that calls
+    the `Hand`, then `loop.refresh()` (so a dragged cat follows the
+    pointer between ticks), then looks at `loop.rate` again (a click can
+    wake the cat). The timer reads `loop.rate` after every tick. A screen
+    change calls `loop.screen_changed()`; quitting calls `loop.quit(now)`,
+    which never raises. `loop.start` raises if the screen cannot be read.
+    If the timer ever fires more than 2 seconds apart the cat moves in
+    slow motion: the loop counts such a gap as rest.
   - Tests: with a fake `AppKit`: the app is an accessory app; one timer
     tick reaches the loop; the timer changes rate when the loop asks; quit
     saves; `__main__` picks the macOS layer on macOS and prints the plain
     message elsewhere.
-  - Done when: tests pass. Nothing is opened by a test.
+  - Done: `deskcat/macos/app.py` with one way in, `run(path=None,
+    clock=datetime.now)`, which returns the exit code. It makes the
+    accessory app, the window, the loop, starts it, hands the window a
+    driver in place of the bare hand, and runs the app. The driver is
+    plain Python: `tick` (timer), `press`/`move`/`release` (hand, then
+    `loop.refresh()`, then the rate again), `screen_changed`, `quit`.
+    The timer is a block timer in the common run loop modes, re-made only
+    when the rate the loop asks for changes. `OSError` (no screen) around
+    tick, refresh and screen change is swallowed and the next tick goes
+    on. Any other error in a callback prints its traceback, saves, and
+    ends the process with code 1; nothing goes back into AppKit. The save
+    on quit hangs on the will-terminate notification. Ctrl-C, a plain
+    `kill` and a closed Terminal window ask the app to terminate, so they
+    save too. No screen at the start: one plain sentence on stderr, code 1.
+    `deskcat/__main__.py` starts this layer on macOS and prints
+    `NO_WINDOW_HERE` (code 0) on any other system.
+  - Tests: 21 in `tests/test_macos_app.py` (fake AppKit, save file in
+    `tmp_path`, the real save file checked untouched), one changed in
+    `tests/test_launcher.py`. A name check asks the real AppKit for every
+    name `app.py` uses.
+  - Checked for real, with no screen attached: `python -m deskcat` makes
+    the real app and the real panel, prints "The cat could not start: no
+    screen is attached, so there is nowhere to put the cat." and ends
+    with code 1. No save file was written and nothing stayed running.
+  - Not checked (all in 11d): everything with a screen. The timer and the
+    notifications really calling back; no Dock icon and no focus taken;
+    ticks during a drag; whether macOS slows the timer of an app nobody
+    looks at; Ctrl-C, `kill` and closing the Terminal really saving; the
+    screen-change notice arriving.
+  - Done: 483 tests pass (with item 10b). Decisions in walkthrough section 23.
 
-- [ ] **11c. Launcher without a Terminal window** (agent `platform`; needs 11b)
+- [x] **11c. Launcher without a Terminal window** (done 2026-11-28, by agent `platform`; never run with a screen)
   - Why: a double-click should show the cat and nothing else.
   - Files: `run_cat.command`, `tests/test_launcher.py`.
   - Steps: make `run_cat.command` start the cat without a Terminal window
     staying open and without the closing "press any key" (detach, or a
     small `.app` wrapper); errors during setup must still be readable.
+  - Notes from item 11b: `python -m deskcat` ends with code 0 after a
+    normal end or Ctrl-C, and with 1 for no screen or a crash, the reason
+    on stderr; a detached cat has no Terminal to show that in, so decide
+    where it goes (a log file inside the project folder). Closing the
+    Terminal window sends the cat a signal that makes it save and end; a
+    cat that should outlive the window must be detached from it. A
+    detached cat is stopped with a plain `kill`, which saves. Starting it
+    twice gives two cats on one save file: decide whether to stop that.
   - Tests: text checks, and the fake-`python3` run still passes.
-  - Done when: tests pass.
+  - Done: after setup (unchanged), `run_cat.command` starts the cat on
+    its own: the venv's Python starts `python -m deskcat` in a session of
+    its own, so closing the window sends it nothing; what the cat prints
+    goes to `data/cat.log` and its process number to `data/cat.pid`. The
+    launcher waits up to 2 seconds. Cat still running: two plain lines
+    (the cat is on the desktop and the window can be closed; double-click
+    again and press S to put it away), no key press, exit code 0. Cat
+    ended at once: the last 15 lines of the log, a plain sentence, and
+    the key press. One cat only: if `data/cat.pid` names a live process
+    that really is a cat (its command line is read), no second one is
+    started; the launcher offers "Press S to put the cat away", which is
+    a plain `kill` (the cat saves) and waits up to 5 seconds for it.
+  - Decided: the launcher does not close its Terminal window itself.
+    That cannot be made certain to hit only this window, and closing it
+    while the script runs brings up Terminal's "end running processes?"
+    question. With exit code 0, Terminal's own setting "close the window
+    if the shell exited cleanly" closes it. No `.app` bundle: a sync
+    commit has dropped this launcher's "can be run" mark before, and a
+    bundle's inner script would break the same way without a word.
+  - Tests: 9 new in `tests/test_launcher.py`, with a fake `python3` in
+    `tmp_path`; every run has a time limit and every fake cat is ended
+    by the test.
+  - Checked for real, with no screen attached: the whole launcher was
+    run once (stdin from nothing, a time limit). It did the setup (all
+    already installed), wrote `.venv/setup_done`, started the cat, saw
+    it end at once, showed "The cat could not start: no screen is
+    attached..." from the log and ended with code 1. `data/` was deleted
+    afterwards and no process stayed.
+  - Not checked (all in 11d): a detached cat appearing on the desktop;
+    the cat outliving the closed window; S putting it away with a save;
+    what is left of the Terminal window.
+  - Known and left: two double-clicks at the same instant can still give
+    two cats; a crash after the first 2 seconds shows only in
+    `data/cat.log`, which grows without limit; the messages say "the
+    cat", not its name, because the name can change.
+  - Done: 555 tests pass (with item 13a). Decisions in walkthrough section 24.
 
 - [ ] **11d. First look on a real screen** (the owner, by hand)
   - Why: nothing so far has opened a real window; every claim about how
@@ -415,12 +548,40 @@ Rules for every item:
     transparent parts; clicking the cat not taking typing away from the app
     in front; the cat staying on every Space; a restart bringing the cat
     back where it was.
+  - From item 12, also by hand: a click on the cat sits it down or stands
+    it up, and wakes it when asleep; the very first click already works;
+    a press and a small movement picks the cat up, it follows the pointer
+    smoothly and by the spot it was taken by; letting go in the air makes
+    it fall and land; the clear corners of its square cannot be grabbed;
+    all of this also on a Retina screen and with the Dock at the side.
+  - From item 11a: the cat moves at normal speed, not in slow motion.
+  - From item 11b: no Dock icon appears; the cat keeps moving while the
+    mouse button is held on it; it still moves at normal speed after a
+    few minutes of being left alone; Ctrl-C in the Terminal ends it
+    within a second and the next start brings it back where it was; the
+    same after closing the Terminal window; moving the Dock to the side
+    or changing the screen size brings the cat back on screen.
+  - From item 11c, with a double-click on `run_cat.command`: the cat
+    appears and the window says it can be closed; the cat stays when the
+    window is closed; a second double-click says the cat is already
+    there, and S puts it away; the next start brings it back where it
+    was. Note what is left of the Terminal window ("[Process completed]"
+    or nothing).
+  - From item 13b: a right click on the cat opens the menu, a right click
+    on a clear corner does not; a cat face in the menu bar opens the same
+    menu; Feed and Play are grey; Sleep puts the cat to sleep; "Name..."
+    opens a small window whose field takes typing at once, a new name is
+    kept after a restart, an empty name beeps, and afterwards typing goes
+    back to the app that was in front; the cat keeps moving while the
+    menu or the name window is open; Quit ends the cat and the next start
+    brings it back where it was.
   - Done when: the owner has seen it, and anything that looked wrong is
     written here as a new item.
 
-- [ ] **12. Drag, drop and click**
+- [x] **12. Drag, drop and click** (done 2026-11-28, by agent `platform`; not tried on a real window)
   - Why: spec section 5, v1 part.
-  - Files: `deskcat/macos/window.py`, `tests/test_macos_window.py`.
+  - Files: `deskcat/hand.py`, `tests/test_hand.py`, `deskcat/macos/window.py`,
+    `tests/test_macos_window.py`, one test in `tests/test_windows_window.py`.
   - Steps: mouse down on the cat starts a drag after a small movement, the
     window follows the pointer, mouse up drops; a click without movement pokes.
   - Notes from items 8 and 10: call `Cat.drag_to(x, y)` on every mouse
@@ -430,18 +591,133 @@ Rules for every item:
     `DeskcatView` must be a real Objective-C method that AppKit calls:
     PyObjC reads every method name there as an Objective-C one.
   - Tests: fake mouse events call `pick_up`, `drop` and `poke` as expected.
-  - Done when: tests pass and it works by hand.
+  - Done: the drag-or-click rules are plain Python in `deskcat/hand.py`,
+    written once for both systems: `Hand(cat)` with `press(x, y)`,
+    `move(x, y)`, `release(x, y)`, given the pointer's position in the
+    logic's coordinates. A press that travels `DRAG_AFTER` (4) points
+    becomes a drag: `pick_up`, then `drag_to` on every move, `drop` on
+    release; otherwise the release is a `poke`. The macOS window gained
+    `set_hand(hand)` (None stops it) and the view the four methods AppKit
+    calls: `mouseDown_`, `mouseDragged_`, `mouseUp_`, `acceptsFirstMouse_`.
+    A press on a fully clear pixel of the shown frame is ignored. The
+    pointer is read from the screen (`NSEvent.mouseLocation()`), since
+    the window itself moves during a drag. `Hand` never moves the window;
+    the app does that through `Loop.refresh()` (see 11b).
+  - Tests: 11 in `tests/test_hand.py`, 6 new in
+    `tests/test_macos_window.py`. The test that compares the two
+    `CatWindow` classes now allows the names in `WAITING_FOR_W3`
+    (`set_hand`) on macOS only, and fails once Windows has one of them.
+  - Checked without a window: under the real PyObjC the view class loads,
+    can be made, and answers to all four mouse methods.
+  - Not checked ("works by hand" is moved into 11d, there is no app to
+    try it in yet): that mouse events reach a panel that never takes the
+    keyboard; that macOS passes clicks on clear pixels to what is
+    underneath; the guard's up and down on a real view and on a Retina
+    screen; the pointer's position with a second screen; how the 4-point
+    threshold and the drag feel.
+  - Done: 458 tests pass (with item 11a). Decisions in walkthrough section 21.
 
-- [ ] **13. Right-click menu and menu bar item**
+- [x] **13. Right-click menu and menu bar item** (done 2026-11-29 with 13b; not tried on a real screen; split 2026-11-28 into 13a and 13b: what the menu holds and does is the same on both systems, so it is written once in plain Python, as the loop and the hand were)
   - Why: Sleep, Settings (name only in v1) and Quit; Feed and Play show as
-    disabled until they exist.
-  - Files: `deskcat/macos/menu.py`, `tests/test_macos_menu.py`.
+    disabled until they exist. The notes below hold for both parts.
+  - Files: see 13a and 13b.
   - Steps: one menu builder used for both the right click and a menu bar
     item; Sleep calls `Cat.nap()`; Settings asks for the name and saves it;
     Quit saves then stops the app.
   - Tests: menu holds the expected items in order with Feed and Play disabled;
     Sleep calls `nap()`; Quit saves then stops the app.
-  - Done when: tests pass and it works by hand.
+  - Note from item 12: the right button is untouched so far. A method
+    added to `DeskcatView` for it (such as `rightMouseDown_`) must be a
+    real AppKit name; the name test asks the real AppKit. After Sleep,
+    call `loop.refresh()` and look at `loop.rate` again. Quit only needs
+    the app's `terminate_`: the save already hangs on the will-terminate
+    notification in `deskcat/macos/app.py`. A menu action is called by
+    AppKit, so it needs the same guard as the driver's methods there.
+  - Done when: 13a and 13b are done.
+
+- [x] **13a. The menu's content and the cat's name, in plain Python** (done 2026-11-28, by agent `logic`)
+  - Why: W3's Windows menu must hold "the same items as item 13". One
+    list and one set of actions, used by both menus, keeps them the same.
+  - Files: `deskcat/menu.py`, `tests/test_menu.py`, `deskcat/loop.py`,
+    `tests/test_loop.py`, `deskcat/store.py`, `tests/test_store.py`.
+  - Steps: `deskcat/menu.py` holds the entries in the spec's order (Feed,
+    Play, Sleep, Settings, Quit), each with a key, a title and whether it
+    can be chosen (Feed and Play cannot, yet), and a `Menu` that is given
+    the loop and two things only a window layer can do: ask the user for
+    a name, and end the app. Choosing Sleep naps the cat and refreshes;
+    Settings asks for a name and, if one comes back, has the loop keep
+    and save it; Quit ends the app; an entry that cannot be chosen does
+    nothing. The loop gets the cat's name as a fact and a way to change
+    it that saves at once and follows the store's rule for a name (one
+    rule, in `deskcat/store.py`, used by `load` too).
+  - Tests: the entries in order with Feed and Play not choosable; Sleep
+    naps and refreshes; Settings with a name, with a cancel and with a
+    name the rule refuses; Quit calls the ending and nothing else; the
+    new name is in the file and survives a restart; a failed save of the
+    name does not raise.
+  - Done: `deskcat/menu.py` has `Entry(key, title, enabled)`, `ENTRIES`
+    (feed, play, sleep, settings, quit; Feed and Play not enabled; the
+    Settings entry reads "Name..." because that is all it does so far)
+    and `Menu(loop, ask_name, end)` with `entries` and `choose(key, now)`.
+    `Loop` gained `name` (None before `start`) and `rename(name, now)`,
+    which keeps a good name, saves at once and returns True; a refused
+    name changes nothing. The one rule is `store.clean_name(text)`, used
+    by `load` too: line breaks, tabs and runs of spaces become one space,
+    characters that cannot be seen are dropped, and what is left must be
+    1 to 40 characters. Before this, a line break or a control character
+    inside a name got through.
+  - Tests: 21 in `tests/test_menu.py` (three of them added by me: an
+    entry that is greyed out is stopped by being greyed out, not by Feed
+    and Play having nothing to do yet), 12 new in `tests/test_loop.py`,
+    34 new in `tests/test_store.py`.
+  - For 13b and W3: read `menu.entries` each time the menu opens and
+    hand back `entry.key`. `choose` can raise `OSError` (Sleep with no
+    screen): catch it as after a mouse event, then look at `loop.rate`
+    again. `Menu` gives no sign that a name was refused: limit the text
+    field to `store.NAME_LIMIT` or compare `loop.name` afterwards. Take
+    `now` after the name window closes, not before it opens. `end()`
+    must not save; the will-terminate path already does. After 13b the
+    launcher's "press S" line should also name the menu's Quit.
+  - Done: 555 tests pass (with item 11c). Decisions in walkthrough section 25.
+
+- [x] **13b. macOS right-click menu and menu bar item** (done 2026-11-29, by agent `platform`; not tried on a real screen)
+  - Why: the way to Sleep, Settings and Quit on macOS.
+  - Files: `deskcat/macos/menu.py`, `tests/test_macos_menu.py`,
+    `deskcat/macos/window.py`, `deskcat/macos/app.py` and their tests.
+  - Steps: build one `NSMenu` from the entries of `deskcat/menu.py`, used
+    for both the right click on the cat and a menu bar item; a chosen
+    entry goes to `Menu`; the name is asked for in a small window with a
+    text field; Quit is the app's `terminate_`.
+  - Tests: with a fake `AppKit`: the menu holds the entries in order with
+    Feed and Play disabled; each entry reaches `Menu`; the right click
+    opens it; the menu bar item holds the same menu.
+  - Done when: tests pass and it works by hand (added to 11d's list if
+    the owner's first look has not happened yet).
+  - Done: `deskcat/macos/menu.py` has `CatMenu(driver)`, which builds
+    one `NSMenu` from `driver.entries` (read again each time the menu
+    opens), greys out what is not enabled, and sends a chosen entry's key
+    to `driver.choose`; `add_to_menu_bar()` puts a cat face in the menu
+    bar that opens the same menu. `ask_name(current)` is a small window
+    with one text field, OK and Cancel; the app comes to the front for it
+    and the app that was in front gets the keyboard back afterwards; a
+    name the rule refuses gets a beep and the window again. The window
+    gained `set_menu(menu)` (on macOS only for now, listed in
+    `WAITING_FOR_W3`); a right click on a clear pixel opens nothing.
+    `deskcat/macos/app.py` now uses the shared `Driver` (W2a) and only
+    makes the timer. The launcher's last line names Quit first.
+  - Tests: 17 new (`tests/test_macos_menu.py` and the wiring in the app
+    and window tests); 6 app tests went away because
+    `tests/test_driver.py` holds them now.
+  - Checked for real, without a screen: a real `NSMenu` built by
+    `CatMenu` holds Feed and Play greyed out and Sleep, Name... and Quit
+    enabled; choosing Sleep through the real menu reaches
+    `driver.choose("sleep")`; a greyed-out item does nothing. The real
+    start with no screen still ends with the plain sentence and code 1.
+  - Not checked ("works by hand" is in 11d): the right click on the cat;
+    the cat face in the menu bar; the name window taking typing and
+    giving the keyboard back; the cat moving while a menu or the name
+    window is open; Quit saving.
+  - Done: 597 tests pass (with item W2a). Decisions in walkthrough section 27.
 
 ### Windows layer
 
@@ -483,7 +759,45 @@ unchecked until then.
     raises `OSError`.
   - Done: 411 tests pass (with item 9). Decisions in walkthrough section 19.
 
-- [ ] **W2. Windows app loop**
+- [x] **W2a. The driver, in plain Python** (done 2026-11-28, by agent `logic`; split off W2)
+  - Why: `_Driver` in `deskcat/macos/app.py` is what the timer, the mouse
+    and the notifications call. Apart from making the timer it uses
+    nothing of macOS, and the Windows app needs exactly the same. Written
+    once, both apps are the same cat; the menu's choices (13b, W3) go
+    through it too.
+  - Files: `deskcat/driver.py`, `tests/test_driver.py` (and
+    `deskcat/menu.py`, `tests/test_menu.py` for the time of a rename).
+    Not `deskcat/macos/app.py`: item 13b switches it over.
+  - Steps: `Driver(loop, hand, menu, clock, set_timer)`. `tick`, `press`,
+    `move`, `release`, `screen_changed`, `quit` as in `_Driver`, plus
+    `choose(key)` for a menu entry and `entries` for building a menu.
+    `set_timer(rate)` is the window layer's: "call `tick` this many times
+    a second from now on"; the driver calls it for the first timer and
+    whenever the loop asks for another rate, and only then. `OSError`
+    (no screen) is swallowed; any other error in a call prints its
+    traceback, saves, and ends the process with code 1.
+  - Tests: with a fake loop or the real one and recorders: everything
+    `tests/test_macos_app.py` checks about `_Driver` today, plus the menu
+    choice.
+  - Done: `deskcat/driver.py` as in the steps. `follow_rate()` sets the
+    first timer and a new one only when the rate changes. The exit is
+    `os._exit`, looked up when called, so tests can replace it. Whatever
+    goes wrong while reporting an error, the process still ends, and the
+    save is still tried (started without a console there is nowhere to
+    print to). `Menu.choose(key, clock)` now takes the clock, not a time,
+    and reads it only when saving a name, after the owner has typed it.
+    The driver does not refresh after a menu choice; `Menu` does where an
+    entry changes what is seen (Sleep).
+  - Tests: 30 in `tests/test_driver.py`, one more in `tests/test_menu.py`.
+  - For W2 and W3: `set_timer(rate)` cancels the `after` before and
+    starts one of `round(1000 / rate)` ms. Menu commands call
+    `driver.choose(entry.key)`. `end` must not save; `driver.quit` does.
+    Ticks may arrive while the name window is open; that is safe. An
+    `OSError` from `ask_name` or `end` is swallowed together with the "no
+    screen" one; they cannot be told apart.
+  - Done: 586 tests pass. Decisions in walkthrough section 26.
+
+- [ ] **W2. Windows app loop** (needs W2a)
   - Why: makes the cat move on Windows.
   - Files: `deskcat/windows/app.py`, `deskcat/__main__.py`, `tests/test_windows_app.py`.
   - Steps: drive `deskcat/loop.py` with `root.after`; read the work area (the
@@ -493,6 +807,19 @@ unchecked until then.
   - Tests: with fakes, one timer tick moves the window and updates the frame;
     the sleep rate is used while asleep; the bounds come from the work area;
     quit saves.
+  - Note from items 11a and 10b: the Windows `move_to` can raise `OSError`
+    inside `Loop.tick` and `Loop.refresh`, and the loop does not catch
+    window errors there. Catch `OSError` around both, as the macOS app
+    does, and set the next `root.after` before calling `tick`, so one bad
+    tick does not stop the cat for good.
+  - Note from item 11b: `deskcat/__main__.py` needs a `win32` branch and
+    `NO_WINDOW_HERE` a new wording. The driver is shared now (W2a,
+    `deskcat/driver.py`); `deskcat/macos/app.py` shows how little is left
+    for a system to do: make the app, the window, the loop, the menu and
+    the driver, and supply `set_timer`.
+  - Note from item 11c: `pythonw` has no console, so the Windows launcher
+    needs the same log file, process-number file and "is it really a
+    cat" check as `run_cat.command`, with Windows tools.
   - Done when: tests pass and, on a Windows PC, double-clicking `run_cat.bat`
     shows the cat wandering and napping above the taskbar, clicks pass through
     the clear parts, there is no taskbar button, and a restart brings the cat
@@ -504,10 +831,22 @@ unchecked until then.
     `tests/test_windows_window.py`, `tests/test_windows_menu.py`.
   - Steps: bind left press, move and release to `pick_up`, follow and `drop`,
     a press without movement to `poke`; right click opens a `tkinter` menu
-    with the same items as item 13. No tray icon in v1 (tkinter has none);
+    with the same items as item 13 (built from `deskcat/menu.py`, see 13a). No tray icon in v1 (tkinter has none);
     the right-click menu is the way in. Check whether clicking the cat takes
     typing away from the app in front; if it does, set the no-activate window
     style through `ctypes`.
+  - Note from item 12: the rules are already written in `deskcat/hand.py`;
+    reuse `Hand`. Turn Tk's pointer position into x to the right and y
+    above the ground, add `set_hand(hand)` to the Windows `CatWindow`,
+    and empty `WAITING_FOR_W3` in `tests/test_windows_window.py` (that
+    test fails while it lists a name the Windows window has). Hand over the same wrapper as 11b.
+  - Note from items W2a and 13b: the wrapper is now the shared `Driver`
+    (`deskcat/driver.py`); hand it to `set_hand`. Build the Tk menu from
+    `driver.entries` each time it opens and send `entry.key` to
+    `driver.choose`. Add `set_hand` and `set_menu` to the Windows window
+    and empty `WAITING_FOR_W3` (it lists both). The name window should
+    use `store.clean_name` itself to ask again for a refused name, as
+    the macOS one does.
   - Tests: fake events call `pick_up`, `drop` and `poke`; the menu holds the
     expected items in order with Feed and Play disabled; Quit saves then stops.
   - Done when: tests pass and it works by hand on a Windows PC.

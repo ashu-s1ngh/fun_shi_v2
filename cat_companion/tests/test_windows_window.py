@@ -299,8 +299,15 @@ def public_methods(source):
 
 
 def test_same_public_methods_as_the_macos_window():
-    assert public_methods(SOURCE) == public_methods(MAC_SOURCE)
-    assert sorted(public_methods(SOURCE)) == ["__init__", "bounds", "move_to", "show", "show_frame"]
+    # On the macOS window only, until the Windows mouse and menu are written.
+    # Item W3 adds them to deskcat/windows/window.py and must empty this set:
+    # a name listed here that the Windows window has fails the test.
+    WAITING_FOR_W3 = {"set_hand", "set_menu"}
+
+    windows, mac = public_methods(SOURCE), public_methods(MAC_SOURCE)
+    assert WAITING_FOR_W3 <= mac.keys() - windows.keys()
+    assert windows == {name: args for name, args in mac.items() if name not in WAITING_FOR_W3}
+    assert sorted(windows) == ["__init__", "bounds", "move_to", "show", "show_frame"]
 
 
 def used_in_source():

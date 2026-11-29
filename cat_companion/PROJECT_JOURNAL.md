@@ -482,3 +482,172 @@ Append only. Newest entry at the bottom.
   promise; each round names which task goes to which agent; and the two
   agents' names and roles here.
 - Nothing is running: no background command, monitor or routine.
+
+## 2026-11-28: new checkout `fun-shi-main`, a round stopped by a full disk
+
+- `PREFERENCES.md` read and followed here; nothing in it was changed.
+- Setup: `cat_companion/.venv` made in this checkout, 411 tests pass. The
+  only change in the tree is the "can be run" mark on `run_cat.command`.
+- Asked for the next round: `logic` on 11a (the loop) and `platform` on
+  item 12 (drag, drop and click). Both agents were started in this chat
+  (the two from the earlier chat cannot be reached from here).
+- Neither item was done. The Mac's disk filled up while the agents were
+  still reading; every command failed with "No space left on device" in
+  Ink's own folder, which is outside the repo and was left alone. Checked
+  afterwards: no file was written or cut short.
+- Designs agreed for the retry, nothing built yet. 11a: `Loop(window,
+  path, rng)` with `start`, `tick`, `quit`, `screen_changed`, `rate`,
+  `cat`, `refresh`; a gap of more than 2 seconds between ticks counts as
+  rest. 12: the drag-or-click rules go into a plain `deskcat/hand.py`
+  (`Hand(cat)` with `press`, `move`, `release`) so W3 reuses them, and the
+  macOS window gets `set_hand(hand)`.
+- The disk had about 1.8 GB free when this was written. Nothing is
+  running; nothing is committed.
+
+## 2026-11-28: items 11a and 12, fifth round for the two agents
+
+- The round that the full disk stopped was run again, with the same two
+  agents and the designs they had already settled on.
+- 11a by `logic`: `deskcat/loop.py` and `tests/test_loop.py` (30 tests).
+  `Loop(window, path, rng)` restores the cat, ticks it by the clock values
+  it is handed, pushes frame and position to the window, says which rate
+  the timer should run at, saves once a minute and on quit, and keeps the
+  cat running through a failed save or an unreadable screen.
+- 12 by `platform`: `deskcat/hand.py` and `tests/test_hand.py` (11 tests),
+  the mouse methods and `set_hand` in `deskcat/macos/window.py` (6 new
+  tests), and the twin test in `tests/test_windows_window.py`, which now
+  allows `set_hand` on macOS only until W3.
+- Checked by me after reading both diffs: the full suite, 458 pass (411
+  before). Five deliberate breaks, each caught and undone. The view class
+  loads under the real PyObjC and answers to the four mouse methods (no
+  window, no app). A run of loop and hand together with a fake window:
+  picked up, carried, dropped in the air, fell, landed, saved.
+- Found on the way: with no screen attached, `NSScreen.screens()[0]` ends
+  the whole process. It is older than this round (item 10). Written up as
+  the new item 10b.
+- Item 12's "works by hand" could not be done (there is no app yet); its
+  list of things to look at is now in 11d.
+- Docs: checklist (11a and 12 ticked, 10b added, notes under 11b, 11d,
+  13, W2, W3), walkthrough sections 3, 20 and 21.
+- Nothing is running. Nothing is committed.
+
+## 2026-11-28: items 10b and 11b, sixth round
+
+- Asked for the first two open items. Both are window-layer work, so
+  `platform` did them one after the other; `logic` had nothing this round.
+- 10b: with no screen attached the macOS window now raises `OSError`
+  instead of ending the process (`deskcat/macos/window.py`, 4 new tests,
+  one of them against the real AppKit in a child process). 462 passed.
+- 11b: `deskcat/macos/app.py` (the app, the timer, the driver that the
+  mouse and the notifications call) and the real `deskcat/__main__.py`,
+  which starts the cat on macOS. 21 tests in `tests/test_macos_app.py`,
+  one changed in `tests/test_launcher.py`. 483 pass.
+- Checked by me after reading both diffs: the full suite; six deliberate
+  breaks, each caught and undone; and one real start with no screen
+  attached, in a child process with a time limit: the real app and panel
+  were made, it printed "The cat could not start: no screen is attached,
+  so there is nowhere to put the cat." and ended with code 1. No save file
+  was written, nothing stayed running.
+- Not checked: anything with a screen. That is 11d, the owner's first
+  look, and its list grew by the points from 11b.
+- Side effect outside the repo: the no-screen crash was produced on
+  purpose four times in child processes (see walkthrough section 22);
+  macOS may have written a crash report for each.
+- Docs: checklist (10b and 11b ticked, notes under 11c, 11d, 13, W2),
+  walkthrough sections 3, 4, 22 and 23.
+- Nothing is running. Nothing is committed.
+
+## 2026-11-28: items 11c and 13a, seventh round
+
+- Asked to do the open items before any review. Item 13 was split into
+  13a (what the menu holds and does, and the cat's name, in plain Python)
+  and 13b (the macOS menu itself), so that both systems share one list.
+- 11c by `platform`: `run_cat.command` starts the cat on its own (own
+  session, output to `data/cat.log`, process number in `data/cat.pid`),
+  ends without a key press when the cat lives, shows the log when it ends
+  at once, starts no second cat, and offers to put a running cat away.
+  9 new tests in `tests/test_launcher.py`.
+- 13a by `logic`: `deskcat/menu.py` (`Entry`, `ENTRIES`, `Menu`),
+  `Loop.name` and `Loop.rename`, and one rule for a name in
+  `store.clean_name`. 18 tests in `tests/test_menu.py`, 12 new in
+  `tests/test_loop.py`, 34 new in `tests/test_store.py`.
+- Checked by me after reading both diffs: six deliberate breaks. Five
+  were caught. One was not: with the "not enabled" check removed every
+  test still passed. I added a test for it (three cases); it now fails
+  with the check removed. Full suite: 555 pass.
+- Real check, with no screen attached: the whole launcher was run once.
+  Setup found everything installed and wrote `.venv/setup_done`; the cat
+  ended at once; the launcher showed the reason from the log and ended
+  with code 1. `data/` was deleted afterwards; no process stayed.
+- Not checked: anything with a screen (11d, whose list grew again).
+- Docs: checklist (11c and 13a ticked, 13 split, notes under 11d, 13b,
+  W3), walkthrough sections 3, 4, 24 and 25.
+- Nothing is running. Nothing is committed.
+
+## 2026-11-29: items W2a and 13b, eighth round
+
+- Asked for 13b and the shared driver. They were done one after the
+  other, because 13b builds on the driver.
+- W2a by `logic` (split off W2): `deskcat/driver.py`, the part of the
+  macOS app that is not tied to macOS, plus the menu choice. 30 tests in
+  `tests/test_driver.py`. `Menu.choose` now takes the clock, so a rename
+  is stamped with the time it was typed. 586 passed.
+- 13b by `platform`: `deskcat/macos/menu.py` (the menu at the right click
+  and in the menu bar, the name window), `set_menu` on the macOS window,
+  `deskcat/macos/app.py` switched to the shared driver, and the
+  launcher's last line naming Quit. 17 tests added, 6 app tests dropped
+  as now held by `tests/test_driver.py`. 597 pass.
+- Checked by me after reading both diffs: the full suite; six deliberate
+  breaks, each caught and undone; the real start with no screen (plain
+  sentence, code 1); and a real `NSMenu` built by `CatMenu` in a child
+  process: Feed and Play greyed out, choosing Sleep reaches the driver,
+  a greyed-out item does nothing. No window, no menu bar item and no
+  name window were made.
+- Item 13 is ticked with 13b; its "works by hand" is in 11d's list.
+- Docs: checklist (W2a, 13b and 13 ticked, notes under 11d, W2, W3),
+  walkthrough sections 3, 26 and 27.
+- Nothing is running. Nothing is committed.
+
+## 2026-11-29: background check (fourth)
+
+- Asked to close or delete anything in the background, scheduled tasks
+  included. Looked at routines for the whole account, at this chat's
+  background commands and monitors, at the two agents and at processes.
+- Found nothing of this project: no routine anywhere, no background
+  command, no monitor, no cat or launcher process, no `data/` folder. The
+  two agents (`logic`, `platform`) are finished and not running.
+- One test run was going on the machine; it belongs to another project
+  (`alfred-try`) and another chat, so it was left alone.
+- Nothing needed removing.
+
+## 2026-11-29: closing this chat (`fun-shi-main`)
+
+- Asked to start wrapping up. No new checklist item was started.
+- State at the close: 597 tests pass from inside `cat_companion/`. Done
+  in this chat: 10b, 11a, 11b, 11c, 12, 13 (13a and 13b) and W2a. With
+  that the macOS cat is complete in code: it starts from
+  `run_cat.command` or `python -m deskcat`, wanders and naps, can be
+  dragged and clicked, has its menu at a right click and in the menu
+  bar, can be renamed, and saves.
+- Open, in order: 11d (the owner's first look on a real screen; its list
+  in the checklist holds every claim about a real screen made from 11a
+  to 13b), W2 (Windows app), W3 (Windows mouse and menu), 14 (v1 check
+  against the spec). Item 11 is ticked with 11d.
+- Next in line: `platform` on W2. No plain-Python item is left for
+  `logic`; a read-only review of items 12, 11b, 11c and 13b by `logic`
+  was named as its next task. Neither was sent.
+- Nothing is committed. Against the last commit (c72bd7c), git shows 11
+  files changed and 12 new ones, all inside `cat_companion/`:
+  `deskcat/driver.py`, `hand.py`, `loop.py`, `menu.py`,
+  `deskcat/macos/app.py`, `deskcat/macos/menu.py` and their six test
+  files are new. `run_cat.command` also carries its "can be run" mark,
+  which only a commit by the owner keeps.
+- Still unchecked: anything with a screen attached (this session has
+  none), anything on Windows, and a first-run setup over the internet.
+- The two agents (`logic`, `platform`) are finished and not running. The
+  ones used here were started in this chat; another chat cannot reach
+  them.
+- `PREFERENCES.md` was read and followed; no rule was added or changed
+  in this chat, so the file is as it was.
+- Nothing is running: no background command, monitor or routine. No
+  `data/` folder is left from the real launcher checks.

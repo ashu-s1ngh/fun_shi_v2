@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -42,6 +43,23 @@ def _number(value):
     return value if math.isfinite(value) else None
 
 
+def clean_name(text):
+    """The one rule for a name, for the file and for the menu alike: the name
+    as it is kept, or None for one that is refused.
+
+    A name is one line of text. Line breaks, tabs and runs of spaces become
+    one space each and the ends are trimmed; characters that cannot be seen
+    (control characters, and half of a broken character pair from a file
+    edited by hand) are dropped. What is left must be 1 to NAME_LIMIT
+    characters; a longer name is refused, not cut.
+    """
+    if not isinstance(text, str):
+        return None
+    kept = "".join(char for char in text if char.isspace() or unicodedata.category(char) not in ("Cc", "Cs"))
+    name = " ".join(kept.split())
+    return name if 0 < len(name) <= NAME_LIMIT else None
+
+
 def _parsed(kind, text):
     try:
         return kind.fromisoformat(text)
@@ -60,9 +78,7 @@ def load(path, now):
     if not isinstance(found, dict):
         found = {}
     state = State()
-    name = found.get("name")
-    if isinstance(name, str) and 0 < len(name.strip()) <= NAME_LIMIT:
-        state.name = name.strip()
+    state.name = clean_name(found.get("name")) or state.name
     try:
         # The cat's own rule for what an energy is, clamping included.
         state.energy = Energy(found.get("energy")).value

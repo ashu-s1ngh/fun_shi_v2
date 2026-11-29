@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from deskcat.cat import Cat
-from deskcat.store import DEFAULT_PATH, VERSION, State, load, save, seconds_away
+from deskcat.store import DEFAULT_PATH, NAME_LIMIT, VERSION, State, clean_name, load, save, seconds_away
 from deskcat.world import World
 
 from .conftest import PROJECT_ROOT
@@ -141,6 +141,45 @@ def test_a_field_that_is_missing_or_of_the_wrong_kind_falls_back_alone(path, fie
 def test_values_are_tidied_and_the_version_and_unknown_fields_are_not_acted_on(path, field, raw, kept):
     changes = {} if kept is MISSING else {field: kept}
     assert loaded_with(path, field, raw) == replace(LOADED, **changes)
+
+
+@pytest.mark.parametrize(
+    ("typed", "kept"),
+    [
+        ("Tama", "Tama"),
+        ("  Tama \n", "Tama"),
+        ("Möchi 猫 😺", "Möchi 猫 😺"),
+        # One line: breaks, tabs and runs of spaces are one space each.
+        ("Tama\tthe \r\n  cat", "Tama the cat"),
+        ("Tama\u2028the\u00a0\u3000cat", "Tama the cat"),
+        # What cannot be seen is dropped, and leaves no double space behind.
+        ("Ta\x00ma\x7f", "Tama"),
+        ("Tama \x1b the cat", "Tama the cat"),
+        ("Ta\ud83dma", "Tama"),
+        # The limit is for what is kept, not for what was typed.
+        ("x" * 40, "x" * 40),
+        (" " * 30 + "x" * 40 + "\n" * 30, "x" * 40),
+        ("x" * 20 + "   \x00 " + "x" * 19, "x" * 20 + " " + "x" * 19),
+        ("x" * 41, None),
+        ("x" * 20 + " " + "x" * 20, None),
+        ("", None),
+        ("  \n\t ", None),
+        ("\x00\x07", None),
+        ("\ud800", None),
+        (None, None),
+        (7, None),
+        (True, None),
+        (b"Tama", None),
+        (["Tama"], None),
+    ],
+)
+def test_a_name_is_one_line_of_1_to_40_characters_that_can_be_seen(typed, kept):
+    assert clean_name(typed) == kept and NAME_LIMIT == 40
+
+
+@pytest.mark.parametrize("raw", ["Ta\nma", "Tama\x00", "  a   b ", "Tama 😺", "\x07", "x" * 41, "\ud800", 7])
+def test_the_file_and_the_menu_have_the_same_rule_for_a_name(path, raw):
+    assert loaded_with(path, "name", raw).name == (clean_name(raw) or "Mochi")
 
 
 def test_nan_and_infinity_written_in_the_file_are_refused(path):
