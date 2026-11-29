@@ -404,6 +404,12 @@ def test_launcher_writes_nothing_outside_its_own_folder(start, tmp_path):
 # The empty quotes are the title `start` wants before a quoted path.
 WINDOWS_START = 'start "" ".venv\\Scripts\\pythonw.exe" -m deskcat'
 NO_PYTHONW = "The file .venv\\Scripts\\pythonw.exe is missing, so delete the folder .venv and start this again."
+PYTHONW_CHECK = 'if not exist ".venv\\Scripts\\pythonw.exe" goto :nopythonw'
+# A running cat holds the lock open, and Windows deletes no file that is held
+# open: still there after the delete means a cat is there.
+LOCK_DELETED = 'if exist "data\\cat.lock" del "data\\cat.lock" >nul 2>nul'
+LOCK_STILL_THERE = 'if exist "data\\cat.lock" goto :already'
+ALREADY_THERE = "The cat is already on the desktop."
 # These characters mean something to cmd.exe even inside an echo line.
 MEANT_FOR_CMD = set("&|<>()%")
 
@@ -443,7 +449,7 @@ def test_windows_launcher_starts_the_cat_on_its_own_with_no_console_and_closes_b
     # open all the while.
     assert run < start and [line for line in lines if "-m deskcat" in line] == [WINDOWS_START]
     # Looked for first: without it `start` shows a box of its own that says little.
-    assert lines[start - 1] == 'if not exist ".venv\\Scripts\\pythonw.exe" goto :nopythonw'
+    assert PYTHONW_CHECK in lines[run:start]
     missing = lines.index(":nopythonw")
     assert lines[missing + 1 : missing + 3] == [f"echo {NO_PYTHONW}", "goto :stop"]
     # `start` gives no exit code for the cat, so two lines of words follow and
@@ -471,9 +477,41 @@ def test_windows_launcher_never_closes_without_waiting():
     # Whatever went wrong stays on screen until a key is pressed.
     bad = [i for i in exits if lines[i] == "exit /b 1"]
     assert bad and all(lines[i - 1] == "pause" for i in bad)
-    # The one other way out is a good start: the wait, and then it closes.
-    (good,) = set(exits) - set(bad)
-    assert lines[good - 1 : good + 1] == ["ping -n 6 127.0.0.1 >nul", "exit /b 0"]
+    # The two other ways out wait as well: a good start for a few seconds,
+    # a cat that was already there for a key.
+    good = sorted(set(exits) - set(bad))
+    assert [lines[i - 1 : i + 1] for i in good] == [["ping -n 6 127.0.0.1 >nul", "exit /b 0"], ["pause", "exit /b 0"]]
+
+
+def test_windows_launcher_asks_whether_a_cat_is_there_right_before_it_starts_one():
+    lines = WINDOWS_LAUNCHER.read_text().splitlines()
+    check, deleted, still_there, start = (lines.index(line) for line in (PYTHONW_CHECK, LOCK_DELETED, LOCK_STILL_THERE, WINDOWS_START))
+    # The delete first, then the look: the other way round a lock left by a
+    # cat that died would be taken for a cat.
+    assert lines.index(":run") < check < deleted and still_there == deleted + 1
+    # Nothing but words lies between asking and starting.
+    assert still_there < start and all(line.startswith("rem ") for line in lines[still_there + 1 : start])
+    # The lock is touched nowhere else, and `del` gives no exit code when it
+    # fails, so none is asked for: these two lines are all there is.
+    assert [line for line in lines if "cat.lock" in line and not line.startswith("rem ")] == [LOCK_DELETED, LOCK_STILL_THERE]
+    # cmd.exe reads some of these even in a line of words.
+    assert not any(MEANT_FOR_CMD & set(line) for line in lines[check + 1 : deleted])
+
+
+def test_windows_launcher_tells_of_a_cat_that_is_already_there_waits_and_starts_none():
+    lines = WINDOWS_LAUNCHER.read_text().splitlines()
+    already = lines.index(":already")
+    after = [i for i in range(already + 1, len(lines)) if lines[i].startswith(":")]
+    under = [line for line in lines[already + 1 : after[0] if after else len(lines)] if line]
+    # A key is waited for, and no cat is started. Code 0: a cat that is
+    # there is no error, so this does not leave through :stop.
+    assert under == [f"echo {ALREADY_THERE}", "echo.", "pause", "exit /b 0"]
+    assert not MEANT_FOR_CMD & set(ALREADY_THERE)
+    # Reached by its jump alone: what stands above it ends the script or
+    # jumps away, so a good start does not run on into it.
+    above = [line for line in lines[:already] if line][-1]
+    assert above.startswith(("exit /b ", "goto "))
+    assert lines.index(WINDOWS_START) < already
 
 
 def test_windows_launcher_marks_setup_done_only_after_the_install_worked():

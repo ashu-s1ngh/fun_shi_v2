@@ -11,11 +11,13 @@ import weakref
 
 import pytest
 
+import deskcat.hand
 import deskcat.windows
 from deskcat.sprites import ANIMATIONS, ORANGE_TABBY, SIZE, mirror, to_rgba
 from deskcat.world import World
 
 from .conftest import PROJECT_ROOT
+from .test_hand import FakeCat
 
 SOURCE = PROJECT_ROOT / "deskcat" / "windows" / "window.py"
 MAC_SOURCE = PROJECT_ROOT / "deskcat" / "macos" / "window.py"
@@ -311,6 +313,261 @@ def test_outside_the_picture_and_before_the_first_frame_nothing_is_on_the_cat(wi
     assert win._is_clear(None, SIZE, 2, 0, 0) and win._is_clear(b"", SIZE, 2, 0, 0)
 
 
+def at(x_root, y_root, **place):
+    """A Tk mouse event: where the pointer is on the screen, from the top-left."""
+    return types.SimpleNamespace(x_root=x_root, y_root=y_root, **place)
+
+
+def test_the_pointer_is_move_to_backwards(win):
+    window = win.CatWindow()
+    for area in (WORK, (0, 0, 1920, 1000)):  # then the taskbar grew and the other bars went
+        win.user32.area = area
+        for x, y in ((300, 0), (710, 120)):
+            window.move_to(x, y)
+            across, down = map(int, re.findall(r"\d+", said(win, "Tk.geometry")[-1][0][0]))
+            # The pointer on the bottom-left corner of the cat is where the cat is.
+            assert win._pointer(at(across, down + SIDE)) == (x, y)
+    # Above the ground is upward on the screen, and to the right is to the right.
+    assert win._pointer(at(5, 1000 - 40)) == (5, 40)
+    assert win.user32.asked == [(0x0030, 0, 0)] * 9
+
+
+def test_the_pointer_is_nowhere_and_nothing_is_raised_when_windows_gives_no_work_area(win):
+    assert win._pointer(at(300, 500)) == (300, 540)
+    win.user32.answer = 0
+    assert win._pointer(at(300, 500)) is None
+
+
+class Hand:
+    """Only a list of what the window asked of it."""
+
+    def __init__(self):
+        self.asked = []
+
+    def __getattr__(self, name):
+        return lambda *args: self.asked.append((name, *args))
+
+
+class Menu:
+    """Only a list of where on the screen it was asked to open."""
+
+    def __init__(self):
+        self.opened = []
+
+    def popup(self, x, y):
+        self.opened.append((x, y))
+
+
+def bound(win, kind):
+    """The one thing the label calls for this kind of mouse event."""
+    (call,) = [args[1] for args, options in said(win, "Label.bind") if args[0] == kind and not options]
+    return call
+
+
+def small_window(win):
+    """(window, its hand): 4 by 4 at scale 3, with one solid pixel in column 2
+    of row 1 from the top, so screen pixels 6 to 8 across and 3 to 5 down."""
+    window, hand = win.CatWindow(size=4, scale=3), Hand()
+    frame = bytearray(4 * 4 * 4)
+    frame[(1 * 4 + 2) * 4 + 3] = 255
+    window.show_frame(bytes(frame))
+    window.set_hand(hand)
+    return window, hand
+
+
+def test_a_left_press_on_the_cat_reaches_the_hand_in_the_logics_coordinates(win):
+    window, hand = small_window(win)
+    press = bound(win, "<ButtonPress-1>")
+    # The place in the window picks the pixel; the place on the screen is passed on.
+    press(at(300, 500, x=6, y=3))
+    press(at(310, 900, x=8, y=5))
+    assert hand.asked == [("press", 300, 1040 - 500), ("press", 310, 1040 - 900)]
+
+    window.show_frame(bytes(4 * 4 * 4))  # the pixel is looked up in the frame shown now
+    press(at(300, 500, x=6, y=3))
+    assert len(hand.asked) == 2
+
+
+def test_a_press_beside_the_cat_or_with_no_work_area_reaches_no_hand_and_raises_nothing(win):
+    window, hand = small_window(win)
+    press = bound(win, "<ButtonPress-1>")
+    # Clear pixels of the square, among them the solid one's place with x and y swapped.
+    for x, y in [(3, 6), (5, 3), (9, 3), (6, 2), (6, 6), (0, 0), (-1, 4), (7, 12)]:
+        press(at(300, 500, x=x, y=y))
+    win.user32.answer = 0
+    press(at(300, 500, x=7, y=4))
+    assert hand.asked == []
+
+    win.user32.answer = 1
+    press(at(300, 500, x=7, y=4))
+    assert hand.asked == [("press", 300, 540)]
+
+
+def test_a_press_before_any_hand_or_any_frame_and_after_none_does_nothing(win):
+    window, hand = win.CatWindow(size=4, scale=3), Hand()
+    press = bound(win, "<ButtonPress-1>")
+    press(at(300, 500, x=7, y=4))  # no hand yet
+    window.set_hand(hand)
+    press(at(300, 500, x=7, y=4))  # no frame yet: nothing is on the cat
+    window.show_frame(bytes([9, 9, 9, 255] * 16))
+    window.set_hand(None)
+    press(at(300, 500, x=7, y=4))
+    assert hand.asked == []
+
+
+def test_the_label_is_bound_once_however_often_a_hand_or_a_menu_is_handed_in(win):
+    window, first = small_window(win)
+    other, menu, later = Hand(), Menu(), Menu()
+    window.set_menu(menu)
+    kinds = ["<ButtonPress-1>", "<B1-Motion>", "<ButtonRelease-1>", "<Button-3>"]
+    gesture = [("press", 300, 540), ("move", 300, 540), ("release", 300, 540)]
+    before = len(win.tkinter.log)
+
+    window.set_hand(first)
+    window.set_menu(menu)
+    for kind in kinds:
+        bound(win, kind)(at(300, 500, x=7, y=4))
+    assert (first.asked, menu.opened) == (gesture, [(300, 500)])  # handed in twice, told once
+
+    for hand, opens in ((other, later), (None, None), (other, later)):
+        window.set_hand(hand)
+        window.set_menu(opens)
+    for kind in kinds:
+        bound(win, kind)(at(300, 500, x=7, y=4))
+    assert (first.asked, other.asked) == (gesture, gesture)
+    assert (menu.opened, later.opened) == ([(300, 500)], [(300, 500)])
+
+    # Keeping a hand or a menu asks nothing of Tk: the bindings were made with the window.
+    assert len(win.tkinter.log) == before
+    assert [args[0] for args, _ in said(win, "Label.bind")] == kinds
+    assert said(win, "Tk.bind") == []
+
+
+def test_a_move_and_a_release_reach_the_hand_wherever_the_pointer_is(win):
+    window, hand = small_window(win)
+    move, release = bound(win, "<B1-Motion>"), bound(win, "<ButtonRelease-1>")
+    # On the cat, over a clear pixel of the square, and far outside the window.
+    move(at(300, 500, x=7, y=4))
+    move(at(293, 496, x=0, y=0))
+    move(at(900, 40, x=600, y=-460))
+    release(at(301, 501, x=7, y=4))
+    release(at(294, 497, x=0, y=0))
+    release(at(901, 41, x=600, y=-460))
+    assert hand.asked == [
+        ("move", 300, 540), ("move", 293, 544), ("move", 900, 1000),
+        ("release", 301, 539), ("release", 294, 543), ("release", 901, 999),
+    ]
+
+    window.show_frame(bytes(4 * 4 * 4))  # nor does a frame that is clear all over stop them
+    move(at(300, 500, x=7, y=4))
+    release(at(300, 500, x=7, y=4))
+    assert hand.asked[6:] == [("move", 300, 540), ("release", 300, 540)]
+
+
+def test_a_move_or_a_release_with_no_hand_or_no_work_area_does_nothing_and_raises_nothing(win):
+    window, hand = win.CatWindow(size=4, scale=3), Hand()
+    move, release = bound(win, "<B1-Motion>"), bound(win, "<ButtonRelease-1>")
+    for call in (move, release):
+        call(at(300, 500, x=7, y=4))  # no hand yet
+        window.set_hand(hand)
+        win.user32.answer = 0
+        call(at(300, 500, x=7, y=4))
+        win.user32.answer = 1
+        window.set_hand(None)
+        call(at(300, 500, x=7, y=4))
+    assert hand.asked == []
+
+
+def test_with_the_real_hand_the_mouse_drags_drops_and_pokes_the_cat(win):
+    window, _ = small_window(win)
+    cat = FakeCat(x=400, y=90)
+    window.set_hand(deskcat.hand.Hand(cat))
+    press, move, release = (bound(win, kind) for kind in ("<ButtonPress-1>", "<B1-Motion>", "<ButtonRelease-1>"))
+
+    press(at(420, 1040 - 100, x=7, y=4))
+    move(at(420, 1040 - 103, x=7, y=1))  # not far enough yet
+    assert cat.calls == []
+    move(at(420, 1040 - 104, x=7, y=0))  # picked up 20 right of and 14 above the corner
+    move(at(700, 1040 - 514, x=287, y=-410))
+    release(at(20, 1040 - 20, x=-393, y=84))
+    assert cat.calls == ["pick_up", ("drag_to", 400, 90), ("drag_to", 680, 500), ("drop", 0, 6)]
+
+    press(at(5, 1040 - 10, x=7, y=4))
+    release(at(5, 1040 - 10, x=7, y=4))
+    assert cat.calls[4:] == ["poke"]
+
+    # A press beside the cat starts nothing, whatever follows it.
+    press(at(5, 1040 - 10, x=0, y=0))
+    move(at(105, 1040 - 110, x=100, y=-100))
+    release(at(105, 1040 - 110, x=100, y=-100))
+    assert len(cat.calls) == 5
+
+
+def test_a_right_click_on_the_cat_opens_the_menu_where_the_click_was_on_the_screen(win):
+    window, hand = small_window(win)
+    menu = Menu()
+    window.set_menu(menu)
+    click = bound(win, "<Button-3>")
+    # The place in the window picks the pixel; the place on the screen is
+    # passed on as Tk gives it, counted from the top.
+    click(at(300, 500, x=6, y=3))
+    click(at(310, 900, x=8, y=5))
+    win.user32.answer = 0  # the menu needs no work area
+    click(at(320, 40, x=7, y=4))
+    assert menu.opened == [(300, 500), (310, 900), (320, 40)]
+    assert win.user32.asked == [] and hand.asked == []  # and the hand hears nothing of it
+
+    window.show_frame(bytes(4 * 4 * 4))  # the pixel is looked up in the frame shown now
+    click(at(300, 500, x=6, y=3))
+    assert len(menu.opened) == 3
+
+
+def test_a_right_click_beside_the_cat_or_with_no_menu_opens_nothing_and_raises_nothing(win):
+    window, menu = win.CatWindow(size=4, scale=3), Menu()
+    click = bound(win, "<Button-3>")
+    frame = bytearray(4 * 4 * 4)
+    frame[(1 * 4 + 2) * 4 + 3] = 255
+    click(at(300, 500, x=7, y=4))  # no menu yet and no frame
+    window.set_menu(menu)
+    click(at(300, 500, x=7, y=4))  # no frame yet: nothing is on the cat
+    window.show_frame(bytes(frame))
+    # Clear pixels of the square, among them the solid one's place with x and y swapped.
+    for x, y in [(3, 6), (5, 3), (9, 3), (6, 2), (6, 6), (0, 0), (-1, 4), (7, 12)]:
+        click(at(300, 500, x=x, y=y))
+    window.set_menu(None)
+    click(at(300, 500, x=7, y=4))
+    assert menu.opened == []
+
+    window.set_menu(menu)
+    click(at(300, 500, x=7, y=4))
+    assert menu.opened == [(300, 500)]
+
+
+def test_the_left_button_never_opens_the_menu(win):
+    window, hand = small_window(win)
+    menu = Menu()
+    window.set_menu(menu)
+    for kind in ("<ButtonPress-1>", "<B1-Motion>", "<ButtonRelease-1>"):
+        bound(win, kind)(at(300, 500, x=7, y=4))
+    assert len(hand.asked) == 3 and menu.opened == []
+
+
+def test_what_a_hand_or_a_menu_raises_comes_out_of_the_window(win):
+    class Broken:
+        def __getattr__(self, name):
+            raise ZeroDivisionError(name)
+
+    window, _ = small_window(win)
+    window.set_hand(Broken())
+    window.set_menu(Broken())
+    # The window catches nothing: keeping an error out of Tk is the app's,
+    # which hands in things that let none out.
+    asked = {"<ButtonPress-1>": "press", "<B1-Motion>": "move", "<ButtonRelease-1>": "release", "<Button-3>": "popup"}
+    for kind, name in asked.items():
+        with pytest.raises(ZeroDivisionError, match=name):
+            bound(win, kind)(at(300, 500, x=7, y=4))
+
+
 def test_the_app_reaches_the_tk_root_through_a_function_of_the_module_not_a_method(win):
     window = win.CatWindow()
     before = len(win.tkinter.log)
@@ -327,29 +584,34 @@ def public_methods(source):
 
 
 def test_same_public_methods_as_the_macos_window():
-    # On the macOS window only, until the Windows mouse and menu are written.
-    # Item W3 adds them to deskcat/windows/window.py and must empty this set:
-    # a name listed here that the Windows window has fails the test.
-    WAITING_FOR_W3 = {"set_hand", "set_menu"}
-
+    # The two windows are compared whole: a public method that only one of
+    # them has, or an argument spelt otherwise, fails here.
     windows, mac = public_methods(SOURCE), public_methods(MAC_SOURCE)
-    assert WAITING_FOR_W3 <= mac.keys() - windows.keys()
-    assert windows == {name: args for name, args in mac.items() if name not in WAITING_FOR_W3}
-    assert sorted(windows) == ["__init__", "bounds", "move_to", "show", "show_frame"]
+    assert windows == mac
+    assert sorted(windows) == ["__init__", "bounds", "move_to", "set_hand", "set_menu", "show", "show_frame"]
 
 
-def used_in_source():
-    """(tkinter classes made, methods called on them) in window.py."""
-    classes, methods = set(), set()
-    for node in ast.walk(ast.parse(SOURCE.read_text())):
+# What calls are made on in window.py that is plain Python (see used_in_source).
+PLAIN = {"self._hand", "self._menu"}
+
+
+def used_in_source(source, plain=()):
+    """(tkinter classes made, methods called on tkinter's things, which of
+    `plain` calls were made on) in a source text. A call counts as plain
+    Python only when it is made on something listed in `plain`, on a text or
+    on ctypes; a call on anything else is taken for tkinter's."""
+    classes, methods, others = set(), set(), set()
+    for node in ast.walk(ast.parse(source)):
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
             continue
         owner = node.func.value
         if isinstance(owner, ast.Name) and owner.id == "tkinter":
             classes.add(node.func.attr)
+        elif ast.unparse(owner) in plain:
+            others.add(ast.unparse(owner))
         elif not isinstance(owner, ast.Constant) and "ctypes" not in ast.unparse(owner):
             methods.add(node.func.attr)
-    return sorted(classes), sorted(methods)
+    return sorted(classes), sorted(methods), others
 
 
 # A fake accepts any name, so a misspelt one would pass every test above.
@@ -396,9 +658,19 @@ def missing_from_real_tkinter(classes, methods):
 
 
 def test_every_tkinter_class_and_method_used_exists_in_the_real_tkinter():
-    classes, methods = used_in_source()
+    classes, methods, plain = used_in_source(SOURCE.read_text(), PLAIN)
     assert classes == ["Label", "PhotoImage", "Tk"]
-    assert {"withdraw", "overrideredirect", "attributes", "deiconify", "geometry", "put", "zoom"} <= set(methods)
+    assert {"withdraw", "overrideredirect", "attributes", "deiconify", "geometry", "put", "zoom", "bind"} <= set(methods)
+    assert plain == PLAIN  # nothing is listed that is not there
     assert missing_from_real_tkinter(classes, methods) == ""
     wrong = missing_from_real_tkinter([*classes, "Lable"], [*methods, "overrideredirekt"])
     assert wrong == "Lable,overrideredirekt"
+
+
+def test_a_call_on_anything_not_listed_as_plain_is_asked_of_the_real_tkinter():
+    source = 'self._hand.press(1)\nself._label.bind("a", b)\nhand.press(2)\nself._handle.grab()\n" ".join(c)\ntkinter.Tk()'
+    assert used_in_source(source, {"self._hand"}) == (["Tk"], ["bind", "grab", "press"], {"self._hand"})
+    assert used_in_source(source) == (["Tk"], ["bind", "grab", "press"], set())
+    # In window.py itself the calls on the hand and the menu are the only ones left out.
+    left_out = set(used_in_source(SOURCE.read_text())[1]) - set(used_in_source(SOURCE.read_text(), PLAIN)[1])
+    assert left_out == {"press", "move", "release", "popup"}

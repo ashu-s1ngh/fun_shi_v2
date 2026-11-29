@@ -1573,16 +1573,53 @@ unchecked until then.
   - Done when: tests pass. On a PC: a broken cat shows its reason; a
     slow PC does not get "could not start" for a cat that then appears.
 
-- [ ] **W2o. A second double-click on Windows starts no second cat** (agent `platform`; part of W2b; needs W2k)
+- [x] **W2o. A second double-click on Windows starts no second cat** (done 2026-11-29, by agent `platform`; part of W2b; needs W2k)
   - Why: two cats would share one save file.
   - Files: `run_cat.bat`, `tests/test_launcher.py`.
   - Steps: before the start: try to delete `data\cat.lock`; if it is
     still there, say the cat is already on the desktop and go to the
     question of W2p (until W2p exists: say so, `pause`, leave).
+  - Decided 2026-11-29, before it went out:
+    - The question sits in `:run`, after the `pythonw.exe` check and
+      right before the `start` line, so nothing lies between asking
+      and starting.
+    - Two lines, no `( )` block and no `errorlevel` (`del` does not
+      set it when it fails): `if exist "data\cat.lock" del
+      "data\cat.lock" >nul 2>nul`, then `if exist "data\cat.lock"
+      goto :already`. A lock left by a cat that died is deleted by
+      the first line and the start goes on.
+    - `:already` is a label of its own after the good start's
+      `exit /b 0`: "The cat is already on the desktop.", `echo.`,
+      `pause`, `exit /b 0`. Code 0: a cat that is there is no error.
+      It does not go through `:stop` (that one ends with 1). W2p puts
+      its question in the place of the `pause`.
   - Tests: text only: the delete and the `if exist` come before the
     `start` line, and lead to a label that exists.
   - Done when: tests pass. On a PC: a second double-click says the cat
     is already there and starts none.
+  - Done: as decided. Two lines in `:run` of `run_cat.bat` right
+    before the `start` line, with a `rem` saying why, and the label
+    `:already` after the good start's `exit /b 0`. Two new tests in
+    `tests/test_launcher.py` (asked right before the start, nothing
+    but `rem` lines in between, the lock named in no other command;
+    `:already` is exactly its four lines, starts no cat and cannot be
+    fallen into). Two older pins changed on purpose: the `pythonw.exe`
+    check is now held "between `:run` and `start`" (the new test holds
+    the exact order), and "never closes without waiting" now knows two
+    ways out with code 0, the `ping` wait and the `pause`. CRLF on all
+    102 lines.
+  - Checked by breaking: 36 breaks for this item and 7 older ones run
+    again by the agent, each failed a test; three run again by the
+    main agent (the lock never looked at, looked at before the delete,
+    `:already` ending with 1).
+  - For W2q: two double-clicks close together can still start two
+    cats; the second launcher looks before the first cat has made its
+    lock. Only the cat's own check at the start closes that.
+  - Not checked, needs a PC: that `del` fails on the lock a running cat
+    holds and shows no error, that a lock left by a dead cat is
+    deleted and the cat starts, that a first run with no `data` folder
+    goes straight on.
+  - Done: 697 tests pass (with W2t).
 
 - [ ] **W2p. "Press S to put the cat away" on Windows** (agent `platform`; part of W2b; needs W2l and W2o)
   - Why: with no console and no tray icon yet, the launcher is the way
@@ -1632,7 +1669,7 @@ unchecked until then.
     note for the PC list of W3 (W3k): the stop file is answered late
     while a name window is open. Table in walkthrough section 36.
 
-- [ ] **W2s. Test: the lock is closed before it is deleted** (agent `logic`; found by item W2r)
+- [x] **W2s. Test: the lock is closed before it is deleted** (done 2026-11-29, by agent `logic`; found by item W2r)
   - Why: with the two steps of `_leave` in `deskcat/windows/app.py`
     swapped every test passes, and on Windows the delete of an open
     file fails: a `cat.lock` would be left after every run.
@@ -1641,8 +1678,24 @@ unchecked until then.
     the file is closed at the moment the delete is asked for.
   - Tests: that one; it fails with the two steps swapped.
   - Done when: tests pass and the break-and-undo shows the failure.
+  - Done: test file only. The `locks` fixture wraps `os.remove`: each
+    time a kept lock's own file is to be deleted it notes whether the
+    lock was closed by then (`lock.closed_at_delete`), and
+    `let_go_last` wants `[True]`: deleted once, closed first. The
+    eight tests that use `let_go_last` carry the check; no new test.
+    `deskcat/windows/app.py` is unchanged.
+  - Checked by breaking: with the two steps of `_leave` swapped 8 tests
+    fail (run again by the main agent), and without the new check the
+    same swap passes all 39 of the file. Five more breaks of `_leave`
+    and one of the fixture by the agent, each failed a test.
+  - For W2t to W2v: `test_a_lock_that_cannot_be_deleted_afterwards_...`
+    puts its own `os.remove` over the fixture's, so the note is not
+    taken in that one test.
+  - Not checked, needs a PC: that Windows really refuses to delete the
+    open `cat.lock`, and that none is left after a normal run.
+  - Done: 693 tests pass (with W3f).
 
-- [ ] **W2t. Test: the lock is let go on Ctrl-C too** (agent `logic`; found by item W2r; after W2s, same file)
+- [x] **W2t. Test: the lock is let go on Ctrl-C too** (done 2026-11-29, by agent `logic`; found by item W2r; after W2s, same file)
   - Why: the tests end the main loop with a `RuntimeError` only. A
     `run()` that lets the lock go for `Exception` and not for
     `KeyboardInterrupt` or `SystemExit` passes them all.
@@ -1652,6 +1705,22 @@ unchecked until then.
   - Tests: that one; it fails with `finally` turned into
     `except Exception`.
   - Done when: tests pass and the break-and-undo shows the failure.
+  - Done: test file only. The "main loop failed" lock test runs for
+    three errors of the fake main loop: a `RuntimeError`, a
+    `KeyboardInterrupt` and a `SystemExit`, and holds that the very
+    error raised is the one that comes out. `deskcat/windows/app.py`
+    is unchanged.
+  - Checked by breaking: with `finally` in `run()` turned into
+    `except Exception` the two new cases fail (run again by the main
+    agent), and without them all 39 older tests pass. Six more breaks
+    by the agent; two of them (the save, and the destroy, done for
+    `Exception` only in `_stay`) passed every test before this item
+    and fail now.
+  - Left open, small: "saved exactly once" is held for a
+    `RuntimeError` only, not for Ctrl-C.
+  - Not checked, needs a PC: whether a real Ctrl-C ever arrives inside
+    Tk's main loop (the app's handlers ask the loop to end first).
+  - Done: 697 tests pass (with W2o).
 
 - [ ] **W2u. Test: the full disk is really met** (agent `logic`; found by item W2r; after W2t, same file)
   - Why: `test_a_disk_too_full_for_the_number_...` puts its fake in the
@@ -1721,7 +1790,7 @@ unchecked until then.
     after W3) and a 15-line list for the PC (in W3k). Every Windows
     fact is from memory, none was looked up or run.
 
-- [ ] **W3. Windows drag, click and menu** (split 2026-11-29 into W3b to W3m, after the list of item W3a: too big for one go. Ticked with W3k; the notes here hold for all the parts)
+- [ ] **W3. Windows drag, click and menu** (split 2026-11-29 into W3b to W3o, after the list of item W3a: too big for one go. Ticked with W3k; the notes here hold for all the parts)
   - Why: spec section 5, v1 part, on Windows.
   - Files: `deskcat/windows/window.py`, `deskcat/windows/menu.py`,
     `tests/test_windows_window.py`, `tests/test_windows_menu.py`.
@@ -1778,9 +1847,11 @@ unchecked until then.
     `test_nothing_asks_for_a_name_yet_...` goes when the name window
     is wired. This Mac's Python has no `_tkinter`: nothing imports the
     real one.
+  - Note from item W3f (2026-11-29): `WAITING_FOR_W3` no longer
+    exists; where the notes above speak of emptying it, that is done.
   - Shared files, never two at once: the window file and its test
-    (W3b, W3l, W3c, W3f, W3j); the menu file and its test (W3d, W3m, W3e,
-    W3i);
+    (W3b, W3l, W3c, W3n, W3f, W3j); the menu file and its test (W3d, W3m,
+    W3e, W3o, W3i);
     the app file and its test (W3g, W3h, W2q, W2s to W2x).
 
 - [x] **W3b. Windows: whether the pixel under the pointer is clear** (done 2026-11-29, by agent `platform`; part of W3; cut in two on 2026-11-29 before it went out: it held two sums, the second is W3l)
@@ -1810,7 +1881,7 @@ unchecked until then.
     swapped, no scale on y, every pixel solid).
   - Done: 666 tests pass (with W3d).
 
-- [ ] **W3l. Windows: where the pointer is, in the logic's coordinates** (agent `platform`; part of W3; split off W3b on 2026-11-29; after W3b, same file)
+- [x] **W3l. Windows: where the pointer is, in the logic's coordinates** (done 2026-11-29, by agent `platform`; part of W3; split off W3b on 2026-11-29; after W3b, same file)
   - Why: the hand wants x to the right and y above the ground; Tk's
     event carries screen coordinates from the top-left.
   - Files: `deskcat/windows/window.py`, `tests/test_windows_window.py`.
@@ -1822,19 +1893,96 @@ unchecked until then.
     pointer on its bottom-left corner agree); None with no work area,
     and nothing raised.
   - Done when: tests pass, each defence fails when switched off.
+  - Done: `_pointer(event)` in `deskcat/windows/window.py`, after
+    `_work_area`, as written. Two tests: a cat moved to two places
+    under two work areas and a pointer on its corner agree (the work
+    area is asked each time); None and nothing raised with no work
+    area.
+  - Checked by breaking: 11 breaks by the agent in a scratch copy, each
+    failed a test; one run again by the main agent (y not flipped).
+  - Not checked, needs a PC: that Tk's `x_root`, `y_root` and the work
+    area count in the same pixels at 125% or 150% display scaling
+    (line 4 of W3k's list; nothing here asks Windows for DPI
+    awareness).
+  - Done: 668 tests pass.
 
-- [ ] **W3c. Windows: `set_hand`, the left button reaches the hand** (agent `platform`; part of W3; needs W3b and W3l, same file)
-  - Why: drag, drop and poke, as item 12 on macOS.
+- [x] **W3c. Windows: `set_hand`, a left press on the cat reaches the hand** (done 2026-11-29, by agent `platform`; part of W3; needs W3b and W3l, same file; cut in two on 2026-11-29 before it went out: the press is this item, move and release are W3n)
+  - Why: drag, drop and poke, as item 12 on macOS. The press is the
+    one of the three that looks at the pixel.
   - Files: `deskcat/windows/window.py`, `tests/test_windows_window.py`.
-  - Steps: `CatWindow.set_hand(hand)`; bind `<ButtonPress-1>`,
-    `<B1-Motion>`, `<ButtonRelease-1>` on the label; a press only on a
-    solid pixel, move and release anywhere; None stops it. Take
-    `set_hand` out of `WAITING_FOR_W3`; give `used_in_source` its
-    plain names.
-  - Tests: fake events through the bound callbacks reach a fake hand in
-    the logic's coordinates; a clear pixel, a None hand and no work
-    area pass nothing on and raise nothing.
+  - Decided 2026-11-29, before it went out:
+    - `set_hand(self, hand)` only keeps the hand (`self._hand`, None at
+      the start), as the macOS one does; its arguments are spelt as on
+      macOS, the twin test compares them.
+    - The label is bound once, in `__init__`
+      (`self._label.bind("<ButtonPress-1>", self._press)`), not in
+      `set_hand`: handing a hand in twice must not bind twice, and None
+      stops it without unbinding.
+    - `_press(event)`: nothing with no hand or on a clear pixel
+      (`_is_clear` with `event.x`, `event.y`: the label fills the
+      window, so the event's place in the label is its place in the
+      picture); else `_pointer(event)`, and `hand.press(*spot)` when
+      that is not None. No `try` around the hand: the app hands in the
+      driver, whose methods let no error out (as on macOS).
+    - `WAITING_FOR_W3` becomes `{"set_menu"}` and the sorted list of
+      that test gains `set_hand`.
+    - `used_in_source` gets a set of plain owners (`self._hand`), not
+      asked of the real tkinter, and the test says that every listed
+      one is really used (as `PLAIN` in `tests/test_macos_app.py`);
+      `bind` is asked of the real tkinter like the rest.
+  - Steps: as decided; no move and no release yet (W3n).
+  - Tests: a fake press through the bound callback reaches a fake hand
+    in the logic's coordinates; a clear pixel, a None hand and no work
+    area pass nothing on and raise nothing; a hand handed in twice is
+    pressed once; one binding per window.
   - Done when: tests pass, each defence fails when switched off.
+  - Done: as decided. `set_hand(self, hand)`, `_press(event)`, one
+    `bind` in `__init__`. In the test file: `WAITING_FOR_W3` is
+    `{"set_menu"}`; `used_in_source(source, plain)` gives back the
+    plain owners it met, `PLAIN = {"self._hand"}`, and a call on
+    anything not listed is asked of the real tkinter. Five new tests
+    (a press on the cat, beside it or with no work area, before any
+    hand or frame and after None, bound once, the plain names).
+  - Checked by breaking: 28 breaks in the source and 6 in the test
+    file by the agent, each failed a test; two run again by the main
+    agent (the pixel not looked at, no check for a pointer that is
+    None).
+  - For W3n: the words of `set_hand` already name move and release, as
+    on macOS; only the press is passed on until then.
+  - Not checked, needs a PC: that a press reaches a borderless window
+    on top at all, and that the label's `event.x`, `event.y` start at
+    the picture's top-left corner.
+  - Done: 683 tests pass (with W3m and W3e).
+
+- [x] **W3n. Windows: move and release reach the hand** (done 2026-11-29, by agent `platform`; part of W3; split off W3c on 2026-11-29; after W3c, same file)
+  - Why: without them a press is never followed by a drag, a drop or a
+    poke.
+  - Files: `deskcat/windows/window.py`, `tests/test_windows_window.py`.
+  - Steps: bind `<B1-Motion>` and `<ButtonRelease-1>` on the label in
+    `__init__`, next to the press; `_move(event)` and
+    `_release(event)` pass `_pointer(event)` to `hand.move` and
+    `hand.release` anywhere, clear pixel or not (the pointer leaves
+    the cat during a drag; the hand itself ignores a move or a release
+    without a press); nothing with no hand or no work area.
+  - Tests: fake events through the bound callbacks reach a fake hand in
+    the logic's coordinates, also over a clear pixel and outside the
+    window; a None hand and no work area pass nothing on and raise
+    nothing; with the real `Hand`, press, move and release drag a fake
+    cat and press and release poke it.
+  - Done when: tests pass, each defence fails when switched off.
+  - Done: two more bindings on the label in `__init__`, `_move(event)`
+    and `_release(event)`, as written. Three new tests (wherever the
+    pointer is; no hand or no work area; the real `Hand` with the
+    `FakeCat` of `tests/test_hand.py` is dragged, dropped and poked).
+    The binding test now holds exactly the three bindings in order,
+    none on the root.
+  - Checked by breaking: 40 breaks in the source and 2 in the test file
+    by the agent, each failed a test; two run again by the main agent
+    (release not bound, a move sent as a release).
+  - Not checked, needs a PC: that Tk keeps sending the move and the
+    release to the label once the pointer has left the small window
+    in a fast drag (line 3 of W3k's list; the drag rests on it).
+  - Done: 689 tests pass (with W3o).
 
 - [x] **W3d. Windows: `CatMenu`, the menu built from the driver's entries** (done 2026-11-29, by agent `logic`; part of W3; cut in two on 2026-11-29 before it went out: building the menu is this item, showing it is W3m)
   - Why: the right-click menu of item 13, in tkinter.
@@ -1879,7 +2027,7 @@ unchecked until then.
     grey, that there is no dashed line.
   - Done: 666 tests pass (with W3b).
 
-- [ ] **W3m. Windows: the menu is shown at the pointer** (agent `logic`; part of W3; split off W3d on 2026-11-29; after W3d, same file)
+- [x] **W3m. Windows: the menu is shown at the pointer** (done 2026-11-29, by agent `logic`; part of W3; split off W3d on 2026-11-29; after W3d, same file)
   - Why: the window calls `menu.popup(x, y)` at a right click and
     knows nothing else of Tk's menu.
   - Files: `deskcat/windows/menu.py`, `tests/test_windows_menu.py`.
@@ -1887,37 +2035,142 @@ unchecked until then.
     `grab_release()` in a `finally`. An error while the entries are
     read is shown (a traceback on `sys.stderr`) and the menu opens as
     it was; no error goes back into Tk.
+  - Decided 2026-11-29, before it went out: only the error from
+    reading the entries is caught here (the menu as it was is still a
+    good menu). An error from `tk_popup` itself comes out of `popup`
+    after the grab is released: what a menu that cannot open means is
+    for the caller (W3f, W3h). Whatever goes wrong while the traceback
+    is written stays inside too (a log that cannot be written), as in
+    `own` of `deskcat/windows/app.py`.
+  - Done: `CatMenu.popup(x, y)`, as decided. Four new tests (opens
+    where told with the entries read again and the grab let go; a menu
+    that cannot open lets go and the error comes out; unreadable
+    entries are shown and the old menu opens; an error that cannot be
+    shown still opens it). The names test holds the new calls.
+  - Checked by breaking: 19 breaks by the agent in a scratch copy, each
+    failed a test; two run again by the main agent (no `finally`, the
+    reading error swallowed without a word).
+  - For W3f and W3h: an error from `tk_popup` comes out of `popup`,
+    and one from `grab_release` would come out in its place; whoever
+    binds the right click keeps it out of Tk.
+  - Not checked, needs a PC: that `tk_popup` comes back only when the
+    menu has closed, and lines 6 to 8 of W3k's list.
+  - Done: 677 tests pass (with part of W3c).
   - Tests: the entries are read again at each popup; the grab is
     released when `tk_popup` raises; an error while reading is shown
     and the old menu still opens; the new names exist in the real
     tkinter.
   - Done when: tests pass, each defence fails when switched off.
 
-- [ ] **W3e. Windows: the name window** (agent `logic`; part of W3; after W3d and W3m, same file)
+- [x] **W3e. Windows: the name window** (done 2026-11-29, by agent `logic`; part of W3; after W3d and W3m, same file; cut in two on 2026-11-29 before it went out: asking is this item, "one window at a time" is W3o)
   - Why: "Name..." must ask, as 13b on macOS.
   - Files: `deskcat/windows/menu.py`, `tests/test_windows_menu.py`.
-  - Steps: `ask_name(root, current)`: an "asking" flag, a loop of
-    `simpledialog.askstring(..., initialvalue=text, parent=root)` on
-    `store.clean_name`, `root.bell()` for a refused name with the text
-    kept, the flag reset in a `finally`.
-  - Tests: the typed text comes back; None at Cancel; a refused name
-    gives a bell and the window again with the text; no second window
-    while one is open; a window that raises resets the flag (item
-    13e's lesson).
+  - Decided 2026-11-29, before it went out:
+    - A module function `ask_name(root, current)`, the twin of the
+      macOS one: the text typed as it was typed, or None at Cancel.
+    - `from tkinter import simpledialog` at the top (the real one loads
+      the part that way; a fake only needs to carry the name).
+    - One window is `simpledialog.askstring("Name", f"What is the cat
+      called? (1 to {NAME_LIMIT} characters)", initialvalue=text,
+      parent=root)`, first with `current or ""`.
+    - A text `store.clean_name` refuses gets `root.bell()` and the
+      window again with that text in it.
+  - Steps: as decided; no "asking" flag yet (W3o).
+  - Tests: the typed text comes back unchanged; None at Cancel; a
+    refused name gives a bell and the window again with the text, a
+    good one after it comes back with one bell; a None name starts
+    with an empty field; the fake window is strict about its options;
+    `askstring` and `bell` are asked of the real tkinter (the menu
+    file's names test holds every call).
   - Done when: tests pass, each defence fails when switched off.
+  - Done: `ask_name(root, current)` in `deskcat/windows/menu.py`, as
+    decided. Six new tests. `askstring` is not a method, so the test
+    file has a small child process of its own
+    (`missing_from_real_simpledialog`) that reads the function names
+    from `simpledialog.py` next to tkinter's own file, loading
+    nothing.
+  - Checked by breaking: 27 breaks by the agent in a scratch copy, each
+    failed a test; two run again by the main agent (the cleaned name
+    given back, no bell).
+  - For W3h: an error from the window comes straight out of
+    `ask_name`; the app hands in `functools.partial(ask_name, root)`
+    and keeps the error out of Tk.
+  - Not checked, needs a PC: the option names `initialvalue` and
+    `parent` (the fake is strict about them, but only the function's
+    name is asked of the real file), and lines 10 to 12 and 16 of
+    W3k's list.
+  - Done: 683 tests pass (with W3c).
 
-- [ ] **W3f. Windows: `set_menu`, the right click opens the menu** (agent `platform`; part of W3; needs W3c, same file)
+- [x] **W3o. Windows: one name window at a time** (done 2026-11-29, by agent `logic`; part of W3; split off W3e on 2026-11-29; after W3e, same file)
+  - Why: item 13e's lesson on macOS: a second "Name..." while the
+    window is open must not open a second one. Tk's window is believed
+    to hold the mouse while it is open, so this is the second fence.
+  - Files: `deskcat/windows/menu.py`, `tests/test_windows_menu.py`.
+  - Steps: a module flag `_asking`; `ask_name` gives None at once while
+    it is set; set before the first window, reset in a `finally`.
+  - Tests: a second call made from inside the fake window gives None
+    and opens nothing; a window that raises resets the flag (the next
+    call asks again); the flag is down after Cancel and after OK.
+  - Done when: tests pass, each defence fails when switched off.
+  - Done: `_asking` in `deskcat/windows/menu.py`, as written: looked
+    at first, set before the first window, reset in a `finally` round
+    the whole loop; the window's error still comes out. Three new
+    tests; in the fake, an answer that is a function runs while that
+    window is "open". `loaded_menu()` gives each test a fresh module,
+    so no test sees another's flag (a test now says so).
+  - Checked by breaking: 16 breaks in the source and 4 in the test file
+    by the agent. One test-file break passed: taking away the removal
+    of the module on the way out changes nothing, because the removal
+    on the way in already gives a fresh one; no defence is missing.
+    Two run again by the main agent (the flag not looked at, not reset
+    after an error).
+  - Not checked, needs a PC: line 11 of W3k's list.
+  - Done: 689 tests pass (with W3n).
+
+- [x] **W3f. Windows: `set_menu`, the right click opens the menu** (done 2026-11-29, by agent `platform`; part of W3; needs W3c, after W3n, same file)
   - Why: the one way into the menu on Windows.
   - Files: `deskcat/windows/window.py`, `tests/test_windows_window.py`.
   - Steps: `CatWindow.set_menu(menu)`; bind `<Button-3>` on the label;
     on a solid pixel call `menu.popup(event.x_root, event.y_root)`;
     None stops it. Empty `WAITING_FOR_W3`.
+  - Decided 2026-11-29, before it went out:
+    - As with the hand: `set_menu(self, menu)` only keeps the menu
+      (`self._menu`, None at the start; arguments spelt as on macOS),
+      and the label is bound once in `__init__`, after the three of
+      the left button, to `self._right_click`.
+    - `_right_click(event)`: nothing with no menu or on a clear pixel;
+      else `self._menu.popup(event.x_root, event.y_root)`, the
+      screen's own coordinates as Tk counts them. No flip and no work
+      area: Tk's menu wants what the event gives.
+    - No `try` around `popup`, as with the hand: the window file
+      catches nothing. Keeping a menu's error out of Tk is the app's
+      (W3h hands in something that lets none out).
+    - `PLAIN` in the test file gains `self._menu`.
+    - `WAITING_FOR_W3` goes altogether: the twin test compares the two
+      windows' public names whole, and its comment says so.
   - Tests: a fake right click reaches a fake menu with the screen's
     coordinates; a clear pixel and a None menu open nothing; the two
     windows' public names are equal.
   - Done when: tests pass, each defence fails when switched off.
+  - Done: as decided. `set_menu(self, menu)`, `_right_click(event)`, a
+    fourth binding (`<Button-3>`) after the left button's three. In
+    the test file: `PLAIN` holds `self._hand` and `self._menu`;
+    `WAITING_FOR_W3` is gone and the twin test compares the two
+    windows whole. Four new tests (opens where the click was, also
+    with no work area; opens nothing beside the cat or with no menu;
+    the left button never opens it; what a hand or a menu raises
+    comes out of the window).
+  - Checked by breaking: 41 breaks in the source and 5 in the test file
+    by the agent. One passed at first (a `try` round `popup` that
+    swallows the error): the fourth test was added for it, and it also
+    closes the same gap for the hand's three calls (W3c, W3n). Three
+    run again by the main agent (the pixel not looked at, the place in
+    the window passed on, `set_menu` missing).
+  - Not checked, needs a PC: that the right button is `<Button-3>`
+    there (on a Mac's Tk it is 2), and lines 6 and 7 of W3k's list.
+  - Done: 693 tests pass (with W2s).
 
-- [ ] **W3g. Windows: the mouse is wired into the app** (agent `platform`; part of W3; needs W3c)
+- [ ] **W3g. Windows: the mouse is wired into the app** (agent `platform`; part of W3; needs W3c and W3n)
   - Why: the real cat is dragged and clicked.
   - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
   - Steps: `window.set_hand(driver)` in `_stay`.
@@ -1925,12 +2178,16 @@ unchecked until then.
     press and release pokes it, the window follows between two ticks.
   - Done when: tests pass, each defence fails when switched off.
 
-- [ ] **W3h. Windows: the menu and the name window are wired into the app** (agent `platform`; part of W3; needs W3d, W3m, W3e, W3f, W3g; same file as W3g)
+- [ ] **W3h. Windows: the menu and the name window are wired into the app** (agent `platform`; part of W3; needs W3d, W3m, W3e, W3o, W3f, W3g; same file as W3g)
   - Why: the real menu works.
   - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
   - Steps: make the `CatMenu`, `window.set_menu(...)`, hand the real
     `ask_name` with the root bound in to `Menu` in place of the one
     that gives None.
+  - Note from items W3m, W3e and W3f (2026-11-29): the window calls
+    `menu.popup` with no `try`, and `popup` lets an error of Tk's
+    out; `ask_name` lets the window's error out. What is handed to
+    `set_menu` here must let none out into Tk.
   - Tests: a right click then Quit saves once and ends; Name renames
     and saves at once; `test_nothing_asks_for_a_name_yet_...` is
     replaced; the pinned root names are widened on purpose.
@@ -1994,6 +2251,8 @@ unchecked until then.
         item W2r: the stop file is believed to be answered only when
         the name window closes.)
     15. The cat has no button in the taskbar and no entry in Alt-Tab.
+    16. In the name window, Esc and the window's X do the same as
+        Cancel. (Added by item W3e.)
   - Done when: the owner has gone through it; W3 is ticked with it.
 
 - [ ] **14. v1 check against the spec**

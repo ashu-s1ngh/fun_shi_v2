@@ -1,6 +1,7 @@
 import ast
 import contextlib
 import importlib
+import subprocess
 import sys
 import types
 
@@ -8,6 +9,7 @@ import pytest
 
 import deskcat.windows
 from deskcat.menu import ENTRIES, Entry
+from deskcat.store import NAME_LIMIT
 
 from .conftest import PROJECT_ROOT
 from .test_windows_window import missing_from_real_tkinter
@@ -18,12 +20,21 @@ MODULE = "deskcat.windows.menu"
 
 def fake_tkinter():
     """No menu on any screen: only what a Tk menu would hold. Stricter than
-    Tk: it knows the one way of emptying and the three options used here."""
+    Tk: it knows the one way of emptying, the three options used here and
+    the one way of opening. `shown` is each opening, with what the menu held
+    then, and each letting go of the mouse; `broken` is an error to open with.
+
+    And no name window: `simpledialog.answers` is what each one in turn will
+    give back (None is Cancel), `simpledialog.log` what each one was opened
+    with. An answer that is a function is run while that window is open, and
+    what it gives back is the answer; one that raises is a window that fails.
+    It takes the two options used here, and both must be given."""
     fake = types.ModuleType("tkinter")
 
     class Menu:
         def __init__(self, parent, **options):
             self.parent, self.options, self.items = parent, options, []
+            self.shown, self.broken = [], None
 
         def delete(self, first, last):
             assert (first, last) == (0, "end")
@@ -32,7 +43,25 @@ def fake_tkinter():
         def add_command(self, *, label, state, command):
             self.items.append((label, state, command))
 
+        def tk_popup(self, x, y):
+            self.shown.append((x, y, [(label, state) for label, state, _ in self.items]))
+            if self.broken is not None:
+                raise self.broken
+
+        def grab_release(self):
+            self.shown.append("let go")
+
+    def askstring(title, prompt, *, initialvalue, parent):
+        assert isinstance(initialvalue, str)  # Tk would show "None" for None
+        fake.simpledialog.log.append((title, prompt, initialvalue, parent))
+        answer = fake.simpledialog.answers.pop(0)
+        if callable(answer):
+            answer = answer()
+        assert answer is None or isinstance(answer, str)  # all a real one gives
+        return answer
+
     fake.Menu = Menu
+    fake.simpledialog = types.SimpleNamespace(askstring=askstring, answers=[], log=[])
     return fake
 
 
@@ -81,6 +110,10 @@ def test_no_other_test_sees_the_fake_or_a_menu_bound_to_it():
         assert sys.modules["tkinter"] is module.tkinter is not before
     assert sys.modules.get("tkinter") is before and MODULE not in sys.modules
     assert not hasattr(deskcat.windows, "menu")
+    # Nor a "name window is open" mark that another test left up.
+    module._asking = True
+    with loaded_menu() as fresh:
+        assert fresh is not module and fresh._asking is False
 
 
 def test_the_menu_hangs_on_the_root_and_holds_the_entries_in_order_with_feed_and_play_greyed_out(win):
@@ -108,11 +141,13 @@ def test_each_item_sends_the_key_of_its_own_entry_to_the_driver(win):
     assert driver.chosen == ["feed", "play", "sleep", "settings", "quit"]
 
 
-def test_entries_that_cannot_be_read_leave_the_menu_as_it_was_and_the_error_comes_out(win):
-    def half_read():
-        yield Entry("wake", "Wake up")
-        raise RuntimeError("the cat cannot say what it is doing")
+def half_read():
+    """Entries that fail after the first one."""
+    yield Entry("wake", "Wake up")
+    raise RuntimeError("the cat cannot say what it is doing")
 
+
+def test_entries_that_cannot_be_read_leave_the_menu_as_it_was_and_the_error_comes_out(win):
     driver = Driver()
     cat_menu = win.CatMenu(driver, None)
     for broken in (half_read(), [Entry("wake", "Wake up"), "not an entry"]):
@@ -120,6 +155,155 @@ def test_entries_that_cannot_be_read_leave_the_menu_as_it_was_and_the_error_come
         with pytest.raises((RuntimeError, AttributeError)):
             cat_menu.fill()
         assert held(cat_menu) == AS_MADE
+
+
+def test_the_menu_opens_where_it_is_told_with_the_entries_read_again_and_then_lets_the_mouse_go(win):
+    driver = Driver()
+    cat_menu = win.CatMenu(driver, None)
+    driver.entries = (Entry("wake", "Wake up"), Entry("quit", "Quit", enabled=False))
+    assert cat_menu.popup(300, 40) is None
+    assert cat_menu.menu.shown == [(300, 40, [("Wake up", "normal"), ("Quit", "disabled")]), "let go"]
+    driver.entries = ENTRIES
+    cat_menu.popup(5, 900)
+    assert cat_menu.menu.shown[2:] == [(5, 900, AS_MADE), "let go"]
+
+
+def test_a_menu_that_cannot_open_lets_the_mouse_go_and_the_error_comes_out(win):
+    cat_menu = win.CatMenu(Driver(), None)
+    cat_menu.menu.broken = RuntimeError("Tk cannot show a menu")
+    with pytest.raises(RuntimeError, match="Tk cannot show a menu"):
+        cat_menu.popup(300, 40)
+    assert cat_menu.menu.shown == [(300, 40, AS_MADE), "let go"]
+
+
+def test_entries_that_cannot_be_read_are_shown_as_an_error_and_the_menu_opens_as_it_was(win, capsys):
+    driver = Driver()
+    cat_menu = win.CatMenu(driver, None)
+    driver.entries = half_read()
+    assert cat_menu.popup(300, 40) is None
+    assert cat_menu.menu.shown == [(300, 40, AS_MADE), "let go"]
+    shown = capsys.readouterr().err
+    assert shown.startswith("Traceback") and "RuntimeError: the cat cannot say what it is doing" in shown
+
+
+def test_an_error_that_cannot_even_be_shown_still_opens_the_menu_as_it_was(win, monkeypatch):
+    class NoLog:
+        def write(self, text):
+            raise OSError("the log cannot be written")
+
+    driver = Driver()
+    cat_menu = win.CatMenu(driver, None)
+    driver.entries = half_read()
+    monkeypatch.setattr(sys, "stderr", NoLog())
+    assert cat_menu.popup(300, 40) is None
+    assert cat_menu.menu.shown == [(300, 40, AS_MADE), "let go"]
+
+
+class Root:
+    """Stands for the Tk root: all it can do is ring the bell, written into
+    the name windows' log."""
+
+    def __init__(self, win):
+        self.log = win.simpledialog.log
+
+    def bell(self):
+        self.log.append("bell")
+
+
+def window(root, text):
+    """What the log holds for one name window over `root` with `text` in its field."""
+    return ("Name", f"What is the cat called? (1 to {NAME_LIMIT} characters)", text, root)
+
+
+def test_the_name_window_is_over_the_root_holds_the_name_and_gives_back_what_was_typed(win):
+    root = Root(win)
+    win.simpledialog.answers[:] = ["  Momo "]
+    assert win.ask_name(root, "Mochi") == "  Momo "  # as typed: the one rule for a name is the store's
+    assert root.log == [window(root, "Mochi")] and NAME_LIMIT == 40
+
+
+def test_the_name_window_gives_none_at_cancel_and_starts_empty_for_a_cat_with_no_name(win):
+    root = Root(win)
+    win.simpledialog.answers[:] = [None, None]
+    assert win.ask_name(root, "Mochi") is None
+    assert win.ask_name(root, None) is None
+    assert root.log == [window(root, "Mochi"), window(root, "")]
+
+
+def test_a_refused_name_gets_a_bell_and_the_window_again_with_what_was_typed_still_in_it(win):
+    root, too_long = Root(win), "m" * (NAME_LIMIT + 1)
+    win.simpledialog.answers[:] = [too_long, "  ", too_long[:-1]]
+    assert win.ask_name(root, "Mochi") == too_long[:-1]
+    assert root.log == [window(root, "Mochi"), "bell", window(root, too_long), "bell", window(root, "  ")]
+
+
+def test_cancel_after_a_refused_name_gives_none(win):
+    root = Root(win)
+    win.simpledialog.answers[:] = ["", None]
+    assert win.ask_name(root, "Mochi") is None
+    assert root.log == [window(root, "Mochi"), "bell", window(root, "")]
+
+
+def test_the_mark_is_up_while_a_name_window_is_open_and_down_after_ok_cancel_and_a_refused_name(win):
+    root, seen = Root(win), []
+
+    def open_now(answer):
+        def while_it_is_open():
+            seen.append(win._asking)
+            return answer
+
+        return while_it_is_open
+
+    assert win._asking is False
+    for answers, back in ((["Momo"], "Momo"), ([None], None), (["", "Tama"], "Tama"), (["", None], None)):
+        win.simpledialog.answers[:] = [open_now(answer) for answer in answers]
+        assert win.ask_name(root, "Mochi") == back
+        assert win._asking is False
+    assert seen == [True] * 6
+
+
+def test_a_second_name_window_is_not_opened_on_top_of_the_first_nor_of_the_one_after_a_refused_name(win):
+    root, asked_again = Root(win), []
+
+    def asks_again(answer):
+        def while_it_is_open():
+            asked_again.append(win.ask_name(root, "Mochi"))
+            return answer
+
+        return while_it_is_open
+
+    win.simpledialog.answers[:] = [asks_again(""), asks_again("Momo"), "Tama"]
+    assert win.ask_name(root, "Mochi") == "Momo"
+    # Two windows and the one bell of the refused name: the calls from inside opened and rang nothing.
+    assert asked_again == [None, None] and root.log == [window(root, "Mochi"), "bell", window(root, "")]
+    assert win.ask_name(root, "Momo") == "Tama"  # and it can be asked again afterwards
+    assert root.log[3:] == [window(root, "Momo")]
+
+
+def test_a_name_window_that_fails_lets_the_error_out_and_can_be_asked_again(win):
+    def fails():
+        raise RuntimeError("the name window broke")
+
+    root = Root(win)
+    win.simpledialog.answers[:] = [fails, "Tama"]
+    with pytest.raises(RuntimeError, match="the name window broke"):  # keeping it out of Tk is the caller's
+        win.ask_name(root, "Mochi")
+    assert win._asking is False
+    assert win.ask_name(root, "Mochi") == "Tama"
+    assert root.log == [window(root, "Mochi"), window(root, "Mochi")]
+
+
+def test_the_fake_name_window_takes_only_the_two_options_used_and_wants_both(win):
+    ask = win.simpledialog.askstring
+    for options in ({"initialvalue": ""}, {"parent": None}, {"initialvalue": "", "parent": None, "show": "*"}):
+        with pytest.raises(TypeError):
+            ask("Name", "What?", **options)
+    with pytest.raises(AssertionError):
+        ask("Name", "What?", initialvalue=None, parent=None)
+    assert win.simpledialog.log == []
+    win.simpledialog.answers[:] = [lambda: 7]
+    with pytest.raises(AssertionError):
+        ask("Name", "What?", initialvalue="", parent=None)
 
 
 def calls_in_source():
@@ -137,9 +321,54 @@ def calls_in_source():
 def test_every_tkinter_class_and_method_used_exists_in_the_real_tkinter():
     calls = calls_in_source()
     # Everything called in the file, so that a new call cannot go unasked.
-    # The first two are tkinter's; the others are plain Python.
-    tk = {"tkinter": {"Menu"}, "self.menu": {"add_command", "delete"}}
-    assert calls == {**tk, "self": {"fill"}, "functools": {"partial"}}
+    # The first four are tkinter's; the others are plain Python. `root` is
+    # a Tk; `simpledialog` is a module, asked about in the next test.
+    tk = {
+        "tkinter": {"Menu"},
+        "self.menu": {"add_command", "delete", "tk_popup", "grab_release"},
+        "root": {"bell"},
+        "simpledialog": {"askstring"},
+    }
+    plain = {"self": {"fill"}, "functools": {"partial"}, "contextlib": {"suppress"}, "traceback": {"print_exc"}}
+    assert calls == {**tk, **plain}
     classes, methods = sorted(tk["tkinter"]), sorted(tk["self.menu"])
     assert missing_from_real_tkinter(classes, methods) == ""
     assert missing_from_real_tkinter([*classes, "Meun"], [*methods, "add_comand"]) == "Meun,add_comand"
+    assert missing_from_real_tkinter(["Tk"], ["bell"]) == ""
+    assert missing_from_real_tkinter(["Tk"], ["bell", "bel"]) == "bel"
+
+
+# The functions that tkinter's simpledialog.py defines, read from the file
+# next to tkinter's own: nothing is imported, so no `_tkinter` is needed.
+SIMPLEDIALOG_PROBE = """
+import ast, importlib.util, pathlib, sys
+spec = importlib.util.find_spec("tkinter")
+source = pathlib.Path(spec.origin).with_name("simpledialog.py") if spec and spec.origin else None
+if source is None or not source.is_file():
+    sys.exit(3)
+body = ast.parse(source.read_text(encoding="utf-8")).body
+written = {node.name for node in body if isinstance(node, ast.FunctionDef)}
+print(",".join(name for name in sys.argv[1].split(",") if name not in written))
+"""
+
+
+def missing_from_real_simpledialog(names):
+    done = subprocess.run(
+        [sys.executable, "-c", SIMPLEDIALOG_PROBE, ",".join(names)], cwd=PROJECT_ROOT, capture_output=True, text=True
+    )
+    if done.returncode == 3:
+        pytest.skip("this Python has no tkinter source to read")
+    assert done.returncode == 0, done.stderr
+    return done.stdout.strip()
+
+
+def test_the_name_window_is_a_function_of_the_real_simpledialog_which_is_taken_from_tkinter():
+    names = sorted(calls_in_source()["simpledialog"])
+    assert names == ["askstring"]
+    assert missing_from_real_simpledialog(names) == ""
+    assert missing_from_real_simpledialog([*names, "askstrnig"]) == "askstrnig"
+    # The name in menu.py is tkinter's part and nothing else of that name.
+    imports = [node for node in ast.parse(SOURCE.read_text()).body if isinstance(node, ast.ImportFrom)]
+    assert [(node.module, [name.name for name in node.names]) for node in imports if node.module == "tkinter"] == [
+        ("tkinter", ["simpledialog"])
+    ]

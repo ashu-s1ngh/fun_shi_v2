@@ -64,8 +64,9 @@ animations), `deskcat/animation.py`, `deskcat/needs.py`, `deskcat/brain.py`,
 `deskcat/loop.py`, `deskcat/hand.py`, `deskcat/menu.py`,
 `deskcat/driver.py`, `deskcat/macos/window.py`, `deskcat/macos/app.py`,
 `deskcat/macos/menu.py`, `deskcat/windows/window.py`,
-`deskcat/windows/app.py` and `deskcat/__main__.py` exist so far; the
-Windows menu is planned in the checklist (W3).
+`deskcat/windows/app.py`, `deskcat/windows/menu.py` and
+`deskcat/__main__.py` exist so far. On Windows the mouse and the menu
+are written in pieces that the app does not use yet (checklist, W3).
 
 Why this split: everything that decides behaviour can be tested without a
 screen, and each system layer stays thin enough to test with a fake `AppKit`
@@ -110,11 +111,14 @@ window there.
 
 On Windows: double-click `run_cat.bat`. It does the same steps with Windows
 paths (`.venv\Scripts\python.exe`, temp files in `.venv\tmp`) and needs Python
-3.11 or newer from python.org. Until item W2b it starts the cat with
-`python.exe`, so a console window stays open while the cat lives. It has
-not been run yet: there is no Windows
+3.11 or newer from python.org. It starts the cat on its own with
+`pythonw.exe`, which has no console window, says so and closes by itself
+after about five seconds. A second double-click while a cat is running
+says "The cat is already on the desktop." and starts none. Still to come
+(item W2b's open parts): saying why a cat did not start, and "Press S".
+It has not been run yet: there is no Windows
 machine here, so the tests only read its text (Windows line endings, every
-`goto` has a label, it never closes without waiting for a key).
+`goto` has a label, it never closes without waiting).
 `.gitattributes` fixes the line endings of both launchers, because a `.bat`
 with Unix line endings can fail to find its labels and a `.command` with
 Windows ones will not start.
@@ -962,3 +966,102 @@ Lesson: a sum that is easy to get wrong in four ways (row and column
 swapped, rows flipped, the scale forgotten, an edge off by one) is best
 tested by asking every place of a small window, with one solid pixel
 off the diagonal, and saying which places may answer "on the cat".
+
+## 38. A press reaches the hand, the menu opens, the name is asked (items W3l, W3c, W3m and W3e, 2026-11-29)
+
+Still nothing in the app uses these; W3n, W3o, W3f and the app items
+(W3g, W3h) join them up.
+
+| Piece | Where | How it works |
+|---|---|---|
+| The pointer (W3l) | `deskcat/windows/window.py`, `_pointer(event)` | `(event.x_root, work bottom - event.y_root)`: `move_to` backwards. Read from the event, whose root coordinates count from the screen's corner, so they stay right while the window moves in a drag. None when Windows gives no work area; never raises for that. |
+| The press (W3c) | same file, `CatWindow.set_hand(hand)`, `_press(event)` | The label is bound to `<ButtonPress-1>` once, in `__init__`. `_press` does nothing with no hand or on a clear pixel (`_is_clear` with the event's place in the label), else hands `_pointer(event)` to `hand.press`. |
+| Showing the menu (W3m) | `deskcat/windows/menu.py`, `CatMenu.popup(x, y)` | `fill()`, `tk_popup(x, y)`, `grab_release()` in a `finally`. An error from reading the entries is printed and the menu opens as it was. |
+| The name window (W3e) | same file, `ask_name(root, current)` | A loop of `simpledialog.askstring(...)` over the root, starting with the name the cat has. The text as typed when `store.clean_name` takes it, None at Cancel, a bell and the window again for a refused one. |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| W3c and W3e were each cut in two before they went out (W3n, W3o) | The owner's rule: a little too big is already enough to split. The press is the one mouse event that looks at the pixel; the "asking" flag is a second fence of its own. |
+| The label is bound in `__init__`, and `set_hand` only keeps the hand | A hand handed in twice would otherwise be pressed twice, and None stops it without unbinding. The macOS view works the same way. |
+| No `try` around `hand.press` | The app hands in the driver, whose methods let no error out. |
+| Only the reading error is caught in `popup` | The menu as it was is still a good menu. A menu that cannot open at all is for whoever binds the right click (W3f, W3h) to answer. |
+| `from tkinter import simpledialog` | The real tkinter loads that part this way, and a fake only has to carry the name. A test holds it to this one spelling. |
+| The typed text comes back, not the cleaned one | As on macOS: `Menu` in the logic cleans and keeps it; the window only makes sure it will be kept. |
+
+Lesson: a test that asks the real library whether a name exists only
+covers what it was written for. `askstring` is a function of a module
+beside tkinter, not a method of a class, so the old check could not
+see it; the menu's test file reads that module's source in a child
+process of its own. What it still cannot see are option names
+(`initialvalue`, `parent`): those wait for the look on a PC.
+
+## 39. The whole left button, and one name window at a time (items W3n and W3o, 2026-11-29)
+
+| Piece | Where | How it works |
+|---|---|---|
+| Move and release (W3n) | `deskcat/windows/window.py`, `_move(event)`, `_release(event)` | Bound on the label in `__init__` next to the press (`<B1-Motion>`, `<ButtonRelease-1>`). Both hand `_pointer(event)` to the hand wherever the pointer is; nothing with no hand or no work area. |
+| One name window (W3o) | `deskcat/windows/menu.py`, `_asking` | A flag of the module. `ask_name` gives None at once while it is up; it goes up before the first window and comes down in a `finally` round the whole loop. |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| Only the press looks at the pixel | The pointer leaves the cat during a drag, and a release must arrive wherever it happens. The hand itself ignores a move or a release that no press came before. |
+| The flag is the module's, not the root's | As on macOS. There is one cat and one name window in a process. |
+| The `finally` is round the loop, not round one window | A refused name opens the window again; the flag stays up in between, so no second one can slip in there. |
+
+Lesson: a break that passes is not always a missing test. Taking away
+one of two fences (the test module is dropped before loading and after)
+changes nothing while the other stands; say so and leave it.
+
+Still unused by the app: `set_hand`, `CatMenu` and `ask_name`. W3f adds
+the right click, W3g and W3h wire them in.
+
+## 40. The right click, and a test that knows the order (items W3f and W2s, 2026-11-29)
+
+| Piece | Where | How it works |
+|---|---|---|
+| The right click (W3f) | `deskcat/windows/window.py`, `CatWindow.set_menu(menu)`, `_right_click(event)` | `<Button-3>` is bound on the label in `__init__`, after the left button's three. On a solid pixel, `menu.popup(event.x_root, event.y_root)`: the place as the event gives it, since Tk's menu counts the way Tk's events do. No work area is asked. |
+| Closed, then deleted (W2s) | `tests/test_windows_app.py`, the `locks` fixture, `let_go_last` | The fixture wraps `os.remove` and notes, for each lock, whether it was closed when its file was to be deleted. `let_go_last` wants exactly one delete, after the close. |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| The window catches nothing from the hand or the menu, and a test holds it to that | One place decides what an error means: the driver for the hand, the app for the menu (W3h). A window that swallowed one would hide a broken cat. |
+| `WAITING_FOR_W3` is gone; the two windows are compared whole | Both now have `set_hand` and `set_menu`. A public method only one has, or an argument spelt otherwise, fails the twin test. |
+| The order of close and delete is noted at the delete, not read off afterwards | The Mac the tests run on deletes an open file without complaint, so "the file is gone" says nothing; Windows would refuse. |
+
+Lesson: a test can only catch what the machine it runs on would mind.
+Where the real system is stricter than the test machine (an open file
+cannot be deleted on Windows), the test has to write the order down
+itself.
+
+Still unused by the app: `set_hand`, `set_menu`, `CatMenu` and
+`ask_name` (W3g, W3h).
+
+## 41. The Windows launcher asks first; Ctrl-C lets the lock go (items W2o and W2t, 2026-11-29)
+
+| Piece | Where | How it works |
+|---|---|---|
+| "Is a cat here?" (W2o) | `run_cat.bat`, `:run` and `:already` | Right before the `start` line: `if exist "data\cat.lock" del ...`, then `if exist "data\cat.lock" goto :already`. A running cat holds the lock open and Windows deletes no open file, so "still there" means a cat. `:already` says so, waits for a key and ends with 0. |
+| Ctrl-C and exit (W2t) | `tests/test_windows_app.py` | The "main loop failed" lock test runs for `RuntimeError`, `KeyboardInterrupt` and `SystemExit`, and wants the very error raised to come out. |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| The file is looked for again; `errorlevel` is not asked | `del` does not set it when it fails. |
+| The question is the last thing before `start` | Nothing that could fail or take time lies between asking and starting. |
+| `:already` ends with 0 and does not use `:stop` | A cat that is there is no error; `:stop` ends with 1. W2p puts its question where the `pause` is. |
+| Three errors in one test, not three tests | The same path is walked; only what is raised differs. The two new cases also hold the save and the destroy for errors that are not an `Exception`. |
+
+Lesson: "it cleans up when something fails" was only shown for one kind
+of failure. `finally` and `except Exception` look alike until Ctrl-C;
+one test case per kind of error is cheap and tells them apart.
+
+Known and left: two double-clicks close together can still start two
+cats, since the second launcher looks before the first cat has made
+its lock. The cat's own check at its start is item W2q.

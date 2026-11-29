@@ -35,6 +35,24 @@ def _work_area():
     return area
 
 
+def _pointer(event):
+    """Where the pointer of a Tk mouse event is, in the logic's coordinates:
+    move_to backwards.
+
+    Read from the event and not asked of the screen: its x_root and y_root
+    count from the top-left corner of the screen, y downward, so they stay
+    right while the window itself moves during a drag.
+
+    None when Windows gives no work area. Never raises for that: this runs
+    inside the callbacks Tk calls.
+    """
+    try:
+        ground = _work_area().bottom
+    except OSError:
+        return None
+    return (event.x_root, ground - event.y_root)
+
+
 def _tk_colour(red, green, blue, alpha):
     if alpha == 0:
         return KEY_COLOUR
@@ -77,6 +95,8 @@ class CatWindow:
         self._side = size * scale
         self._rgba = None
         self._image = None
+        self._hand = None
+        self._menu = None
         root = tkinter.Tk()
         root.withdraw()  # first of all: nothing is on screen until show()
         root.overrideredirect(True)  # no border and no title bar
@@ -86,6 +106,12 @@ class CatWindow:
         root.geometry(f"{self._side}x{self._side}")
         self._label = tkinter.Label(root, bg=KEY_COLOUR, bd=0, highlightthickness=0, padx=0, pady=0)
         self._label.pack(fill="both", expand=True)
+        # Bound once, here and not in set_hand or set_menu: a hand handed in
+        # twice would be told everything twice, and a menu would open twice.
+        self._label.bind("<ButtonPress-1>", self._press)
+        self._label.bind("<B1-Motion>", self._move)
+        self._label.bind("<ButtonRelease-1>", self._release)
+        self._label.bind("<Button-3>", self._right_click)
         self._root = root
 
     def show(self):
@@ -122,6 +148,51 @@ class CatWindow:
         right = max(work.left, work.right - self._side)
         top = max(0, work.bottom - work.top - self._side)
         return (work.left, right, top)
+
+    def set_hand(self, hand):
+        """Send the left mouse button to anything with press(x, y), move(x, y)
+        and release(x, y): the pointer's position, in the same coordinates as
+        move_to. None stops it."""
+        self._hand = hand
+
+    def set_menu(self, menu):
+        """Open anything with popup(x, y) at a right click on the cat: where
+        the click was on the screen, counted as Tk does, from the top-left
+        corner. None stops it."""
+        self._menu = menu
+
+    def _press(self, event):
+        # Windows is believed to pass clicks on the see-through colour to
+        # whatever is underneath by itself. If one arrives anyway it is not on
+        # the cat. The label fills the window, so the event's place in the
+        # label is its place in the picture.
+        if self._hand is None or _is_clear(self._rgba, self._size, self._scale, event.x, event.y):
+            return
+        spot = _pointer(event)
+        if spot is not None:
+            self._hand.press(*spot)
+
+    def _move(self, event):
+        # Anywhere, on the cat or not: the pointer leaves the cat during a
+        # drag. The hand itself ignores a move that no press came before.
+        spot = _pointer(event) if self._hand is not None else None
+        if spot is not None:
+            self._hand.move(*spot)
+
+    def _release(self, event):
+        # One lost while Windows gives no work area leaves the cat held; the
+        # hand drops it on the next release.
+        spot = _pointer(event) if self._hand is not None else None
+        if spot is not None:
+            self._hand.release(*spot)
+
+    def _right_click(self, event):
+        # Only on the cat, as with the left button. The place is passed on as
+        # the event gives it: Tk's menu counts the way Tk's events do, so no
+        # work area is asked and none can be missing.
+        if self._menu is None or _is_clear(self._rgba, self._size, self._scale, event.x, event.y):
+            return
+        self._menu.popup(event.x_root, event.y_root)
 
 
 def tk_root(window):

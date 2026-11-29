@@ -989,3 +989,160 @@ Append only. Newest entry at the bottom.
   (ask the lock file, show the end of the log): cut it in two before
   it goes out. Waiting for the owner: 11d, the first look on a real
   screen, and every check that needs a Windows PC.
+
+## 2026-11-29: round 18, items W3l, W3c, W3m and W3e (chat `fun-shi-base`)
+
+- New checkout at commit 0c94905, which holds rounds 15 to 17. The
+  project's `.venv` was made again inside `cat_companion/`; 666 tests
+  passed before anything was changed. `run_cat.command` has its "can be
+  run" mark set again (one launcher test needs it).
+- The owner asked for the two agents to be started with W3l and W3c
+  for `platform`, W3m and W3e for `logic`: two items each, one after
+  the other. Two new agents with the old names were started once in
+  this chat.
+- Cut before they went out, each holding two things: W3c kept the
+  left press, move and release became W3n; W3e kept the asking, "one
+  name window at a time" became W3o. The decisions were written into
+  the items first.
+- W3l (`platform`): `_pointer(event)` in `deskcat/windows/window.py`,
+  `move_to` backwards, None with no work area.
+- W3c (`platform`): `CatWindow.set_hand(hand)` and `_press(event)`;
+  the label is bound once in `__init__`; a press on a solid pixel
+  reaches the hand in the logic's coordinates. `WAITING_FOR_W3` now
+  lists `set_menu` only.
+- W3m (`logic`): `CatMenu.popup(x, y)` in `deskcat/windows/menu.py`:
+  the entries read again, `tk_popup`, the grab let go in a `finally`.
+  Entries that cannot be read are shown as an error and the menu
+  opens as it was.
+- W3e (`logic`): `ask_name(root, current)` in the same file, Tk's own
+  small window; a refused name gets a bell and the window again with
+  the text kept.
+- Checked by the main agent: both diffs read, the full suite run (683
+  passed: 7 new tests in `tests/test_windows_window.py`, 10 in
+  `tests/test_windows_menu.py`), seven breaks run again in a scratch
+  copy, each failed a test. The agents report 91 breaks of their own,
+  none passing.
+- Not checked: anything on Windows. Line 16 was added to W3k's list
+  (Esc and X in the name window).
+- Nothing is committed and nothing is running. No `data/` folder and no
+  scratch files are left. 54 boxes are ticked, 24 open.
+- Next in line, named and not sent: `platform` on W3n, then W3f;
+  `logic` on W3o, then W2s.
+
+## 2026-11-29: round 19, items W3n and W3o (chat `fun-shi-base`)
+
+- The owner named one item each for this round: W3n to `platform`,
+  W3o to `logic`. Both were small as written, nothing was cut. The
+  same two agents were used again.
+- W3n (`platform`): `<B1-Motion>` and `<ButtonRelease-1>` bound on the
+  label in `__init__`; `_move(event)` and `_release(event)` in
+  `deskcat/windows/window.py` pass the pointer to the hand anywhere,
+  clear pixel or not. With the press of W3c, the real `Hand` now
+  drags, drops and pokes a fake cat through the window's callbacks.
+- W3o (`logic`): the flag `_asking` in `deskcat/windows/menu.py`: a
+  second `ask_name` while the window is open gives None and opens
+  nothing; the flag comes down in a `finally`.
+- Checked by the main agent: both diffs read, the full suite run (689
+  passed: 3 new tests in each of the two test files), four breaks run
+  again in a scratch copy, each failed a test. The agents report 62
+  breaks of their own; the one that passed was in a test helper and
+  shows no missing defence (see the item).
+- Not checked: anything on Windows. Nothing in the app uses the mouse
+  or the menu yet (W3g, W3h).
+- Nothing is committed and nothing is running. No `data/` folder and no
+  scratch files are left. 56 boxes are ticked, 22 open.
+- Next in line, named and not sent: `platform` on W3f; `logic` on W2s.
+
+## 2026-11-29: round 20, items W3f and W2s (chat `fun-shi-base`)
+
+- The owner named one item each: W3f to `platform`, W2s to `logic`
+  (dictated as "to launch it"; read as `logic` and said so). The
+  decisions for W3f were written into the item first; W2s was small
+  as written.
+- W3f (`platform`): `CatWindow.set_menu(menu)` and
+  `_right_click(event)` in `deskcat/windows/window.py`; `<Button-3>`
+  on the label, bound once. A right click on a solid pixel calls
+  `menu.popup` with the screen's coordinates. The Windows window now
+  has the same public methods as the macOS one; `WAITING_FOR_W3` is
+  gone from the tests.
+- W2s (`logic`, test file only): the `locks` fixture of
+  `tests/test_windows_app.py` notes whether a lock was closed when
+  its file was to be deleted. Swapping the two steps of `_leave` now
+  fails 8 tests; before, it failed none.
+- Checked by the main agent: both diffs read, the full suite run (693
+  passed: 4 new tests in `tests/test_windows_window.py`), four breaks
+  run again in a scratch copy, each failed a test. One break of the
+  agent's passed at first (an error of the menu swallowed by the
+  window); a test was added for it in the same item.
+- Not checked: anything on Windows. Nothing in the app uses the mouse
+  or the menu yet (W3g, W3h).
+- Nothing is committed and nothing is running. No `data/` folder and no
+  scratch files are left. 58 boxes are ticked, 20 open.
+- Next in line, named and not sent: `logic` on W2t; `platform` on W2o.
+  W3g waits one round: it shares the app's test file with W2t.
+
+## 2026-11-29: round 21, items W2t and W2o (chat `fun-shi-base`)
+
+- The owner named one item each: W2t to `logic`, W2o to `platform`.
+  The decisions for W2o were written into the item first; W2t was
+  small as written.
+- W2o (`platform`): `run_cat.bat` asks right before the start whether
+  a cat is there: it tries to delete `data\cat.lock` and, if the file
+  is still there, goes to the new label `:already` ("The cat is
+  already on the desktop.", a key, code 0). Two older pins in
+  `tests/test_launcher.py` were widened on purpose.
+- W2t (`logic`, test file only): the "main loop failed" lock test of
+  `tests/test_windows_app.py` now runs for a `KeyboardInterrupt` and
+  a `SystemExit` too.
+- Checked by the main agent: both diffs read, the full suite run (697
+  passed: 2 new tests in `tests/test_launcher.py`, 2 new cases in
+  `tests/test_windows_app.py`), four breaks run again in a scratch
+  copy, each failed a test. `run_cat.bat` has CRLF on all 102 lines.
+- Not checked: anything on Windows.
+- Nothing is committed and nothing is running. No `data/` folder and no
+  scratch files are left. 60 boxes are ticked, 18 open.
+- Next in line, named and not sent: `logic` on W2u; `platform` on W2p,
+  to be cut in two before it goes out.
+
+## 2026-11-29: check for anything left running (chat `fun-shi-base`)
+
+- Asked by the owner to close or remove any background task, routine
+  or scheduled thing. Found nothing to close: no routines (this chat
+  and the whole account), no background commands or monitors, and
+  both agents (`logic`, `platform`) are finished, not running.
+- One pytest process seen on the Mac belongs to another project's
+  folder and was left alone.
+- State unchanged: 697 tests pass, 60 boxes ticked, 18 open, nothing
+  committed.
+
+## 2026-11-29: chat `fun-shi-base` wrapped up
+
+- Asked by the owner to wrap up and to do any promise left open: none
+  was open, and nothing new was started. The "Next" lists are
+  information, not promises.
+- Full suite once more: 697 passed. Docs checked against the code:
+  every name the checklist and the walkthrough (sections 38 to 41)
+  give for this chat's work exists in the files; `WAITING_FOR_W3` is
+  gone from the tests; 60 boxes ticked, 18 open. Two standing parts of
+  the walkthrough that were behind the code (the file list, and how
+  the Windows launcher starts the cat) were brought up to date during
+  this chat.
+- Done in this chat: rounds 18 to 21 (W3l, W3c, W3m, W3e, W3n, W3o,
+  W3f, W2s, W2t, W2o). W3c and W3e were cut in two first (W3n, W3o).
+- Nothing is committed. Against the last commit (0c94905) git shows 11
+  files changed and none new: the three docs,
+  `deskcat/windows/window.py`, `deskcat/windows/menu.py`,
+  `run_cat.bat`, `run_cat.command` (its "can be run" mark only) and
+  four test files. Nothing is running, no routine exists, no `data/`
+  folder and no scratch files are left.
+- For whoever goes on: next in line are `logic` on W2u and `platform`
+  on W2p, only on the owner's word. W2p holds two things (ask and
+  write the stop file; wait and say what happened) and W2n holds two
+  as well: cut each in two before it goes out. `logic`'s open items
+  (W2u, W2v) are in `tests/test_windows_app.py`, which W3g, W3h, W2q,
+  W2w and W2x share: never out together. Waiting for the owner: 11d,
+  the first look on a real screen, and every check that needs a
+  Windows PC (the list is item W3k, 16 lines).
+- The two agents live only in this chat; another chat starts its own
+  two once. `../PREFERENCES.md` says two items for each agent in a
+  round; in this chat the owner named one each from round 19 on.

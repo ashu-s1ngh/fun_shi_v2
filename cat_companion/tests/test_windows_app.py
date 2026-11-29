@@ -585,8 +585,10 @@ def test_a_destroy_that_fails_too_does_not_hide_the_error_of_the_main_loop(win, 
 @pytest.fixture
 def locks(win, saves, monkeypatch):
     """Keeps each lock the app opens, and writes its opening and its closing
-    into the fake Tk's list, so the order can be read off."""
-    kept, here = [], win._here
+    into the fake Tk's list, so the order can be read off. Each lock also
+    holds `closed_at_delete`: for each time its file was to be deleted,
+    whether it was closed by then."""
+    kept, here, remove = [], win._here, os.remove
 
     def noted(folder):
         lock = here(folder)
@@ -595,16 +597,29 @@ def locks(win, saves, monkeypatch):
         if lock is not None:
             close = lock.close
             lock.close = lambda: (win.tkinter.log.append(("lock.close", (), {})), close())
+            lock.closed_at_delete = []
         return lock
 
+    def asked(path):
+        # Windows deletes no file that is still open, and the Mac these
+        # tests run on deletes it all the same: the file being gone
+        # afterwards says nothing about the order.
+        for lock in kept:
+            if lock is not None and os.fspath(lock.name) == os.fspath(path):
+                lock.closed_at_delete.append(lock.closed)
+        remove(path)
+
     monkeypatch.setattr(win, "_here", noted)
+    monkeypatch.setattr(win.os, "remove", asked)
     return kept
 
 
 def let_go_last(win, locks, folder):
-    """The one lock was closed after the window went, and its file is gone."""
+    """The one lock was closed after the window went, its file was deleted
+    once and only after that, and it is gone."""
     (lock,) = locks
-    return lock.closed and names_in(win)[-2:] == ["Tk.destroy", "lock.close"] and not (folder / "cat.lock").exists()
+    closed_last = lock.closed and names_in(win)[-2:] == ["Tk.destroy", "lock.close"]
+    return closed_last and lock.closed_at_delete == [True] and not (folder / "cat.lock").exists()
 
 
 def test_the_lock_is_held_from_before_the_window_until_after_the_save_and_the_destroy(win, real, locks):
@@ -635,17 +650,25 @@ def test_the_lock_is_let_go_last_when_something_of_the_apps_own_broke(win, real,
     assert names_in(win)[-4:-2] == ["Tk.quit", "store.save"] and let_go_last(win, locks, tmp_path)
 
 
+# The last two are no Exception: Ctrl-C where no handler took it, and an exit
+# asked for from inside. A lock let go only for an Exception would stay.
+@pytest.mark.parametrize(
+    "error",
+    [RuntimeError("Tk's main loop gave up"), KeyboardInterrupt(), SystemExit(3)],
+    ids=["an error", "ctrl-c", "an exit"],
+)
 def test_the_lock_is_let_go_last_when_the_main_loop_failed_and_a_leftover_one_was_no_trouble(
-    win, real, locks, tmp_path
+    win, real, locks, tmp_path, error
 ):
     (tmp_path / "cat.lock").write_text("left by a cat that was killed")
 
     def during():
         assert not locks[0].closed and (tmp_path / "cat.lock").read_text() == str(os.getpid())
-        raise RuntimeError("Tk's main loop gave up")
+        raise error
 
-    with pytest.raises(RuntimeError, match="Tk's main loop gave up"):
+    with pytest.raises(type(error)) as raised:
         run(win, during, path=tmp_path / "state.json")
+    assert raised.value is error
     assert names_in(win)[-3] == "store.save" and let_go_last(win, locks, tmp_path)
 
 

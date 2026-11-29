@@ -49,11 +49,25 @@ rem is checked here. Looked for first: without it start shows a box of its own
 rem that says little. The empty quotes are the title start wants before a
 rem quoted path.
 if not exist ".venv\Scripts\pythonw.exe" goto :nopythonw
+rem A cat that is running holds data\cat.lock open, and Windows deletes no
+rem file that is held open. So a lock that is still there after the delete
+rem means a cat is already here, and no second one is started: two would
+rem share one save file. A lock left by a cat that died is deleted, and the
+rem start goes on. del gives no exit code when it fails, so the file is
+rem looked for again.
+if exist "data\cat.lock" del "data\cat.lock" >nul 2>nul
+if exist "data\cat.lock" goto :already
 start "" ".venv\Scripts\pythonw.exe" -m deskcat
 echo The cat is on the desktop.
 echo This window closes by itself in a few seconds.
 rem About five seconds. timeout would fail in a window with no keyboard.
 ping -n 6 127.0.0.1 >nul
+exit /b 0
+
+:already
+echo The cat is already on the desktop.
+echo.
+pause
 exit /b 0
 
 :nofolder
