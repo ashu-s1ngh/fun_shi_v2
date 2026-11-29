@@ -90,6 +90,10 @@ Last updated: 2026-11-29.
 - Each has its own role and gets two tasks per round (set 2026-11-29; one
   before), done one after the other and never both at once. A task that is
   even a little too big is split into todo items before it goes out.
+- When one agent has nothing left of its own, it gets another job: the
+  open work is spread over both agents, across the roles if need be (set
+  2026-11-29: "if nothing is left for platform, then assign it another
+  job and spread the work between those two subagents").
 - Agents follow every rule in this file.
 - Before each round, say in plain words which task goes to which agent,
   and name each agent's next task at the end of the round's report. That

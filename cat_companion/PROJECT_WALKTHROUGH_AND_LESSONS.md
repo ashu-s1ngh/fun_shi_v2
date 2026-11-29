@@ -1338,3 +1338,104 @@ tests.
 
 Known and left: 14c (tick the spec's summary), 14e to 14i, and the
 owner's 14d. Nothing was changed in code this round.
+
+## 51. The spec says what the cat does; naps in a row and the walking speed are held (items 14e, 14f and 14i, 2026-11-29)
+
+Three small things from the read of section 50, none of which changed
+the cat.
+
+| Item | What changed | Where |
+|---|---|---|
+| 14e | Idle is "stand or sit for a few seconds, blinking and flicking its tail"; "Look around" is a later behaviour; the menu line says "Name..." | `CAT_COMPANION.md` sections 4 and 5, the checklist's phase 2 list |
+| 14f | A worn-out cat takes nap after nap, each a fresh 1 to 5 minutes, and gets up once energy is at 20 or more: one test, one sentence in the spec | `tests/test_brain.py`, `CAT_COMPANION.md` section 4 |
+| 14i | 60 points a second, written as a number, in one tick or in ten, both ways | `tests/test_world.py` |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| 14i was cut in two before it went out (14j: the animation speeds) | Two tests in two files, and the second holds a decision: idle (2), sit (1) and dragged (5) are slower than the spec's "8 to 12 fps". The test will hold what the cat has; the spec's line waits for 14c. |
+| "Name..." stays, and the spec says it becomes Settings later | The entry's key is still `settings` (item 13a's choice); the title says what it does today. |
+| The 14f test starts from a nap, not from the first idle | Every older test looked at the draw after the first idle only, so "a nap never follows a nap" passed the whole suite. |
+| The speed test compares with `==` | 60 times 0.1 is exactly 6 in floating point, so ten ticks sum to exactly 60. With another speed this would need `pytest.approx`. |
+| No item for "what follows a nap at night" | The draw after a nap uses the same `weights` as the draw after an idle, and the night tests hold those. |
+
+Lesson: a test that writes `World.WALK_SPEED` on both sides proves the
+code agrees with itself, not that the cat walks at the speed that was
+chosen. A number that matters is written once as a number.
+
+Known and left: 14g, 14h, 14j, 14c, and the owner's 11d, 14d and W3k.
+
+## 52. Runs of idles and the animation speeds are held (items 14g and 14j, 2026-11-29)
+
+Two more tests from the read of section 50; the cat is unchanged.
+
+| Item | What the test holds | Where |
+|---|---|---|
+| 14g | A rested cat by day stands through idle after idle, four or more for at least 20 of 200 seeds, each a fresh 3 to 10 s, and the run ends in a walk | `tests/test_brain.py` |
+| 14j | The frames a second of all seven animations: idle 2, walk 10, sit 1, sleep 1, dragged 5, fall 10, land 10 | `tests/test_sprites.py` (`V1_SPEEDS`) |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| 14g is about a run, not about one idle after another | The break was tried before the item went out: one idle after an idle was already held by ten tests. A cap ("no more than two in a row") is the change someone would make to shorten a long standing spell, and nothing held against it. |
+| The floor is 20 seeds where 32 were measured | Far enough under to survive a change of the weights' fine detail, far enough over zero to fail under a cap of three. |
+| The speeds are compared as one whole table | A new animation without a chosen speed fails the test, as a new one without a frame count already does. |
+| No item for `fps` being marked a float | It holds whole numbers that divide 10; the player divides by it either way. |
+
+Lesson: try the item's own "fails when" before handing it out. Twice
+this round it changed the task: for 14g the break as written already
+failed, and for 14j it showed which three of seven numbers were truly
+loose.
+
+Known and left: 14h, 14c, and the owner's 11d, 14d and W3k.
+
+## 53. A walk gets time by the width of the ground; the spec's summary is ticked (items 14h, 14k and 14c, 2026-11-29)
+
+The only change to the cat in this chat: a walk no longer stops short
+on a wide screen.
+
+| Piece | What it is | Where |
+|---|---|---|
+| `Brain.WANDER_PACE = 30.0` | The slowest pace, in points a second, at which a walk across all of the ground still arrives in time | `deskcat/brain.py` |
+| The limit of a new walk | `max(WANDER_LIMIT, (right - left) / WANDER_PACE)`, worked out as the walk begins; `WANDER_LIMIT` (30 s) is now the least | `Brain.tick` |
+| The brain's tests | The time given for ground 0 to 4000 wide, wherever it begins; a walk that never arrives still ends by itself | `tests/test_brain.py` |
+| Brain and world together | 200 walks on ground 4000 wide, all arrive; the pace is under the walking speed | `tests/test_world.py` (`walks`) |
+| The spec's summary | Seven of eight lines ticked, with what a tick means; the click that passes through stays open | `CAT_COMPANION.md` section 14 |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| The brain gets a pace of its own and no speed handed in | The brain knew nothing of the world before and still does not: no new argument, no import. The price is two numbers that must agree, and a test that compares them. |
+| The pace is half the walking speed | The limit is then twice the longest walk: room for a slow tick, and still an end for a walk that never arrives. |
+| 30 s stays as the least | Ground up to 900 points wide behaves exactly as before. |
+| The cat test uses one long tick, not a slower cat | With the real world a walk now runs out of time only when a tick is longer than the time left (the machine slept). That is the case worth holding; and no test changes the speed that 14i pinned. |
+| The first line of the spec's summary is not ticked | "Click-through" has a half no fake can show: that the click arrives underneath. Ticking it would say more than is known. |
+| 14h and 14c were each cut in two | 14h: a code change and a test across two classes, for two agents. 14c: ticking eight lines and rewording another section's line are two things. |
+
+Lesson: a guard that "never fires" still had a test resting on it.
+Changing a number found the test that used the guard as a way to stop
+a cat; the agent stopping to ask, in place of bending the test, kept
+the meaning of that test.
+
+Known and left: 14l; the owner's 11d, 14d and W3k. Bounds near the
+largest float give a walk endless time; no screen is that wide.
+
+## 54. The spec's line on speeds says what the cat does (item 14l, 2026-11-29)
+
+Section 11 of the spec promised "8 to 12 fps, about 1 while sleeping".
+Two different things hid in that line, and the cat has both:
+
+| What | Number | Where |
+|---|---|---|
+| How often the cat is worked out and drawn | 10 times a second awake, once asleep | `AWAKE_RATE`, `ASLEEP_RATE` in `deskcat/loop.py` |
+| How fast each animation changes its frame | walk, fall, land 10; dragged 5; idle 2; sit, sleep 1 | `ANIMATIONS` in `deskcat/sprites.py`, held by `V1_SPEEDS` |
+
+Decision: the words follow the cat (as in section 51). A blink and a
+tail flick at 10 frames a second would flicker; the slow idle is on
+purpose.
+
+With this, every part of the v1 check that needs no screen is done.
+Known and left: the owner's 11d, 14d and W3k.

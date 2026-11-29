@@ -1534,3 +1534,201 @@ Append only. Newest entry at the bottom.
   two once. `../PREFERENCES.md` says two items for each agent in a
   round; in this chat the owner named one each in every round, and
   that rule was not changed.
+
+## 2026-11-29: checkout `fun-shi-edit` set up
+
+- New checkout at commit 0ada88f ("Sync updates from fun-shi-try"),
+  which holds rounds 27 to 30. `../PREFERENCES.md` read (118 lines, 11
+  sections): nothing new in it; replies are one line, and a round is
+  still written as two items for each agent.
+- Environment made inside `cat_companion/` only: `.venv` with
+  Python 3.15.2, pytest 9.2.0 and `pyobjc-framework-Cocoa` 13.1,
+  `TMPDIR` in `.venv/tmp`, no pip cache, `.venv/setup_done` written by
+  hand (the launcher was not run, so no `data/` folder exists).
+- `run_cat.command` got its "can be run" mark back (the commit stores
+  it without); that mark and this entry are the only changes git shows.
+- Full suite: 720 passed. 79 boxes ticked, 14 open. No source file
+  edited, no agent started, nothing left running.
+- Next in line, only on the owner's word: 14e (the main agent),
+  `logic` on 14f, `platform` on 14i. Waiting for the owner: 11d, 14d,
+  W3k.
+
+## 2026-11-29: round 31, items 14e, 14f and 14i
+
+- The owner: "14E for you, 14F for logic, and 14I for platform", one
+  item each. The two agents of this chat were started once for it
+  (`logic` and `platform`), both at the same time.
+- Before it went out, 14i was cut in two: the walking speed stayed as
+  14i (`tests/test_world.py`), the animation speeds became 14j
+  (`tests/test_sprites.py`, with what was decided: the test holds the
+  numbers the cat has; idle, sit and dragged are slower than the
+  spec's "8 to 12" on purpose, and that line is looked at in 14c).
+- 14e (the main agent, docs only): the spec's Idle line says what the
+  idle animation is, a blink and a tail flick; "Look around" is now
+  the first later behaviour and is in the checklist's phase 2 list.
+  The right-click line names the menu's entries as they are, with
+  "Name..." and what becomes of it.
+- 14f (`logic`): one test in two cases, nap after nap at energy 0,
+  each a fresh 1 to 5 minutes, and getting up once energy is at 20 or
+  more. No fault found in `brain.py`. The sentence went into the
+  spec's Sleep line.
+- 14i (`platform`, a logic test because nothing of its own was open
+  and no file is shared with 14f): one test in two cases, 60 points a
+  second to the right and to the left, in one tick or in ten.
+- Checked by the main agent: both diffs read (21 and 9 lines added,
+  tests only); full suite 724 passed; three breaks run again in a
+  scratch copy (no nap after a nap, always asleep after a nap, speed
+  61) and each failed the new test; the scratch folders are gone.
+- State: 82 boxes ticked, 12 open. Nothing committed, nothing
+  running, no `data/` folder, no scratch files. Walkthrough section
+  51 written.
+- Next, only on the owner's word: `logic` 14g (same test file as 14f,
+  now free); `platform` 14j; 14h after 14g; 14c (the main agent)
+  after 14j. Waiting for the owner: 11d, 14d, W3k.
+
+## 2026-11-29: round 32, items 14g and 14j
+
+- The owner: "14G for logic and 14J for platform", one item each, and
+  the rule said again: a task that gets a little too big is split
+  into small ones on the checklist, done one at a time. It is already
+  in `../PREFERENCES.md` (sections 2 and 8) in those words, so that
+  file was not changed. Both items were looked at for size first and
+  neither was cut: one test each, in two different files.
+- Tried by the main agent before sending: "no idle after an idle"
+  already fails ten tests, so 14g was given a narrower aim, written
+  into the item: a run of four or more idles. And of the seven
+  animation speeds, idle, sit and dragged could be changed without
+  any test failing.
+- 14g (`logic`): one test; a rested cat by day is followed until it
+  walks off; every idle fresh and 3 to 10 s; 32 of 200 seeds stand
+  through four or more, the longest run is 12. No fault in `brain.py`.
+- 14j (`platform`, a logic test again, no file shared with 14g): one
+  test and the table `V1_SPEEDS`; the seven speeds compared whole.
+- Sent by message to the same two agents; nothing new was started.
+  Checked by the main agent: both diffs read (15 and 6 lines added,
+  tests only); full suite 726 passed; one break of each run again in
+  a scratch copy (a cap of two idles; dragged at 10) and each failed
+  its new test; the scratch folders are gone.
+- State: 84 boxes ticked, 10 open. Nothing committed, nothing
+  running, no `data/` folder, no scratch files. Walkthrough section
+  52 written.
+- Next, only on the owner's word: `logic` 14h (the walk limit follows
+  the ground's width; the first item of this chat that changes code,
+  looked at for size before it goes out); 14c (the main agent: the
+  spec's summary, and the "8 to 12 fps" line). `platform` has nothing
+  open. Waiting for the owner: 11d, 14d, W3k.
+
+## 2026-11-29: round 33, items 14h, 14k and 14c
+
+- The owner: "14H for logic and 14C for you", and, since nothing was
+  left for `platform`: give it another job and spread the work over
+  the two agents. Both items were looked at for size first and both
+  were cut. 14h in two: the brain's limit stayed 14h (`logic`), the
+  walk seen with brain and world together became 14k (`platform`,
+  sent after 14h was checked, because it needs it). 14c in two: the
+  ticking stayed 14c, the "8 to 12 fps" line of the spec's section 11
+  became 14l (the main agent, not started).
+- Decided before 14h went out, after a try in a scratch copy: the
+  brain gets a pace of its own, `WANDER_PACE = 30.0` points a second,
+  and a new walk gets `max(WANDER_LIMIT, width / WANDER_PACE)`
+  seconds. With the fixed 30 s, 233 of 1600 walks stopped short on
+  ground 4000 wide; with this, none up to 8000.
+- 14h (`logic`): done as decided; a new test in 8 cases and one
+  changed. The agent stopped with one failing test in
+  `tests/test_cat.py` that had rested on the 30 seconds and asked;
+  decided: one long tick of 200 s in place of a slower cat. Then 734
+  passed.
+- 14k (`platform`): one test, 200 walks on ground 4000 wide, all
+  arrive; the brain's pace is under the world's speed by name.
+- 14c (the main agent): the spec's section 14 has seven lines ticked
+  and says what a tick means; the first line stays open for the
+  click that passes through (11d, W3k line 1).
+- Checked by the main agent: all diffs read (`deskcat/brain.py` 8
+  lines added, 2 taken out); full suite 735 passed; the fixed 30 s
+  and a walking speed of 25 run again in a scratch copy, each failed
+  the new tests; the scratch folders are gone.
+- State: 87 boxes ticked, 9 open. Nothing committed, nothing
+  running, no `data/` folder, no scratch files. Walkthrough section
+  53 written.
+- Next, only on the owner's word: 14l (the main agent, one line of
+  the spec). After it nothing is left that can be done without a
+  screen: 11d and 14d (the owner's Mac look and 30-minute run), W3k
+  (the PC list; W3i and W3j hang on it). Neither agent has an open
+  item; the later-phase list is not split and is the owner's to open.
+- The owner's new rule is in `../PREFERENCES.md`, section 8: an agent
+  with nothing left of its own gets another job, and the open work is
+  spread over both.
+
+## 2026-11-29: item 14l, the spec's line on speeds
+
+- The owner: "let's go with what you said", to the last Next line:
+  read as 14l alone (the main agent, docs only); nothing was given to
+  the agents and the later-phase list was not opened.
+- 14l: the spec's section 11 said "Animates at 8 to 12 fps and drops
+  to about 1 fps while sleeping". It now says what the cat does: it is
+  worked out and drawn 10 times a second and once a second asleep,
+  and each animation has its own speed (walk, fall and land 10,
+  dragged 5, idle 2, sit and sleep 1). Checked against
+  `deskcat/loop.py` and the test of item 14j.
+- Full suite: 735 passed. No code changed.
+- State: 88 boxes ticked, 8 open, and none of the eight can be done
+  here: 11d and 14d (the owner's look and 30-minute run on a real
+  Mac screen; 11 and 14 are ticked with them), W3k (the list for a
+  Windows PC; W3, W3i and W3j hang on it). Nothing committed, nothing
+  running, no `data/` folder, no scratch files. Walkthrough section
+  54 written.
+- Next: nothing for the main agent or the two agents until the owner
+  has looked at the cat on a screen, or opens the later-phase list.
+
+## 2026-11-29: background check, nothing to close
+
+- The owner: the use on a real screen is left for later; asked for a
+  look for anything running or waiting in the background, to be
+  stopped or deleted.
+- Found nothing to close: no routine on the account, no background
+  task or monitor in this chat, no crontab, no launch job for the
+  cat, and both agents (`logic`, `platform`) are finished and are not
+  running. One pytest process on this Mac belongs to another chat's
+  folder (`alfred-v2-main`) and was left alone. The look at the
+  system's job lists was the only reading outside the repo.
+- Nothing was changed in code or tests. No `data/` folder, no scratch
+  files. Uncommitted against 0ada88f: 11 files.
+
+## 2026-11-29: chat `fun-shi-edit` wrapped up
+
+- The owner asked for any promise left open to be kept and for the
+  chat to be wrapped up. None was open: everything said in this chat
+  was done in the turn it was said (the setup, rounds 31 to 33, 14l,
+  the background check), and nothing new was started. The "Next"
+  lines are information, not promises.
+- Full suite once more: 735 passed. Docs checked against the code:
+  every test, helper and constant the checklist and the walkthrough
+  (sections 51 to 54) name for this chat's work exists in the files;
+  88 boxes ticked, 8 open; the spec's section 14 has seven of eight
+  lines ticked; `run_cat.bat` still has Windows line endings.
+- Done in this chat: 14e, 14f, 14i (round 31), 14g, 14j (round 32),
+  14h, 14k, 14c (round 33) and 14l, one item for each agent a round.
+  14i, 14h and 14c were each cut in two first (14j, 14k, 14l). One
+  change to the cat: a walk gets time by the width of the ground
+  (`Brain.WANDER_PACE`). The rest is tests (720 to 735) and the
+  spec's words brought into agreement with the cat.
+- Nothing is committed. Against the last commit (0ada88f) git shows
+  11 files changed and none new: the three docs, `CAT_COMPANION.md`,
+  `../PREFERENCES.md` (section 8: an agent with nothing left gets
+  another job), `run_cat.command` (its "can be run" mark only),
+  `deskcat/brain.py` and four test files (`test_brain.py`,
+  `test_cat.py`, `test_sprites.py`, `test_world.py`). Nothing is
+  running, no routine exists, no `data/` folder and no scratch files
+  are left.
+- For whoever goes on: v1 has no item left that can be done without
+  a screen. Waiting for the owner, who has put it off for now: 11d
+  and 14d (the first look and the 30-minute run on a real Mac
+  screen; 11 and 14 are ticked with them) and W3k (the list of 26
+  lines for a Windows PC; W3, W3i and W3j hang on it). The
+  later-phase list is not split and is the owner's to open.
+- The two agents live only in this chat; another chat starts its own
+  two once. `../PREFERENCES.md` says two items for each agent in a
+  round; in this chat the owner named one each in every round, and
+  that rule was not changed. Its section 2 still asks for a 3-bullet
+  list after a setup turn, while section 1 asks for one line; the one
+  line was followed.

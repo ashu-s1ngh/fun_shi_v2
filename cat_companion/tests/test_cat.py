@@ -254,8 +254,10 @@ def test_a_walk_that_runs_out_of_time_may_end_with_the_cat_sitting_too():
     pet = Cat(World((0, 5000, 0), 5000), rng)
     run_until(pet, "walk")
     rng.wants = IDLE
-    assert set(run_until(pet, "sit")) == {"walk", "sit"}
-    assert pet.x > 500
+    x = pet.x
+    pet.tick(200, NOON)
+    assert (pet.animation, pet.sitting) == ("sit", True)
+    assert pet.x == x > 500
 
 
 def test_a_walk_too_short_to_see_may_end_with_the_cat_sitting_too():

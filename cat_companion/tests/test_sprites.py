@@ -20,6 +20,8 @@ from deskcat.sprites import (
 # Frame counts from spec section 3. "Fall and land" (4) is two entries: fall
 # loops while the cat is in the air, land plays once.
 V1_FRAME_COUNTS = {"idle": 4, "walk": 6, "sit": 2, "sleep": 4, "dragged": 2, "fall": 2, "land": 2}
+# Frames a second, as chosen for the cat: idle, sit and dragged are slow on purpose.
+V1_SPEEDS = {"idle": 2, "walk": 10, "sit": 1, "sleep": 1, "dragged": 5, "fall": 10, "land": 10}
 
 FRAMES = [
     (f"{name} {number}", frame)
@@ -77,6 +79,10 @@ def test_table_holds_exactly_the_v1_animations_with_the_frame_counts_from_the_sp
         assert animation.fps > 0
         # The app ticks 10 times a second; see the note above ANIMATIONS.
         assert 10 % animation.fps == 0
+
+
+def test_each_animation_plays_at_the_speed_chosen_for_it():
+    assert {name: animation.fps for name, animation in ANIMATIONS.items()} == V1_SPEEDS
 
 
 def test_land_is_the_only_animation_that_plays_once():

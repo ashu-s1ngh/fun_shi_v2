@@ -148,6 +148,27 @@ def test_every_sleep_lasts_1_to_5_minutes():
     assert min(lengths) < 70 and max(lengths) > 290
 
 
+@pytest.mark.parametrize(
+    ("energy", "then"), [(20, {IDLE, WANDER, SLEEP}), (90, {IDLE, WANDER})]
+)
+def test_a_worn_out_cat_takes_nap_after_nap_until_it_has_the_energy_to_get_up(
+    energy, then
+):
+    seen = set()
+    for seed in SEEDS:
+        cat = after_idle(seed, 0, NOON)
+        naps = [cat.remaining]
+        for _ in range(3):
+            cat.tick(cat.remaining, 0, NOON, BOUNDS)
+            assert (cat.state, cat.target_x) == (SLEEP, None)
+            naps.append(cat.remaining)
+        assert all(60 <= seconds <= 300 for seconds in naps)
+        assert len(set(naps)) == len(naps)
+        cat.tick(cat.remaining, energy, NOON, BOUNDS)
+        seen.add(cat.state)
+    assert seen == then
+
+
 def test_every_idle_lasts_3_to_10_seconds():
     cats = [after_idle(seed, 90, NOON) for seed in SEEDS]
     lengths = [cat.remaining for cat in cats if cat.state == IDLE]
@@ -155,11 +176,43 @@ def test_every_idle_lasts_3_to_10_seconds():
     assert all(3 <= seconds <= 10 for seconds in lengths)
 
 
+def test_a_lazy_cat_stands_through_idle_after_idle_until_it_walks_off():
+    four_or_more = 0
+    for seed in SEEDS:
+        cat, _ = brain(seed)
+        idles = []
+        while cat.state == IDLE and len(idles) < 100:
+            idles.append(cat.remaining)
+            cat.tick(cat.remaining, 90, NOON, BOUNDS)
+        assert all(3 <= seconds <= 10 for seconds in idles)
+        assert len(set(idles)) == len(idles)
+        assert cat.state == WANDER and cat.target_x is not None
+        four_or_more += len(idles) >= 4
+    assert four_or_more >= 20
+
+
+@pytest.mark.parametrize(
+    ("bounds", "seconds"),
+    [
+        ((40, 40), 30),
+        ((0, 600), 30),
+        ((0, 900), 30),
+        ((0, 1000), 1000 / 30),
+        ((0, 4000), 4000 / 30),
+        ((500, 4500), 4000 / 30),
+        ((-3000, 1000), 4000 / 30),
+        ((-4500, -500), 4000 / 30),
+    ],
+)
+def test_a_walk_is_given_30_seconds_and_more_on_ground_wider_than_900(bounds, seconds):
+    assert wandering(bounds).remaining == seconds
+
+
 def test_a_wander_that_never_arrives_ends_by_itself_at_its_limit():
     cat = wandering()
-    assert cat.remaining == Brain.WANDER_LIMIT == 30
-    cat.tick(29, 10, NOON, BOUNDS)
-    assert (cat.state, cat.remaining) == (WANDER, 1)
+    assert cat.remaining == 1000 / 30
+    cat.tick(33, 10, NOON, BOUNDS)
+    assert cat.state == WANDER and 0 < cat.remaining < 1
     cat.tick(1, 10, NOON, BOUNDS)
     assert (cat.state, cat.target_x) == (SLEEP, None)
 

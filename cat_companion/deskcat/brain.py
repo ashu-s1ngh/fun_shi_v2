@@ -20,8 +20,12 @@ class Brain:
 
     IDLE_SECONDS = (3.0, 10.0)
     SLEEP_SECONDS = (60.0, 300.0)
-    # A cap, in case the cat never gets to its target.
+    # The least a walk is given before it ends by itself, in case the cat
+    # never gets to its target. Wide ground gives more.
     WANDER_LIMIT = 30.0
+    # Points a second: the slowest walk that still crosses all of the ground
+    # in the time given.
+    WANDER_PACE = 30.0
 
     TIRED = 20.0
     RESTED = 80.0
@@ -92,7 +96,9 @@ class Brain:
         if state == SLEEP:
             self.nap()
         elif state == WANDER:
-            self._enter(WANDER, self.WANDER_LIMIT, self._rng.uniform(left, right))
+            # Worked out as the walk begins and not again.
+            limit = max(self.WANDER_LIMIT, (right - left) / self.WANDER_PACE)
+            self._enter(WANDER, limit, self._rng.uniform(left, right))
         else:
             self._idle()
 

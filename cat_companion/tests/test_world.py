@@ -50,6 +50,15 @@ def test_walking_reaches_the_target_stops_there_and_reports_arrival():
     assert cat.x == 400
 
 
+@pytest.mark.parametrize(("target", "a_second_later"), [(1000, 560), (0, 440)])
+def test_the_cat_walks_60_points_a_second_in_one_tick_or_in_ten(target, a_second_later):
+    once, tenths = world(x=500), world(x=500)
+    assert once.walk_toward(target, 1) is False
+    for _ in range(10):
+        assert tenths.walk_toward(target, 0.1) is False
+    assert once.x == tenths.x == a_second_later
+
+
 @pytest.mark.parametrize("target", [134.5, 900, 0])
 def test_walking_never_overshoots_in_one_big_step_or_many_small_ticks(target):
     big, small = world(x=500), world(x=500)
@@ -169,6 +178,32 @@ def test_x_range_is_what_the_brain_takes_as_its_bounds():
     while brain.state != WANDER:
         brain.tick(brain.remaining, 90, 12, cat.x_range)
     assert 50 <= brain.target_x <= 60
+
+
+def walks(seed, width, count):
+    """The brain and the world run together the way Cat._think joins them.
+    For each walk: its length, its target, where it ended and whether it arrived."""
+    cat, brain, done = World((0, width, 0)), Brain(random.Random(seed)), []
+    while len(done) < count:
+        target = brain.target_x
+        brain.tick(0.1, 90, 12, cat.x_range)
+        if target is not None and brain.target_x != target:
+            done.append((length, target, cat.x, False))
+        if brain.state == WANDER:
+            if brain.target_x != target:
+                length = abs(brain.target_x - cat.x)
+            if cat.walk_toward(brain.target_x, 0.1):
+                done.append((length, brain.target_x, cat.x, True))
+                brain.arrived()
+    return done
+
+
+def test_on_wide_ground_every_walk_ends_on_the_brains_target_and_none_by_the_limit():
+    assert Brain.WANDER_PACE < World.WALK_SPEED
+    done = [walk for seed in range(10) for walk in walks(seed, 4000, 20)]
+    assert len(done) == 200
+    assert any(length > 1800 for length, *_ in done)
+    assert [walk for walk in done if not walk[3] or walk[2] != walk[1]] == []
 
 
 @pytest.mark.parametrize(

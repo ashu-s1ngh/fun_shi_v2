@@ -61,9 +61,12 @@ versions made by mirroring.
 The cat is a state machine. It picks its next state at random, weighted by its
 needs (section 6) and the time of day.
 
-- **[v1]** Idle: stand or sit and look around for a few seconds.
+- **[v1]** Idle: stand or sit for a few seconds, blinking and flicking its tail.
 - **[v1]** Wander: walk to a random spot along the ground.
 - **[v1]** Sleep: nap for 1 to 5 minutes; more likely when energy is low or late at night.
+  A worn-out cat takes one nap after another until it has the energy to get up.
+- Look around: while standing or sitting, now and then turns its head to
+  glance left and right. Needs frames of its own.
 - Chase cursor: run after the pointer for a few seconds, then pounce on it.
 - Watch cursor: head and eyes follow the pointer while sitting.
 - Groom, stretch, loaf: filler behaviours between walks.
@@ -88,8 +91,9 @@ needs (section 6) and the time of day.
 - **[v1]** Drag: pick the cat up with the mouse and drop it; it falls and lands.
 - **[v1]** Click: wakes it if asleep, otherwise it sits down or stands up. An ear
   twitch and a meow come later, with their art and sound.
-- **[v1]** Right click: menu with Feed, Play, Sleep, Settings, Quit. Feed and Play
-  show greyed out until they exist; Settings sets the name only.
+- **[v1]** Right click: menu with Feed, Play, Sleep, Name..., Quit. Feed and Play
+  show greyed out until they exist; Name... asks for the cat's name and sets
+  nothing else. It becomes Settings when there is more to set (section 9).
 - Pet: hold and move the pointer over it to make it purr and raise happiness.
 - Feed: drop a food bowl from the menu; the cat walks over and eats.
 - Play: toss a yarn ball or wave a feather with the cursor.
@@ -193,7 +197,9 @@ Personality, growth and bond (all later):
 ## 11. Performance and manners
 
 - Under 1% CPU on average and under 100 MB of memory.
-- Animates at 8 to 12 fps and drops to about 1 fps while sleeping.
+- The cat is worked out and drawn 10 times a second, and once a second while
+  it sleeps. Each animation has a speed of its own, in frames a second: walk,
+  fall and land 10, dragged 5, idle 2, sit and sleep 1.
 - Pauses completely when hidden or when the screen is locked.
 - **[v1]** Never takes keyboard focus, even when clicked or dragged.
 - Later: keeps clear of the text cursor and of items being dragged.
@@ -232,11 +238,23 @@ Personality, growth and bond (all later):
 
 The working checklist with full steps is `TODO_CHECKLIST.md`; this is the summary.
 
-- [ ] Transparent always-on-top click-through window
-- [ ] Sprites for idle, walk, sit, sleep, dragged, fall
-- [ ] State machine: idle, wander, sleep
-- [ ] Stays on screen, stands above the Dock or taskbar
-- [ ] Drag and drop with fall and landing
-- [ ] Click reaction and right-click menu
-- [ ] Energy need driving sleep
-- [ ] Save and restore state
+Ticked on 2026-11-29 from the read of the code and its tests (checklist
+items 14a to 14c). A tick means: built, and held by tests that stand in
+for the screen. Nobody has seen the cat on a real screen yet, on a Mac
+or on a PC; that look is the owner's (checklist items 11d, 14d and W3k),
+and the Windows side is believed until then.
+
+- [ ] Transparent always-on-top click-through window. Built: see-through,
+  borderless and on top, and a press on a clear pixel does not touch the
+  cat. Open: that such a click reaches what lies underneath can only be
+  seen on a screen (11d; W3k line 1).
+- [x] Sprites for idle, walk, sit, sleep, dragged, fall
+- [x] State machine: idle, wander, sleep
+- [x] Stays on screen, stands above the Dock or taskbar
+- [x] Drag and drop with fall and landing
+- [x] Click reaction and right-click menu (the menu's fourth entry is "Name...")
+- [x] Energy need driving sleep
+- [x] Save and restore state
+
+Not in this summary, and open: on Windows the cat may still take the
+keyboard when clicked (section 11; W3i and W3j, waiting for the PC look).
