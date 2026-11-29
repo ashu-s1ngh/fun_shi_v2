@@ -1,7 +1,7 @@
 # TODO checklist: desktop cat companion
 
 Spec: `CAT_COMPANION.md`. The owner's rules: `../PREFERENCES.md` (one level up; it holds for every project in the repo).
-This project lives in `cat_companion/`; run every command from inside it. One item per turn, in order. Each item is
+This project lives in `cat_companion/`; run every command from inside it. A round is two items per agent (set 2026-11-29; one before), done one after the other, in order. Each item is
 self-contained: why, files, steps, tests, done-when.
 
 Rules for every item:
@@ -1339,7 +1339,7 @@ unchecked until then.
     parts W2m, W2n, W2o, W2p all change `run_cat.bat` and go one at a
     time, in that order.
 
-- [ ] **W2h. The Windows launcher puts its folder on the cat's path** (agent `platform`; part of W2b)
+- [x] **W2h. The Windows launcher puts its folder on the cat's path** (done 2026-11-29, by agent `platform`; part of W2b)
   - Why: as item 11g on macOS: with `PYTHONSAFEPATH=1` set, Python does
     not find `deskcat` in the current folder.
   - Files: `run_cat.bat`, `tests/test_launcher.py`.
@@ -1347,10 +1347,26 @@ unchecked until then.
     what was there kept behind it if that can be written within the
     `.bat` rules (no `( )` blocks); if not, the folder alone, and say so.
   - Tests: text only: the line is there, before the cat is started.
+  - Decided 2026-11-29, before it went out: the lines go under `:run`,
+    after the setup, so that `venv` and `pip` do not see them (as on
+    macOS, item 11g). What was there is kept behind the folder with two
+    one-line checks: `if defined PYTHONPATH set
+    "PYTHONPATH=%CD%;%PYTHONPATH:"=%"` (quote marks taken out of the old
+    value, or they would end the `set` early) and `if not defined
+    PYTHONPATH set "PYTHONPATH=%CD%"`.
   - Done when: tests pass. On a PC: `set PYTHONSAFEPATH=1`, then the
     launcher still starts the cat.
+  - Done: the two decided lines under `:run` in `run_cat.bat`, with
+    `rem` lines saying why. One test,
+    `test_windows_launcher_puts_its_folder_first_on_the_cats_path_and_keeps_what_was_there`.
+    The order of the two lines matters: the other way round the folder
+    would be on the path twice.
+  - Checked by breaking: 7 breaks by the agent, each failed a test; two
+    run again by the main agent (old path not kept, lines swapped).
+  - Not checked, needs a PC: that cmd reads the two lines as argued
+    (the agent is about 90% sure).
 
-- [ ] **W2i. A cat with no console writes its own log** (agent `logic`; part of W2b)
+- [x] **W2i. A cat with no console writes its own log** (done 2026-11-29, by agent `logic`; part of W2b)
   - Why: started with `pythonw` there is no console and `sys.stderr` is
     None, so "The cat could not start" and every traceback are lost. On
     macOS the launcher sends the output to `data/cat.log`; a `.bat`
@@ -1366,11 +1382,34 @@ unchecked until then.
   - Tests: real, in `tmp_path`: with `sys.stderr` set to None a print
     and a traceback land in the file; with a console no file is made; a
     folder that cannot be written stops nothing.
+  - Decided 2026-11-29, before it went out: a function
+    `log_to_file(clock=None)` in `deskcat/__main__.py`, called first in
+    `main(clock=None)` and only when `sys.stderr is None`. The file is
+    opened for appending, written line by line (so a cat that dies
+    leaves its last line), as UTF-8 with letters it cannot write turned
+    into `\x..` rather than an error. `datetime` and `store` are
+    imported inside the function: `tests/test_macos_app.py` holds the
+    top of the file to two imports, so that nothing heavy loads early.
   - Done when: tests pass, each defence fails when switched off. On a
     PC: `pythonw.exe -m deskcat` with something broken leaves the reason
     in `data\cat.log`.
+  - Done: `log_to_file(clock=None)` and `LOG_NAME = "cat.log"` in
+    `deskcat/__main__.py`; `main(clock=None)` calls it first, only when
+    `sys.stderr is None`. Five tests in the new `tests/test_main.py`:
+    a print and a traceback land after the started line (also a letter
+    the file cannot hold); a second start adds and does not wipe; the
+    log is there before the window layer starts; with a console no
+    file and no folder is made; a log that cannot be opened stops
+    nothing (a plain file where the folder should be, and a folder
+    where the log should be). The tests take the console away with a
+    small `no_console()` helper and not with a fixture: pytest puts its
+    own streams back when a test body starts.
+  - Checked by breaking: 17 breaks by the agent, each failed a test;
+    two run again by the main agent (log always, log never).
+  - Not guarded, on purpose: a write that fails after the log is open
+    (a full disk). Not run on Windows or under a real `pythonw`.
 
-- [ ] **W2j. A plain sentence for a Python without tkinter** (agent `logic`; part of W2b; after W2i, same file)
+- [x] **W2j. A plain sentence for a Python without tkinter** (done 2026-11-29, by agent `logic`; part of W2b; after W2i, same file)
   - Why: a Python installed without its "tcl/tk" option gives a raw
     `ImportError` traceback from `python -m deskcat` on Windows.
   - Files: `deskcat/__main__.py`, `tests/test_main.py`.
@@ -1379,9 +1418,29 @@ unchecked until then.
     other import error still comes out as it is.
   - Tests: a fake failing import gives the sentence and code 1; another
     import error is not swallowed.
+  - Decided 2026-11-29, before it went out: the sentence is a constant
+    `NO_TKINTER`. Only an `ImportError` whose `name` is `tkinter` or
+    `_tkinter` is caught; `return app.run()` stays outside the `try`,
+    so an import that fails while the cat runs is not taken for this.
+    The test in `tests/test_windows_app.py` that held the `win32`
+    branch to exactly two lines was loosened by the main agent first, to
+    what it is for: the Windows layer is imported inside that branch
+    and nowhere else, and the branch returns `app.run()`.
   - Done when: tests pass, each defence fails when switched off.
+  - Done: `NO_TKINTER` in `deskcat/__main__.py` ("The cat could not
+    start because this Python has no tkinter: install Python again with
+    its "tcl/tk" option switched on, then start the cat again.") and
+    the `try` around the import in the `win32` branch, as decided.
+    Four test functions (eight cases) in `tests/test_main.py`: the two
+    names give the sentence on the error stream and code 1; four other
+    names come out as they are; an import that fails inside
+    `app.run()` is not swallowed; with no console the sentence lands in
+    `cat.log`.
+  - Checked by breaking: 8 breaks by the agent, each failed a test; two
+    run again by the main agent (every import error caught, code 0).
+  - Done: 656 tests pass (with W2i, W2k and W2l).
 
-- [ ] **W2k. The Windows cat says "I am here" with a file it keeps open** (agent `platform`; part of W2b)
+- [x] **W2k. The Windows cat says "I am here" with a file it keeps open** (done 2026-11-29, by agent `platform`; part of W2b)
   - Why: the launcher must know whether a cat is already there, and
     Windows gives it no good way to ask (see W2g).
   - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
@@ -1392,10 +1451,30 @@ unchecked until then.
   - Tests: with the fakes: the file is open during the main loop and
     closed after the save on every way out; a folder that cannot be
     written stops nothing.
+  - Decided 2026-11-29, before it went out: `run()` becomes a thin
+    wrapper that opens the lock, calls the body it has today (moved
+    into a function of its own) and closes the lock in a `finally`, so
+    the lock is let go after the save and after the window is gone on
+    every way out. The file name is a constant, `LOCK = "cat.lock"`.
   - Done when: tests pass, each defence fails when switched off. On a
     PC: `del data\cat.lock` fails while the cat lives and works after.
+  - Done: in `deskcat/windows/app.py`, `run()` is the wrapper, the old
+    body is `_stay(path, clock, stop)`, `_here(folder)` makes the folder
+    and opens the lock (the open file, or None), `_leave(lock)` closes
+    it and then tries to delete it. Ten tests with a `locks` fixture:
+    the lock is held from before the window is made until after the
+    save and the destroy on all four ways out (a normal end, "could not
+    start", an error of the app's own, a main loop that fails); the
+    folder is made; a leftover lock is no trouble; a lock that cannot
+    be opened, a disk too full for the number, a close that fails and
+    a delete that fails all stop nothing.
+  - Checked by breaking: 11 breaks by the agent in a scratch copy, each
+    failed a test; three run again by the main agent (lock let go
+    before the cat, no `finally`, open error not caught).
+  - Not checked, needs a PC: that Windows refuses `del` on the open
+    file. The whole design rests on it.
 
-- [ ] **W2l. The Windows cat goes, with a save, when asked by a file** (agent `platform`; part of W2b; after W2k, same file)
+- [x] **W2l. The Windows cat goes, with a save, when asked by a file** (done 2026-11-29, by agent `platform`; part of W2b; after W2k, same file)
   - Why: with no console there is no Ctrl-C, and a plain `taskkill` is
     not sure to reach the window (see W2g). The launcher needs a sure
     way to put the cat away that saves.
@@ -1406,9 +1485,34 @@ unchecked until then.
     the start and does not end the cat.
   - Tests: with the fakes: the file ends the cat within a second, one
     save, code 0, the file is gone; a stale file at the start does not.
+  - Decided 2026-11-29, before it went out: the name is a constant,
+    `STOP = "cat.stop"`. `watch` looks for it first, before the work
+    area. A stale one that cannot be deleted at the start means the cat
+    does not start (one plain sentence, code 1): started anyway it
+    would leave again within a second, every time, with no reason
+    given.
   - Done when: tests pass, each defence fails when switched off.
+  - Done: `STOP = "cat.stop"`, `_cleared(stop)` and the look at the top
+    of `watch` in `deskcat/windows/app.py`. Four tests: the file ends
+    the cat at the next look with one save, code 0 and the file gone,
+    before the work area is asked; one that cannot be deleted still
+    ends the cat; one left from before is gone before the window is
+    made and the cat stays; one left from before that cannot be deleted
+    gives "The cat could not start: ... is left from before and could
+    not be deleted.", code 1 and no window.
+  - Two choices of the agent, kept: the old stop file is cleared before
+    the lock is opened (a stop written by someone who has seen the lock
+    is then never taken for an old one); "cannot be deleted" means
+    "still there after trying" (a delete also fails where there is no
+    file at all).
+  - Checked by breaking: 13 breaks by the agent, each failed a test;
+    three run again by the main agent (the file does not end the cat,
+    an old one never refuses, an old one is not deleted).
+  - Found, now item W2q: a second cat started by hand deletes a stop
+    file meant for the first.
+  - Done: 656 tests pass (with W2i, W2j and W2k).
 
-- [ ] **W2m. The Windows launcher starts the cat on its own** (agent `platform`; part of W2b; needs W2i)
+- [x] **W2m. The Windows launcher starts the cat on its own** (done 2026-11-29, by agent `platform`; part of W2b; needs W2i)
   - Why: `run_cat.bat` starts the cat with `python.exe` and waits, so a
     console window stays open for as long as the cat lives.
   - Files: `run_cat.bat`, `tests/test_launcher.py`.
@@ -1419,8 +1523,41 @@ unchecked until then.
     waiting for a key" becomes: every `exit /b 1` comes after `pause`.
   - Tests: text only: the `start` line; no bare `python.exe -m deskcat`
     left; every `exit /b 1` after a `pause`; the rules of today.
+  - Decided 2026-11-29, before it went out: the missing-`pythonw` check
+    jumps to a label of its own, `:nopythonw`. The short wait is `ping
+    -n 6 127.0.0.1 >nul` (about five seconds; `timeout` fails when the
+    window has no keyboard). `start` gives no exit code, so the check
+    "the cat stopped with an error" goes, and its label with it if
+    nothing jumps there any more; saying why a cat did not start is
+    item W2n.
   - Done when: tests pass. On a PC: no console window stays, and the cat
     outlives it.
+  - Done: under `:run`, after the path lines: the `pythonw.exe` check,
+    `start "" ".venv\Scripts\pythonw.exe" -m deskcat`, "The cat is on
+    the desktop." and "This window closes by itself in a few seconds.",
+    the `ping` wait, `exit /b 0`. Gone: the `python.exe -m deskcat`
+    line, its exit-code check, the `pause` on the good path and
+    `:failed`. New label `:nopythonw`: "The file
+    .venv\Scripts\pythonw.exe is missing, so delete the folder .venv
+    and start this again."
+  - Tests: one new
+    (`test_windows_launcher_starts_the_cat_on_its_own_with_no_console_and_closes_by_itself`),
+    three changed to the new truth: "works from its own folder" names
+    the `start` line; "never closes without waiting" holds that every
+    `exit /b 1` follows a `pause` and the one other exit is `exit /b 0`
+    right after the wait; "sees a crash with a negative exit code" lost
+    its two lines on the cat's exit code (there is none any more) and
+    keeps its checks on the form of every check and on `( )` blocks.
+  - Checked by breaking: 18 breaks by the agent, each failed a test;
+    four run again by the main agent (`python.exe` and waiting, a
+    `pause` on the good path, `pythonw` not looked for, an error exit
+    without a `pause`).
+  - Not checked, needs a PC: that `start ""` finds `pythonw.exe` by its
+    relative path, that the cat outlives the closed window, that the
+    wait is about five seconds.
+  - Until W2n: a cat that cannot start says nothing in the launcher
+    window; the reason is in `data\cat.log`.
+  - Done: 658 tests pass (with W2h).
 
 - [ ] **W2n. The Windows launcher says why a cat did not start** (agent `platform`; part of W2b; needs W2k and W2m)
   - Why: a cat that cannot start ends at once and without a word; the
@@ -1460,7 +1597,131 @@ unchecked until then.
   - Done when: tests pass, W2b is ticked. On a PC: S puts the cat away
     within the wait, and the next start brings it back where it was.
 
-- [ ] **W3. Windows drag, click and menu**
+- [ ] **W2q. A second cat started by hand leaves the first one alone** (agent `platform`; found by item W2l on 2026-11-29)
+  - Why: `run()` in `deskcat/windows/app.py` deletes an old `cat.stop`
+    first of all. A second cat started by hand (not by the launcher,
+    which asks first) so deletes a stop file meant for the cat that is
+    already there, and then two cats share one save file.
+  - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
+  - Steps: before anything else `run()` tries to delete `cat.lock`. If
+    the file is still there after that, a cat holds it: say so in one
+    plain sentence and return 0, with `cat.stop` not touched and no
+    window made. Otherwise go on as today.
+  - Tests: with a lock that will not be deleted (a fake `os.remove`),
+    no window, code 0, the sentence, and a `cat.stop` that is still
+    there; with a leftover lock that can be deleted the cat starts.
+  - Done when: tests pass, each defence fails when switched off. On a
+    PC: `.venv\Scripts\python -m deskcat` twice shows one cat.
+
+- [x] **W2r. Review of the lock file and the stop file** (done 2026-11-29, by agent `logic`, read only; asked by the owner 2026-11-29)
+  - Why: W2k and W2l were written by `platform` and checked only by the
+    main agent. A second reader who did not write them looks for what
+    both missed.
+  - Files: none changed. Read: `deskcat/windows/app.py`,
+    `tests/test_windows_app.py`.
+  - Steps: read both; try breaks in a scratch copy under `.venv/tmp`
+    (deleted after); for each finding say where, how it was shown and
+    how big the fix is. Item W2q is known already.
+  - Done when: the findings are in the walkthrough, each one re-run by
+    the main agent, and each accepted one is a new small item here.
+  - Done: no fault in the code. 46 breaks in a scratch copy, 40 failed
+    a test; the 6 that passed are four gaps in the tests (items W2s to
+    W2v, each run again by the main agent: all tests pass with the
+    break in). Two more by reading: a comment that says more than is
+    true (W2w) and a lock that cannot be had says nothing (W2x). One
+    note for the PC list of W3 (W3k): the stop file is answered late
+    while a name window is open. Table in walkthrough section 36.
+
+- [ ] **W2s. Test: the lock is closed before it is deleted** (agent `logic`; found by item W2r)
+  - Why: with the two steps of `_leave` in `deskcat/windows/app.py`
+    swapped every test passes, and on Windows the delete of an open
+    file fails: a `cat.lock` would be left after every run.
+  - Files: `tests/test_windows_app.py`.
+  - Steps: in the `locks` fixture or a test of its own, note whether
+    the file is closed at the moment the delete is asked for.
+  - Tests: that one; it fails with the two steps swapped.
+  - Done when: tests pass and the break-and-undo shows the failure.
+
+- [ ] **W2t. Test: the lock is let go on Ctrl-C too** (agent `logic`; found by item W2r; after W2s, same file)
+  - Why: the tests end the main loop with a `RuntimeError` only. A
+    `run()` that lets the lock go for `Exception` and not for
+    `KeyboardInterrupt` or `SystemExit` passes them all.
+  - Files: `tests/test_windows_app.py`.
+  - Steps: run the "main loop failed" test for `KeyboardInterrupt` as
+    well (a second case of the same test).
+  - Tests: that one; it fails with `finally` turned into
+    `except Exception`.
+  - Done when: tests pass and the break-and-undo shows the failure.
+
+- [ ] **W2u. Test: the full disk is really met** (agent `logic`; found by item W2r; after W2t, same file)
+  - Why: `test_a_disk_too_full_for_the_number_...` puts its fake in the
+    place of the module's `open`. A lock opened another way never meets
+    the fake, and the test passes with both defences off.
+  - Files: `tests/test_windows_app.py`.
+  - Steps: count how often the fake `full` is called and hold that it
+    was (at least twice: the write and the close).
+  - Tests: that one; it fails when the lock is opened as
+    `(folder / LOCK).open(...)` with the write not guarded.
+  - Done when: tests pass and the break-and-undo shows the failure.
+
+- [ ] **W2v. Test: a stop file in the cat's first second is obeyed** (agent `logic`; found by item W2r; after W2u, same file)
+  - Why: `run()` clears an old stop file before the lock is opened so
+    that a fresh one is never taken for an old one. No test writes one
+    right after the start: a first look that deletes it and stays
+    passes every test.
+  - Files: `tests/test_windows_app.py`.
+  - Steps: write `cat.stop` as the main loop begins; the cat ends at
+    1000 ms with one save and code 0.
+  - Tests: that one; it fails when the first look deletes the file
+    without ending the cat.
+  - Done when: tests pass and the break-and-undo shows the failure.
+
+- [ ] **W2w. The comment on the lock says one thing too many** (agent `platform`; found by item W2r)
+  - Why: the comment in `run()` of `deskcat/windows/app.py` says the
+    lock is held until the window is gone "whichever way out is taken".
+    One way out does not come back: an error in a driver call ends in
+    `Driver._fail`, which saves and ends the process at once. Windows
+    then frees the file with the process (believed), and the file
+    itself is left; the save is done before, so the launcher is right
+    to read "lock free" as "saved".
+  - Files: `deskcat/windows/app.py`.
+  - Steps: say that in the comment. No code.
+  - Tests: none; the suite still passes.
+  - Done when: the comment says what the code does.
+
+- [ ] **W2x. A cat that could not take its lock says so** (agent `platform`; found by item W2r; after W2w, same file)
+  - Why: when `_here` gives None the cat runs, but the launcher sees no
+    cat: a second double-click starts a second one and S is never
+    offered. Nothing says why.
+  - Decided 2026-11-29: one plain sentence on `sys.stderr` (under
+    `pythonw` that is `cat.log`) and the cat still starts. Cheap, and
+    the only trace such a case would leave.
+  - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
+  - Steps: in `run()`, when the lock is None, print the sentence.
+  - Tests: the "cannot be opened" test also holds the sentence; with a
+    lock, nothing is printed.
+  - Done when: tests pass, the defence fails when switched off.
+
+- [x] **W3a. A list of what W3 needs** (done 2026-11-29, by agent `logic`, read only; asked by the owner 2026-11-29)
+  - Why: W3 is too big for one go and must be cut up before any of it
+    goes out. As for W2g: list first what the macOS side does, step by
+    step, and what the Windows way of each step is.
+  - Files: none changed. Read: `deskcat/macos/window.py`,
+    `deskcat/macos/menu.py`, `deskcat/macos/app.py`,
+    `deskcat/windows/window.py`, `deskcat/windows/app.py`,
+    `deskcat/hand.py`, `deskcat/driver.py`, `deskcat/menu.py` and their
+    tests.
+  - Steps: the list, then a proposed cut of W3 into small items (why,
+    files, steps, tests), which of them share a file, and what only a
+    PC can show. Every Windows fact is from memory (no lookups), with
+    how sure.
+  - Done when: W3 is cut into small items here.
+  - Done: 25 steps of the macOS side with the Windows way of each and
+    how sure (walkthrough section 36), a cut into W3b to W3k (below,
+    after W3) and a 15-line list for the PC (in W3k). Every Windows
+    fact is from memory, none was looked up or run.
+
+- [ ] **W3. Windows drag, click and menu** (split 2026-11-29 into W3b to W3m, after the list of item W3a: too big for one go. Ticked with W3k; the notes here hold for all the parts)
   - Why: spec section 5, v1 part, on Windows.
   - Files: `deskcat/windows/window.py`, `deskcat/windows/menu.py`,
     `tests/test_windows_window.py`, `tests/test_windows_menu.py`.
@@ -1492,6 +1753,248 @@ unchecked until then.
   - Tests: fake events call `pick_up`, `drop` and `poke`; the menu holds the
     expected items in order with Feed and Play disabled; Quit saves then stops.
   - Done when: tests pass and it works by hand on a Windows PC.
+  - Decided 2026-11-29 (from item W3a; reasons in walkthrough section
+    36), for all the parts below:
+    - The Windows `set_menu(menu)` takes anything that has
+      `popup(x, y)`. Every Tk menu call lives in the new
+      `deskcat/windows/menu.py`; the window file only calls `popup`. So
+      the two files can be written at the same time.
+    - The pointer comes from the event (`event.x_root`, `event.y_root`),
+      not from asking the screen as on macOS: x is `x_root`, y is the
+      work area's bottom minus `y_root` (`move_to` backwards).
+    - The menu is filled just before it opens (there is one way in).
+    - The name window is `simpledialog.askstring` with the root as its
+      parent, so the Windows `ask_name(root, current)` takes the root
+      and the app binds it in.
+    - No tray icon in v1. The no-activate style (W3j) and handing the
+      keyboard back (W3i) wait for the owner's look on a PC: both may
+      not be needed, and the style may break the menu.
+  - What will bite in the tests: `used_in_source()` in
+    `tests/test_windows_window.py` takes every method call in
+    `window.py` for a tkinter one (give it a set of plain names, as
+    `PLAIN` in `tests/test_macos_app.py`); the fake tkinter has no
+    `Menu` and no `simpledialog` (a new test file adds its own); the
+    pinned root names in `tests/test_windows_app.py`;
+    `test_nothing_asks_for_a_name_yet_...` goes when the name window
+    is wired. This Mac's Python has no `_tkinter`: nothing imports the
+    real one.
+  - Shared files, never two at once: the window file and its test
+    (W3b, W3l, W3c, W3f, W3j); the menu file and its test (W3d, W3m, W3e,
+    W3i);
+    the app file and its test (W3g, W3h, W2q, W2s to W2x).
+
+- [x] **W3b. Windows: whether the pixel under the pointer is clear** (done 2026-11-29, by agent `platform`; part of W3; cut in two on 2026-11-29 before it went out: it held two sums, the second is W3l)
+  - Why: a click on a see-through pixel of the cat's square is not a
+    click on the cat. One of the two sums everything else rests on,
+    alone, nothing bound.
+  - Files: `deskcat/windows/window.py`, `tests/test_windows_window.py`.
+  - Steps: a module function `_is_clear(rgba, size, scale, x, y)`. `x`
+    and `y` are the event's place in the window in screen pixels, from
+    the top-left, y downward (as Tk counts, so no flip as on macOS):
+    column `x // scale`, row `y // scale`. Outside the picture, or no
+    frame shown yet, counts as clear. Nothing calls it yet.
+  - Tests: the first and the last screen pixel of one sprite pixel give
+    that pixel's answer; a solid and a clear pixel side by side are
+    told apart in x and in y (a swapped row and column fails); outside
+    on all four sides and no frame are clear.
+  - Done when: tests pass, each defence fails when switched off.
+  - Done: `_is_clear(rgba, size, scale, x, y)` in
+    `deskcat/windows/window.py`, after `_colour_rows`, as decided. It
+    adds no method call, so the real-tkinter name check is untouched;
+    nothing calls it, `CatWindow` and `WAITING_FOR_W3` are unchanged.
+    Two tests: a 4x4 frame at scale 3 with one solid pixel off the
+    diagonal, every place of the 12x12 window asked; outside on all
+    four sides, None and an empty frame are clear.
+  - Checked by breaking: 11 breaks by the agent in a scratch copy, each
+    failed a test; three run again by the main agent (row and column
+    swapped, no scale on y, every pixel solid).
+  - Done: 666 tests pass (with W3d).
+
+- [ ] **W3l. Windows: where the pointer is, in the logic's coordinates** (agent `platform`; part of W3; split off W3b on 2026-11-29; after W3b, same file)
+  - Why: the hand wants x to the right and y above the ground; Tk's
+    event carries screen coordinates from the top-left.
+  - Files: `deskcat/windows/window.py`, `tests/test_windows_window.py`.
+  - Steps: a module function `_pointer(event)` giving
+    `(event.x_root, work bottom - event.y_root)`, or None when Windows
+    gives no work area (`OSError` from `_work_area`). Nothing calls it
+    yet.
+  - Tests: it is `move_to` backwards (a cat moved to a place and a
+    pointer on its bottom-left corner agree); None with no work area,
+    and nothing raised.
+  - Done when: tests pass, each defence fails when switched off.
+
+- [ ] **W3c. Windows: `set_hand`, the left button reaches the hand** (agent `platform`; part of W3; needs W3b and W3l, same file)
+  - Why: drag, drop and poke, as item 12 on macOS.
+  - Files: `deskcat/windows/window.py`, `tests/test_windows_window.py`.
+  - Steps: `CatWindow.set_hand(hand)`; bind `<ButtonPress-1>`,
+    `<B1-Motion>`, `<ButtonRelease-1>` on the label; a press only on a
+    solid pixel, move and release anywhere; None stops it. Take
+    `set_hand` out of `WAITING_FOR_W3`; give `used_in_source` its
+    plain names.
+  - Tests: fake events through the bound callbacks reach a fake hand in
+    the logic's coordinates; a clear pixel, a None hand and no work
+    area pass nothing on and raise nothing.
+  - Done when: tests pass, each defence fails when switched off.
+
+- [x] **W3d. Windows: `CatMenu`, the menu built from the driver's entries** (done 2026-11-29, by agent `logic`; part of W3; cut in two on 2026-11-29 before it went out: building the menu is this item, showing it is W3m)
+  - Why: the right-click menu of item 13, in tkinter.
+  - Files: `deskcat/windows/menu.py` (new), `tests/test_windows_menu.py`
+    (new).
+  - Steps: `CatMenu(driver, root)` holds `self.menu`, a
+    `tkinter.Menu(root, tearoff=0)` (without `tearoff=0` a dashed line
+    is the first item), and fills it once. `fill()` reads all of
+    `driver.entries` first (the only part that can fail), then empties
+    the menu (`delete(0, "end")`) and adds one command per entry:
+    `label` the entry's title, `state` `"normal"` or `"disabled"`, a
+    command that sends that entry's own key to `driver.choose`. No
+    `popup` yet.
+  - Tests: with a fake `Menu` of the test file's own (the fake tkinter
+    of `tests/test_windows_window.py` has none), no real tkinter
+    loaded: the entries in order, Feed and Play disabled; filled again
+    it holds each entry once; the first item sends its own key (not
+    the last one's); entries that raise leave the menu as it was; every
+    tkinter class and method the file uses exists in the real tkinter
+    (asked the way `tests/test_windows_window.py` asks: from the
+    source when this Python has no `_tkinter`); the logic boundary
+    test still passes.
+  - Done when: tests pass, each defence fails when switched off.
+  - Done: `deskcat/windows/menu.py` with `CatMenu(driver, root)`,
+    `.menu` and `fill()`, as decided. Each command is
+    `functools.partial(driver.choose, entry.key)`, so the key is held
+    when the item is made. "Read first" also covers taking each entry
+    apart: a broken entry in the middle leaves the menu untouched.
+    Six tests in the new `tests/test_windows_menu.py`, with a fake
+    tkinter of its own and `loaded_menu()`; `missing_from_real_tkinter`
+    is imported from `tests/test_windows_window.py`, as
+    `tests/test_windows_app.py` does already.
+  - For W3m and W3e: the names test of the new file holds every method
+    call of `menu.py` by what it is called on; new calls are added
+    there and to the fake.
+  - Checked by breaking: 13 breaks by the agent in a scratch copy, each
+    failed a test; four run again by the main agent (every item sends
+    the last key, not emptied first, every item normal, the dashed
+    line kept).
+  - Not checked, needs a PC: that `delete(0, "end")` on a still-empty
+    menu raises nothing (about 85% sure), that disabled items look
+    grey, that there is no dashed line.
+  - Done: 666 tests pass (with W3b).
+
+- [ ] **W3m. Windows: the menu is shown at the pointer** (agent `logic`; part of W3; split off W3d on 2026-11-29; after W3d, same file)
+  - Why: the window calls `menu.popup(x, y)` at a right click and
+    knows nothing else of Tk's menu.
+  - Files: `deskcat/windows/menu.py`, `tests/test_windows_menu.py`.
+  - Steps: `CatMenu.popup(x, y)`: `fill()`, `tk_popup(x, y)`, then
+    `grab_release()` in a `finally`. An error while the entries are
+    read is shown (a traceback on `sys.stderr`) and the menu opens as
+    it was; no error goes back into Tk.
+  - Tests: the entries are read again at each popup; the grab is
+    released when `tk_popup` raises; an error while reading is shown
+    and the old menu still opens; the new names exist in the real
+    tkinter.
+  - Done when: tests pass, each defence fails when switched off.
+
+- [ ] **W3e. Windows: the name window** (agent `logic`; part of W3; after W3d and W3m, same file)
+  - Why: "Name..." must ask, as 13b on macOS.
+  - Files: `deskcat/windows/menu.py`, `tests/test_windows_menu.py`.
+  - Steps: `ask_name(root, current)`: an "asking" flag, a loop of
+    `simpledialog.askstring(..., initialvalue=text, parent=root)` on
+    `store.clean_name`, `root.bell()` for a refused name with the text
+    kept, the flag reset in a `finally`.
+  - Tests: the typed text comes back; None at Cancel; a refused name
+    gives a bell and the window again with the text; no second window
+    while one is open; a window that raises resets the flag (item
+    13e's lesson).
+  - Done when: tests pass, each defence fails when switched off.
+
+- [ ] **W3f. Windows: `set_menu`, the right click opens the menu** (agent `platform`; part of W3; needs W3c, same file)
+  - Why: the one way into the menu on Windows.
+  - Files: `deskcat/windows/window.py`, `tests/test_windows_window.py`.
+  - Steps: `CatWindow.set_menu(menu)`; bind `<Button-3>` on the label;
+    on a solid pixel call `menu.popup(event.x_root, event.y_root)`;
+    None stops it. Empty `WAITING_FOR_W3`.
+  - Tests: a fake right click reaches a fake menu with the screen's
+    coordinates; a clear pixel and a None menu open nothing; the two
+    windows' public names are equal.
+  - Done when: tests pass, each defence fails when switched off.
+
+- [ ] **W3g. Windows: the mouse is wired into the app** (agent `platform`; part of W3; needs W3c)
+  - Why: the real cat is dragged and clicked.
+  - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
+  - Steps: `window.set_hand(driver)` in `_stay`.
+  - Tests: with the real loop: a drag picks the cat up and drops it, a
+    press and release pokes it, the window follows between two ticks.
+  - Done when: tests pass, each defence fails when switched off.
+
+- [ ] **W3h. Windows: the menu and the name window are wired into the app** (agent `platform`; part of W3; needs W3d, W3m, W3e, W3f, W3g; same file as W3g)
+  - Why: the real menu works.
+  - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
+  - Steps: make the `CatMenu`, `window.set_menu(...)`, hand the real
+    `ask_name` with the root bound in to `Menu` in place of the one
+    that gives None.
+  - Tests: a right click then Quit saves once and ends; Name renames
+    and saves at once; `test_nothing_asks_for_a_name_yet_...` is
+    replaced; the pinned root names are widened on purpose.
+  - Done when: tests pass, each defence fails when switched off.
+
+- [ ] **W3i. Windows: the keyboard goes back after the name window** (parked until the owner's look on a PC shows the need; part of W3; needs W3e)
+  - Why: on closing, Windows is believed to give the keyboard to the
+    cat, not to the app that had it before.
+  - Files: `deskcat/windows/menu.py`, `tests/test_windows_menu.py`.
+  - Steps: `GetForegroundWindow` before, `SetForegroundWindow` after,
+    in the `finally`, through `ctypes`.
+  - Tests: a fake `user32`: asked before, set after, also at Cancel and
+    on an error; none in front stops nothing.
+  - Done when: tests pass, and on a PC typing goes back to the app.
+
+- [ ] **W3j. Windows: a click on the cat does not take typing away** (parked until the owner's look on a PC shows the need; part of W3; needs W3f)
+  - Why: a Tk window is believed to come to the front when clicked.
+  - Files: `deskcat/windows/window.py`, `tests/test_windows_window.py`.
+  - Steps: the `WS_EX_NOACTIVATE` style through `ctypes` on the outer
+    window (`int(root.wm_frame(), 16)`), at the end of `show()`. It may
+    stop the menu from closing on a click elsewhere: look at that on
+    the PC too.
+  - Tests: a fake `user32` and a fake `wm_frame`: the style is added to
+    what was there, once per show.
+  - Done when: tests pass, and on a PC typing stays in the app in front.
+
+- [ ] **W3k. Windows: the list for the owner's look on a PC** (the main agent, docs only; part of W3; needs W3h)
+  - Why: none of W3 can be run here.
+  - Steps: go through this list on a PC; what fails becomes an item.
+    1. A click just beside the cat, inside its square, reaches the
+       window underneath.
+    2. A click on the cat pokes it; a double-click is two pokes.
+    3. A drag: the cat does not jump when picked up, follows a fast
+       pointer that leaves its square, can be carried over the taskbar
+       and to a second screen, and falls when let go.
+    4. At 125% or 150% display scaling the pointer and the cat stay
+       together during a drag. Note whether the cat looks soft.
+    5. With Notepad in front: does typing still go to Notepad after a
+       click on the cat, after a drag, and right after the cat starts?
+       This decides W3j.
+    6. A right click on the cat opens the menu at the pointer, in front
+       of the cat, with no dashed line at the top and Feed and Play
+       grey.
+    7. Esc closes the menu, and so does a click elsewhere. A right
+       click beside the cat opens nothing of the cat's.
+    8. While the menu is open: does the cat keep moving? After it
+       closes: no jump.
+    9. Sleep from the menu puts the cat to sleep.
+    10. Name...: the window is fully on screen, in front, with the name
+        in the field, and typing works at once. OK renames (see
+        `data\state.json`); Cancel does not. An empty or 41-letter
+        name beeps and asks again with the text kept.
+    11. While the name window is open the cat keeps moving, and a right
+        click on the cat does nothing.
+    12. After the name window closes: does typing go back to Notepad?
+        This decides W3i.
+    13. Quit from the menu: the cat goes, `data\cat.lock` is gone, and
+        the next start brings it back where it was.
+    14. S in the launcher while the menu or the name window is open:
+        when does the cat go, and what does the launcher say? (From
+        item W2r: the stop file is believed to be answered only when
+        the name window closes.)
+    15. The cat has no button in the taskbar and no entry in Alt-Tab.
+  - Done when: the owner has gone through it; W3 is ticked with it.
 
 - [ ] **14. v1 check against the spec**
   - Why: confirm every **[v1]** line in `CAT_COMPANION.md` is met, on macOS

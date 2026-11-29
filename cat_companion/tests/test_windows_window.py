@@ -291,6 +291,26 @@ def test_a_windows_that_gives_no_work_area_is_an_error_not_a_cat_at_zero(win):
     assert len(said(win, "Tk.geometry")) == 1
 
 
+def test_only_the_screen_pixels_of_a_solid_sprite_pixel_are_on_the_cat(win):
+    size, scale = 4, 3
+    frame = bytearray(size * size * 4)
+    frame[(1 * size + 2) * 4 + 3] = 255  # one solid pixel: column 2, row 1 from the top
+    places = [(x, y) for x in range(size * scale) for y in range(size * scale)]
+    on_the_cat = {(x, y) for x, y in places if not win._is_clear(bytes(frame), size, scale, x, y)}
+    # Three screen pixels each way, from its first to its last, and no other:
+    # not with row and column swapped, and not counted from the bottom.
+    assert on_the_cat == {(x, y) for x in (6, 7, 8) for y in (3, 4, 5)}
+    # Clear is what the alpha says, whatever the colour under it.
+    assert win._is_clear(frame_of(10, 20, 30, 0), SIZE, 2, 0, 0)
+
+
+def test_outside_the_picture_and_before_the_first_frame_nothing_is_on_the_cat(win):
+    assert not win._is_clear(SOLID, SIZE, 2, 0, 0) and not win._is_clear(SOLID, SIZE, 2, SIDE - 1, SIDE - 1)
+    for x, y in [(-1, 0), (0, -1), (SIDE, 0), (0, SIDE)]:
+        assert win._is_clear(SOLID, SIZE, 2, x, y)
+    assert win._is_clear(None, SIZE, 2, 0, 0) and win._is_clear(b"", SIZE, 2, 0, 0)
+
+
 def test_the_app_reaches_the_tk_root_through_a_function_of_the_module_not_a_method(win):
     window = win.CatWindow()
     before = len(win.tkinter.log)

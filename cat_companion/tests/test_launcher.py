@@ -401,6 +401,12 @@ def test_launcher_writes_nothing_outside_its_own_folder(start, tmp_path):
 
 # The .bat cannot be run on a Mac, so these check its text.
 
+# The empty quotes are the title `start` wants before a quoted path.
+WINDOWS_START = 'start "" ".venv\\Scripts\\pythonw.exe" -m deskcat'
+NO_PYTHONW = "The file .venv\\Scripts\\pythonw.exe is missing, so delete the folder .venv and start this again."
+# These characters mean something to cmd.exe even inside an echo line.
+MEANT_FOR_CMD = set("&|<>()%")
+
 
 def test_windows_launcher_uses_windows_line_endings():
     data = WINDOWS_LAUNCHER.read_bytes()
@@ -412,7 +418,42 @@ def test_windows_launcher_works_from_its_own_folder_and_stays_inside_it():
     assert 'cd /d "%~dp0"' in lines
     assert 'set "TMP=%CD%\\.venv\\tmp"' in lines
     assert 'set "TEMP=%CD%\\.venv\\tmp"' in lines
-    assert '".venv\\Scripts\\python.exe" -m deskcat' in lines
+    assert WINDOWS_START in lines
+
+
+def test_windows_launcher_puts_its_folder_first_on_the_cats_path_and_keeps_what_was_there():
+    lines = WINDOWS_LAUNCHER.read_text().splitlines()
+    path = [i for i, line in enumerate(lines) if "PYTHONPATH" in line]
+    # In this order: the other way round the second line would find the path
+    # the first one has just set, and put the folder on it twice. The :"= takes
+    # the quote marks out of the old value, which would end the set early.
+    assert [lines[i] for i in path] == [
+        'if defined PYTHONPATH set "PYTHONPATH=%CD%;%PYTHONPATH:"=%"',
+        'if not defined PYTHONPATH set "PYTHONPATH=%CD%"',
+    ]
+    # After the setup, so that venv and pip do not see it, and before the cat.
+    assert lines.index(":run") < path[0] and path[1] == path[0] + 1
+    assert path[1] < lines.index(WINDOWS_START)
+
+
+def test_windows_launcher_starts_the_cat_on_its_own_with_no_console_and_closes_by_itself():
+    lines = [line for line in WINDOWS_LAUNCHER.read_text().splitlines() if not line.startswith("rem ")]
+    run, start = lines.index(":run"), lines.index(WINDOWS_START)
+    # Nothing is left that runs the cat and waits for it, a console window
+    # open all the while.
+    assert run < start and [line for line in lines if "-m deskcat" in line] == [WINDOWS_START]
+    # Looked for first: without it `start` shows a box of its own that says little.
+    assert lines[start - 1] == 'if not exist ".venv\\Scripts\\pythonw.exe" goto :nopythonw'
+    missing = lines.index(":nopythonw")
+    assert lines[missing + 1 : missing + 3] == [f"echo {NO_PYTHONW}", "goto :stop"]
+    # `start` gives no exit code for the cat, so two lines of words follow and
+    # no check. Then about five seconds (`timeout` fails in a window with no
+    # keyboard) and the window goes, with no key waited for.
+    said = lines[start + 1 : start + 3]
+    assert all(line.startswith("echo ") for line in said)
+    assert lines[start + 3 : start + 5] == ["ping -n 6 127.0.0.1 >nul", "exit /b 0"]
+    assert "pause" not in lines[run : start + 5]
+    assert not MEANT_FOR_CMD & set("".join(said) + NO_PYTHONW)
 
 
 def test_windows_launcher_jumps_only_to_labels_that_exist():
@@ -425,9 +466,14 @@ def test_windows_launcher_jumps_only_to_labels_that_exist():
 
 def test_windows_launcher_never_closes_without_waiting():
     lines = WINDOWS_LAUNCHER.read_text().splitlines()
-    exits = [i for i, line in enumerate(lines) if line.startswith("exit /b")]
-    assert len(exits) == 2
-    assert all(lines[i - 1] == "pause" for i in exits)
+    spoken = ("echo ", "rem ")
+    exits = [i for i, line in enumerate(lines) if "exit" in line.split() and not line.startswith(spoken)]
+    # Whatever went wrong stays on screen until a key is pressed.
+    bad = [i for i in exits if lines[i] == "exit /b 1"]
+    assert bad and all(lines[i - 1] == "pause" for i in bad)
+    # The one other way out is a good start: the wait, and then it closes.
+    (good,) = set(exits) - set(bad)
+    assert lines[good - 1 : good + 1] == ["ping -n 6 127.0.0.1 >nul", "exit /b 0"]
 
 
 def test_windows_launcher_marks_setup_done_only_after_the_install_worked():
@@ -459,8 +505,6 @@ def test_windows_launcher_sees_a_crash_with_a_negative_exit_code():
     checks = [line for line in lines if "errorlevel" in line.lower()]
     one_way = re.compile(r'if (not )?"%errorlevel%"=="0" \S.*')
     assert checks and all(one_way.fullmatch(line) for line in checks)
-    run = lines.index('".venv\\Scripts\\python.exe" -m deskcat')
-    assert lines[run + 1] == 'if not "%errorlevel%"=="0" goto :failed'
     # Inside a ( ) block %errorlevel% is read too early and hides a failure.
     assert not any(line.endswith("(") or line.startswith(")") for line in lines)
 
@@ -472,5 +516,4 @@ def test_windows_launcher_says_what_to_do_when_the_venv_cannot_be_made():
     told = lines[lines.index(":novenv") + 1]
     assert told == f"echo {NO_VENV}"
     assert "3.11" not in told and "python.org" not in told
-    # These characters mean something to cmd.exe even inside an echo line.
-    assert not set("&|<>()%") & set(told)
+    assert not MEANT_FOR_CMD & set(told)

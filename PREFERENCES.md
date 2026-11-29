@@ -19,7 +19,11 @@ Last updated: 2026-11-29.
 
 ## 2. Size of a turn
 
-- One checklist item per turn, and only when the owner says to continue.
+- A round is two checklist items for each agent (set 2026-11-29, to speed
+  things up; it was one before), and only when the owner says to continue.
+  Each agent does its two one after the other: the first is finished, with
+  the tests passing, before the second is begun. Each item is still a small
+  one. The number per round is the owner's to set.
 - Whenever a task gets even a little too big, split it into several
   small items in `TODO_CHECKLIST.md` and do only one at a time. Never try
   to do everything in one run. (Said again and made stricter on
@@ -80,8 +84,9 @@ Last updated: 2026-11-29.
   on how many run at once.
 - Start the two once and reuse the same two for all later work; never
   start a fresh pair.
-- Each has its own role and one task at a time. A task that grows too
-  large is split into todo items, one per agent at a time.
+- Each has its own role and gets two tasks per round (set 2026-11-29; one
+  before), done one after the other and never both at once. A task that is
+  even a little too big is split into todo items before it goes out.
 - Agents follow every rule in this file.
 - Before each round, say in plain words which task goes to which agent,
   and name each agent's next task at the end of the round's report. That

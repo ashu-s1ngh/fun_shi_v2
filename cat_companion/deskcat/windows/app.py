@@ -3,16 +3,24 @@ loop. run() is the only way in. None of this has run on a Windows PC yet.
 
 Tk calls back from its timers and when the window is asked to close. The
 tick and the screen change go to the driver, which lets no error out; the
-little that is done here around them is wrapped by `own` in run().
+little that is done here around them is wrapped by `own` in _stay().
+
+The launcher starts the cat with no console and cannot ask Windows whether
+a cat is there. Windows deletes no file that a program holds open, so the
+cat holds one open, LOCK, for as long as it lives: "can I delete it?" is
+the launcher's question. And with no console there is no Ctrl-C: the cat
+goes, with a save, when it finds a file STOP next to the lock.
 """
 
 import contextlib
 import functools
+import os
 import random
 import signal
 import sys
 import traceback
 from datetime import datetime
+from pathlib import Path
 
 from deskcat import store
 from deskcat.driver import Driver
@@ -22,6 +30,13 @@ from deskcat.menu import Menu
 from deskcat.windows.window import CatWindow, tk_root
 
 NO_START = "The cat could not start:"
+
+# The file the cat holds open while it lives, in the folder of the save file.
+LOCK = "cat.lock"
+
+# The file that asks the cat to go, in the same folder. Looked for once a
+# second, with the work area.
+STOP = "cat.stop"
 
 # Milliseconds between two looks at the work area. Tk tells nobody when the
 # taskbar moves or the screen changes size, so the app asks.
@@ -39,9 +54,71 @@ def run(path=None, clock=datetime.now):
     `path` is the save file (store.DEFAULT_PATH when None) and `clock` gives
     the local date and time: the only place the real clock is read.
     """
+    if path is None:
+        path = store.DEFAULT_PATH
+    folder = Path(path).parent
+    stop = folder / STOP
+    # A stop file left from before asks nothing of this cat. It goes first of
+    # all, before the lock says that a cat is here: one written by whoever
+    # has seen the lock is then never taken for an old one. Started with one
+    # that stays, the cat would leave again within a second, every time,
+    # with nothing said.
+    if not _cleared(stop):
+        print(f"{NO_START} {stop} is left from before and could not be deleted.", file=sys.stderr)
+        return 1
+    # Held from before the window is made until the save is done and the
+    # window is gone, whichever way out is taken.
+    lock = _here(folder)
+    try:
+        return _stay(path, clock, stop)
+    finally:
+        _leave(lock)
+
+
+def _cleared(stop):
+    """Delete the stop file if there is one; True when none is left. The
+    question is "is it still there?" and not "did the delete fail?": a
+    delete fails too where there is no file, or no folder for one."""
+    with contextlib.suppress(OSError):
+        os.remove(stop)
+    return not os.path.exists(stop)
+
+
+def _here(folder):
+    """Say "a cat is here": open LOCK in this folder, which is made if it is
+    missing, and keep it open. Returns the open file, or None where none is
+    to be had (a folder that cannot be written): the cat runs without one."""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        lock = open(folder / LOCK, "w", encoding="utf-8")
+    except OSError:
+        return None
+    # The process number, for whoever looks into the file. Nothing reads it,
+    # so a disk too full for it changes nothing: the open file is the lock.
+    with contextlib.suppress(OSError):
+        lock.write(str(os.getpid()))
+        lock.flush()
+    return lock
+
+
+def _leave(lock):
+    """Let the lock go, and take the file away if it lets itself be taken: a
+    leftover one does no harm, the next start opens it again. Nothing in
+    here may take the place of the exit code or of an error on its way up."""
+    if lock is None:
+        return
+    with contextlib.suppress(OSError):
+        lock.close()
+    with contextlib.suppress(OSError):
+        os.remove(lock.name)
+
+
+def _stay(path, clock, stop):
+    """What run() is for, between taking the lock and letting it go. `stop`
+    is the file that asks the cat to go."""
     window = CatWindow()
     root = tk_root(window)
-    loop = Loop(window, store.DEFAULT_PATH if path is None else path, random.Random())
+    loop = Loop(window, path, random.Random())
     try:
         # What watch() below compares with. Read before the start and not
         # after it: a taskbar that moves in between is then seen as a change
@@ -102,6 +179,15 @@ def run(path=None, clock=datetime.now):
     def watch():
         nonlocal bounds
         root.after(WATCH_MS, watch)
+        if os.path.exists(stop):
+            # Asked to go. Ending the main loop is enough, as for Quit: the
+            # save comes after it. The file is taken away so that it does
+            # not send the next cat away too; one that will not go is the
+            # next start's to deal with, and this cat goes all the same.
+            with contextlib.suppress(OSError):
+                os.remove(stop)
+            root.quit()
+            return
         try:
             seen = window.bounds()
         except OSError:

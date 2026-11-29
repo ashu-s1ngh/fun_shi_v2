@@ -582,6 +582,159 @@ def test_a_destroy_that_fails_too_does_not_hide_the_error_of_the_main_loop(win, 
     assert tried == [1] and names_in(win).count("store.save") == 1  # tried once, after the one save
 
 
+@pytest.fixture
+def locks(win, saves, monkeypatch):
+    """Keeps each lock the app opens, and writes its opening and its closing
+    into the fake Tk's list, so the order can be read off."""
+    kept, here = [], win._here
+
+    def noted(folder):
+        lock = here(folder)
+        kept.append(lock)
+        win.tkinter.log.append(("lock.open", (), {}))
+        if lock is not None:
+            close = lock.close
+            lock.close = lambda: (win.tkinter.log.append(("lock.close", (), {})), close())
+        return lock
+
+    monkeypatch.setattr(win, "_here", noted)
+    return kept
+
+
+def let_go_last(win, locks, folder):
+    """The one lock was closed after the window went, and its file is gone."""
+    (lock,) = locks
+    return lock.closed and names_in(win)[-2:] == ["Tk.destroy", "lock.close"] and not (folder / "cat.lock").exists()
+
+
+def test_the_lock_is_held_from_before_the_window_until_after_the_save_and_the_destroy(win, real, locks):
+    folder = store.DEFAULT_PATH.parent  # with no path given: next to the default save file
+    assert not folder.exists() and win.LOCK == "cat.lock"
+
+    def during():
+        win.tkinter.wait(3000)
+        assert not locks[0].closed and (folder / "cat.lock").read_text() == str(os.getpid())
+
+    assert run(win, during) == 0
+    names = names_in(win)
+    assert names[:2] == ["lock.open", "Tk"] and names[-3] == "store.save" and let_go_last(win, locks, folder)
+
+
+def test_the_lock_is_let_go_last_when_the_cat_could_not_start(win, locks, capsys, tmp_path):
+    win.user32.answer = 0
+    assert win.run(path=tmp_path / "state.json", clock=lambda: NOON) == 1
+    assert names_in(win)[:2] == ["lock.open", "Tk"] and let_go_last(win, locks, tmp_path)
+
+
+def test_the_lock_is_let_go_last_when_something_of_the_apps_own_broke(win, real, locks, monkeypatch, capsys, tmp_path):
+    def during():
+        monkeypatch.setattr(win.CatWindow, "bounds", broken)
+        win.tkinter.wait(60000)
+
+    assert run(win, during, path=tmp_path / "state.json", ends=True) == 1
+    assert names_in(win)[-4:-2] == ["Tk.quit", "store.save"] and let_go_last(win, locks, tmp_path)
+
+
+def test_the_lock_is_let_go_last_when_the_main_loop_failed_and_a_leftover_one_was_no_trouble(
+    win, real, locks, tmp_path
+):
+    (tmp_path / "cat.lock").write_text("left by a cat that was killed")
+
+    def during():
+        assert not locks[0].closed and (tmp_path / "cat.lock").read_text() == str(os.getpid())
+        raise RuntimeError("Tk's main loop gave up")
+
+    with pytest.raises(RuntimeError, match="Tk's main loop gave up"):
+        run(win, during, path=tmp_path / "state.json")
+    assert names_in(win)[-3] == "store.save" and let_go_last(win, locks, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        lambda folder: folder.write_text("a plain file where the folder should be"),
+        lambda folder: (folder / "cat.lock").mkdir(parents=True),  # a folder where the lock should be
+    ],
+)
+def test_a_lock_that_cannot_be_opened_stops_nothing(win, real, locks, tmp_path, block):
+    block(tmp_path / "data")
+    assert run(win, lambda: win.tkinter.wait(1000), path=tmp_path / "data" / "state.json") == 0
+    assert locks == [None] and len(real.ticks) == 10
+
+
+def test_a_disk_too_full_for_the_number_still_gives_a_lock_and_closing_it_stops_nothing(
+    win, loops, locks, monkeypatch, tmp_path
+):
+    def full():
+        raise OSError(28, "No space left on device")
+
+    def opened(*args, **options):
+        lock = open(*args, **options)
+        lock.flush = full  # close() asks for it too
+        return lock
+
+    monkeypatch.setattr(win, "open", opened, raising=False)
+    assert run(win, lambda: locks[0].closed and broken(), path=tmp_path / "state.json") == 0
+    assert let_go_last(win, locks, tmp_path)
+
+
+def test_a_lock_that_cannot_be_deleted_afterwards_is_left_there_and_stops_nothing(
+    win, loops, locks, monkeypatch, tmp_path
+):
+    def held(path):
+        raise PermissionError(13, "The process cannot access the file", str(path))
+
+    monkeypatch.setattr(win.os, "remove", held)
+    assert run(win, path=tmp_path / "state.json") == 0
+    assert locks[0].closed and (tmp_path / "cat.lock").exists()
+
+
+def test_a_stop_file_ends_the_cat_within_a_second_with_one_save_and_is_gone(win, real, locks, monkeypatch, tmp_path):
+    path, stop = tmp_path / "state.json", tmp_path / "cat.stop"
+
+    def during():
+        win.tkinter.wait(2500)
+        stop.write_text("")
+        # Looked for before the work area: this would end the cat with code 1.
+        monkeypatch.setattr(win.CatWindow, "bounds", broken)
+        win.tkinter.wait(60000)
+
+    assert run(win, during, path=path, ends=True) == 0 and win.STOP == "cat.stop"
+    names = names_in(win)
+    assert names[-4:-2] == ["Tk.quit", "store.save"] and names.count("store.save") == 1
+    assert saved_at(path) == "2026-11-28T12:00:03" and not stop.exists() and let_go_last(win, locks, tmp_path)
+
+
+def test_a_stop_file_that_cannot_be_deleted_still_ends_the_cat(win, loops, locks, tmp_path):
+    def during():
+        (tmp_path / "cat.stop").mkdir()  # a folder: nothing deletes it as a file
+        win.tkinter.wait(60000)
+
+    assert run(win, during, path=tmp_path / "state.json", ends=True) == 0
+    assert calls(loops.made[0], "quit") == [("quit", at(1000))] and let_go_last(win, locks, tmp_path)
+
+
+def test_a_stop_file_left_from_before_is_gone_before_the_window_is_made_and_the_cat_stays(
+    win, real, locks, monkeypatch, tmp_path
+):
+    stop, made, there = tmp_path / "cat.stop", win.CatWindow, []
+    stop.write_text("")
+    monkeypatch.setattr(win, "CatWindow", lambda: there.append(stop.exists()) or made())
+    assert run(win, lambda: win.tkinter.wait(5000), path=tmp_path / "state.json") == 0
+    assert there == [False] and len(real.ticks) == 50 and let_go_last(win, locks, tmp_path)
+
+
+def test_a_stop_file_from_before_that_cannot_be_deleted_says_so_and_no_cat_starts(win, locks, capsys, tmp_path):
+    stop = tmp_path / "cat.stop"
+    stop.mkdir()
+    assert win.run(path=tmp_path / "state.json", clock=lambda: NOON) == 1
+    said_so = capsys.readouterr()
+    assert said_so.err == f"The cat could not start: {stop} is left from before and could not be deleted.\n"
+    assert said_so.out == ""
+    # No window, and no lock was ever taken: nothing says that a cat is here.
+    assert names_in(win) == [] and locks == [] and not (tmp_path / "cat.lock").exists()
+
+
 def test_nothing_asks_for_a_name_yet_and_the_other_menu_choices_reach_the_cat(win, real, tmp_path):
     path = tmp_path / "state.json"
 
@@ -619,9 +772,20 @@ def test_main_names_the_windows_layer_only_inside_its_own_branch():
     tree = ast.parse((PROJECT_ROOT / "deskcat" / "__main__.py").read_text())
     (function,) = [node for node in tree.body if getattr(node, "name", "") == "main"]
     ifs = [node for node in function.body if isinstance(node, ast.If)]
-    branches = {ast.unparse(node.test): [ast.unparse(part) for part in node.body] for node in ifs}
-    assert branches["sys.platform == 'win32'"] == ["from deskcat.windows import app", "return app.run()"]
-    assert branches["sys.platform == 'darwin'"] == ["from deskcat.macos import app", "return app.run()"]
+    branches = {ast.unparse(node.test): node for node in ifs}
+
+    def inside(node, kinds):
+        return [ast.unparse(part) for part in ast.walk(node) if isinstance(part, kinds)]
+
+    # The branch may do more than these two lines (it says so in plain words
+    # when tkinter is missing), but the layer is loaded in it and nowhere else.
+    windows = branches["sys.platform == 'win32'"]
+    layer = "from deskcat.windows import app"
+    assert inside(windows, ast.ImportFrom) == [layer]
+    assert [line for line in inside(tree, (ast.Import, ast.ImportFrom)) if "windows" in line] == [layer]
+    assert "return app.run()" in inside(windows, ast.Return)
+    mac = [ast.unparse(part) for part in branches["sys.platform == 'darwin'"].body]
+    assert mac == ["from deskcat.macos import app", "return app.run()"]
 
 
 def tk_names_used():

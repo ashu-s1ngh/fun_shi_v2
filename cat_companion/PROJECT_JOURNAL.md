@@ -839,3 +839,153 @@ Append only. Newest entry at the bottom.
   starts its own two once.
 - Nothing is running: no background command, monitor or routine. No
   `data/` folder and no temp files are left.
+
+## 2026-11-29: environment set up in checkout `fun-shi-lab`
+
+- New checkout at commit 8b0c59b (the state after round 14). Made
+  `.venv` inside `cat_companion/` (Python 3.15.2, pytest 9.2.0, PyObjC
+  13.1), with the temp folder at `.venv/tmp`. No source code edited.
+- First test run: 630 passed, 1 failed (`run_cat.command` had lost its
+  "can be run" mark in the commit). After `chmod +x run_cat.command`:
+  631 passed. That mark is the only change git shows; only a commit by
+  the owner keeps it.
+- Ran `./run_cat.command` once with no keyboard attached: it finished
+  the setup (`.venv/setup_done` written) and then said "no screen is
+  attached", as expected in this session. `data/` removed afterwards.
+- This checkout does not hold the work of rounds 15 and 16 from the
+  chat before (W2h, W2i, W2j, W2k, W2l, W2m, the W2k/W2l review and the
+  W3 list): it was never committed there. Those items are open here.
+  `PREFERENCES.md` here says one task per agent.
+- No agents exist in this chat yet. Nothing is running.
+- Next in line, named and not sent: `logic` on W2i, `platform` on W2k.
+
+## 2026-11-29: round 15, items W2i, W2j, W2k and W2l
+
+- New rule from the owner: two tasks for each agent per round, to speed
+  things up (one before). Written into `../PREFERENCES.md` sections 2
+  and 8 and the top of the checklist. Each agent does its two one after
+  the other, with the tests passing in between.
+- The two agents were started in this chat (`logic`, `platform`); they
+  are the only two and are used again for later rounds.
+- Before the round: the four decisions were written into the four
+  items, and one test in `tests/test_windows_app.py` that held the
+  `win32` branch of `main()` to exactly two lines was loosened to what
+  it is for (the Windows layer is loaded in that branch and nowhere
+  else), so that W2j fits. Checked by breaking: with the layer loaded
+  in a second place the test fails.
+- `logic`, W2i: a cat with no console (`pythonw`) opens `cat.log` next
+  to the save file itself, first thing in `main()`.
+- `logic`, W2j: a Python without tkinter gets one plain sentence and
+  code 1 on Windows instead of a traceback.
+- `platform`, W2k: the Windows cat keeps `cat.lock` open from before
+  the window until after the save, on every way out.
+- `platform`, W2l: the Windows cat ends, with a save, when it finds
+  `cat.stop`; one left from before is deleted at the start.
+- Checked by the main agent: both diffs read, the full suite run, ten
+  breaks run again in a scratch copy under `.venv/tmp` (deleted): each
+  failed a test.
+- Tests: 656 passed (631 before; 13 new in `tests/test_main.py`, 12 new
+  in `tests/test_windows_app.py`).
+- New open item from the round: W2q (a second cat started by hand
+  deletes a stop file meant for the first).
+- Not checked: anything on Windows. That Windows refuses to delete the
+  open lock file is still only believed.
+- Nothing is committed and nothing is running. No `data/` folder and no
+  scratch files are left.
+- Next in line, named and not sent: `platform` on W2h then W2m; `logic`
+  on a read-only review of W2k and W2l, then a read-only list of what
+  W3 needs.
+
+## 2026-11-29: round 16, items W2h, W2m, W2r and W3a
+
+- The owner assigned the round: `platform` W2h then W2m; `logic` a
+  read-only review of W2k and W2l (W2r), then a read-only list of what
+  W3 needs (W3a). The two review items and the decisions for W2h and
+  W2m were written into the checklist before the round went out.
+- `platform`, W2h: `run_cat.bat` puts its folder first on the cat's
+  `PYTHONPATH` and keeps what was there.
+- `platform`, W2m: `run_cat.bat` starts the cat with `pythonw.exe` on
+  its own, says so, waits about five seconds and closes. The old
+  "stopped with an error" check and its label are gone (`start` gives
+  no exit code); until W2n a cat that cannot start leaves its reason
+  only in `data\cat.log`.
+- `logic`, W2r: no fault in the code of the lock and the stop file.
+  Four gaps in the tests, one comment that says too much, one silent
+  case. New items W2s to W2x.
+- `logic`, W3a: the macOS side step by step with the Windows way of
+  each. From it W3 was cut into W3b to W3k; W3i and W3j are parked
+  until the owner has looked on a PC.
+- Checked by the main agent: the `.bat` diff read, six breaks of the
+  `.bat` run again in a scratch copy (each failed a test); the four
+  test gaps of the review run again (each break passes all 39 tests of
+  the file, so each gap is real); the fifth finding checked by reading
+  `Driver._fail`. `logic` changed no file.
+- Tests: 658 passed (656 before; 2 new in `tests/test_launcher.py`).
+- Not checked: anything on Windows; every Windows and tkinter fact in
+  the W3 list is from memory.
+- Nothing is committed and nothing is running. No `data/` folder and no
+  scratch files are left.
+- Next in line, named and not sent: `platform` on W3b then W3c; `logic`
+  on W3d then W3e.
+
+## 2026-11-29: round 17, items W3b and W3d
+
+- The owner assigned one task each: W3b to `platform`, W3d to `logic`,
+  with the rule that a task that is too big is cut and the parts go on
+  the list. Both were cut in two in the checklist before they went out:
+  W3b kept the clear-pixel sum and W3l is the pointer sum; W3d kept
+  building and filling the menu and W3m is showing it.
+- `platform`, W3b: `_is_clear(rgba, size, scale, x, y)` in
+  `deskcat/windows/window.py`. Nothing calls it yet.
+- `logic`, W3d: the new `deskcat/windows/menu.py` with
+  `CatMenu(driver, root)` and `fill()`, and the new
+  `tests/test_windows_menu.py`. Nothing shows the menu yet.
+- Checked by the main agent: both diffs read, the full suite run, seven
+  breaks run again in a scratch copy under `.venv/tmp` (deleted): each
+  failed a test.
+- Tests: 666 passed (658 before; 2 new in
+  `tests/test_windows_window.py`, 6 in `tests/test_windows_menu.py`).
+- Not checked: anything on Windows.
+- Nothing is committed and nothing is running. No `data/` folder and no
+  scratch files are left.
+- Next in line, named and not sent: `platform` on W3l; `logic` on W3m.
+
+## 2026-11-29: final check of this chat (`fun-shi-lab`)
+
+- Full suite run once more: 666 passed.
+- Looked for anything left running or scheduled: no background
+  commands or monitors, no routines (this chat and the whole account),
+  and both agents (`logic`, `platform`) are finished, not running. One
+  pytest process seen on the Mac belongs to another project's folder
+  and was left alone. Nothing had to be stopped or deleted.
+- Nothing is committed. Against the last commit (8b0c59b) git shows 12
+  files changed and 3 new: `deskcat/windows/menu.py`,
+  `tests/test_main.py` and `tests/test_windows_menu.py` are new;
+  changed are `PREFERENCES.md` (one level up), the three docs,
+  `deskcat/__main__.py`, `deskcat/windows/app.py`,
+  `deskcat/windows/window.py`, `run_cat.bat`, `run_cat.command` (its
+  "can be run" mark only) and three test files.
+- Done in this chat: rounds 15 to 17 (W2h, W2i, W2j, W2k, W2l, W2m,
+  the review W2r, the list W3a, W3b, W3d). 50 boxes are ticked.
+- Next in line, named and not sent: `platform` on W3l; `logic` on W3m.
+  Waiting for the owner: 11d, the first look on a real screen.
+- The two agents live only in this chat; another chat starts its own
+  two once.
+
+## 2026-11-29: chat `fun-shi-lab` wrapped up
+
+- Asked by the owner to wrap up and to do any promise left open: none
+  was open, and nothing new was started. The "Next" lists are
+  information only.
+- Full suite once more: 666 passed. Docs checked against the code:
+  every name the checklist and the walkthrough (sections 35 to 37)
+  give exists in the files; 50 boxes ticked, 26 open;
+  `../PREFERENCES.md` holds the two-tasks rule.
+- The state is as in the entry above: nothing committed (12 files
+  changed, 3 new, against 8b0c59b), nothing running, no `data/` folder,
+  no scratch files.
+- For whoever goes on: next in line are `platform` on W3l and `logic`
+  on W3m, only on the owner's word. Item W2n still holds two things
+  (ask the lock file, show the end of the log): cut it in two before
+  it goes out. Waiting for the owner: 11d, the first look on a real
+  screen, and every check that needs a Windows PC.

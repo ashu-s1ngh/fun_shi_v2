@@ -35,9 +35,25 @@ if not "%errorlevel%"=="0" goto :nopip
 type nul > ".venv\setup_done"
 
 :run
-".venv\Scripts\python.exe" -m deskcat
-if not "%errorlevel%"=="0" goto :failed
-pause
+rem The cat is the folder deskcat in this one, and a Python that was told not
+rem to look in the current folder would not find it. So this folder goes first
+rem on the cat's path, and what the path held already stays behind it, without
+rem its quote marks, which would end the set early. Here and not higher up, so
+rem that the setup does not see it. The order matters: the other way round the
+rem folder would be put on the path twice.
+if defined PYTHONPATH set "PYTHONPATH=%CD%;%PYTHONPATH:"=%"
+if not defined PYTHONPATH set "PYTHONPATH=%CD%"
+rem pythonw.exe is Python with no console window, so the cat is started on its
+rem own and this window can go. start gives no exit code for the cat, so none
+rem is checked here. Looked for first: without it start shows a box of its own
+rem that says little. The empty quotes are the title start wants before a
+rem quoted path.
+if not exist ".venv\Scripts\pythonw.exe" goto :nopythonw
+start "" ".venv\Scripts\pythonw.exe" -m deskcat
+echo The cat is on the desktop.
+echo This window closes by itself in a few seconds.
+rem About five seconds. timeout would fail in a window with no keyboard.
+ping -n 6 127.0.0.1 >nul
 exit /b 0
 
 :nofolder
@@ -62,8 +78,8 @@ goto :stop
 echo Could not install what the cat needs. Check the internet, then start this again.
 goto :stop
 
-:failed
-echo The cat stopped with an error, see above.
+:nopythonw
+echo The file .venv\Scripts\pythonw.exe is missing, so delete the folder .venv and start this again.
 goto :stop
 
 :stop

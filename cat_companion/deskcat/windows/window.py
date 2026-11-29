@@ -52,6 +52,21 @@ def _colour_rows(rgba, size):
     return " ".join("{" + " ".join(pixels[at : at + size]) + "}" for at in range(0, len(pixels), size))
 
 
+def _is_clear(rgba, size, scale, x, y):
+    """Whether the pixel of the shown frame under a place in the window is
+    see-through. `x` and `y` are a Tk event's: screen pixels from the top-left
+    corner of the window, y downward, which is how the frame's rows run too.
+    No frame yet, or a place outside the picture, counts as clear."""
+    if not rgba:
+        return True
+    column, row = x // scale, y // scale
+    # Checked and not left to the index: a place left of or above the picture
+    # would count from the other end and find a pixel that is not there.
+    if not (0 <= column < size and 0 <= row < size):
+        return True
+    return rgba[(row * size + column) * 4 + 3] == 0
+
+
 class CatWindow:
     """Positions are the logic's: x to the right, y the height above the
     ground, both in screen pixels, for the bottom-left corner of the cat."""
