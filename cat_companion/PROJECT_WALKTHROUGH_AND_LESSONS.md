@@ -49,12 +49,12 @@ deskcat/            plain Python, no system imports, fully tested
   macos/            the only place that imports AppKit
     __init__.py
     window.py       transparent floating panel, mouse events
-    app.py          the app object; makes the timer for driver.py
-    menu.py         right-click menu, menu bar item, the name window, the main menu for paste (not on the app yet: 13f)
+    app.py          the app object and its main menu; makes the timer for driver.py
+    menu.py         right-click menu, menu bar item, the name window, the main menu for paste
   windows/          the only place that imports tkinter or ctypes
     __init__.py
     window.py       borderless topmost window with a see-through key colour
-    app.py          the Tk main loop; makes the timer for driver.py
+    app.py          the Tk main loop; makes the timer for driver.py, wires in mouse, menu and name window
     menu.py         right-click menu, the name window
 ```
 
@@ -65,8 +65,9 @@ animations), `deskcat/animation.py`, `deskcat/needs.py`, `deskcat/brain.py`,
 `deskcat/driver.py`, `deskcat/macos/window.py`, `deskcat/macos/app.py`,
 `deskcat/macos/menu.py`, `deskcat/windows/window.py`,
 `deskcat/windows/app.py`, `deskcat/windows/menu.py` and
-`deskcat/__main__.py` exist so far. On Windows the mouse and the menu
-are written in pieces that the app does not use yet (checklist, W3).
+`deskcat/__main__.py` exist so far. On Windows the app uses the mouse
+(W3g), the menu (W3h) and the name window (W3p); none of it has run
+on a PC.
 
 Why this split: everything that decides behaviour can be tested without a
 screen, and each system layer stays thin enough to test with a fake `AppKit`
@@ -659,7 +660,7 @@ main loop with its own clock.
 | Quit, a request to close, Ctrl-C, SIGTERM and SIGBREAK only end the main loop; the one save comes after it | One way out, so the save cannot be forgotten or done twice. |
 | `WM_DELETE_WINDOW` is answered with the same way out | Left alone, Tk destroys the window itself on Alt-F4 or a plain `taskkill`, before the save. With `pythonw` (W2b) there is no Ctrl-C, so this is the way to put the cat away. |
 | What Tk calls here that is not the driver's is wrapped by `own` | No error may go back into Tk. As in the driver, such an error means something is broken: it is shown, the cat is saved, the exit code is 1. |
-| No menu and no mouse yet; `ask_name` gives None | That is W3. The other menu choices already reach the cat through the driver. |
+| The mouse, the menu and the name window came later | W3g (section 47), W3h and W3p (section 48). Until then `ask_name` gave None and the other menu choices reached the cat through the driver alone. |
 | `app.py` imports neither tkinter nor ctypes | It only holds the root the window made. |
 
 Lesson from this round: a test helper that plays a script against a fake
@@ -1217,3 +1218,123 @@ Known and left: the menu is not on the app yet (13f), and whether
 paste then works is a line for the owner's first look (11d). A cat
 without a lock still gets "could not start" from the launcher; the
 log lines it shows now say why.
+
+## 47. The app holds its main menu; the Windows mouse reaches the cat (items 13f and W3g, 2026-11-29)
+
+| Piece | Where | How it works |
+|---|---|---|
+| The main menu, on the app (13f) | `deskcat/macos/app.py`, `run()` | `app.setMainMenu_(main_menu())`, after the app is made an accessory and before the window. Set once, never changed. |
+| The mouse, wired in (W3g) | `deskcat/windows/app.py`, `_stay()` | `window.set_hand(driver)` right after the driver is made. The label's three bindings (section 39) now end in `Driver.press`, `move` and `release`. |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| Neither item was cut | Each is one line and its tests; the size was looked at before it went out. |
+| The menu is set before the window is made | With the other things that make the app what it is, before anything can be on screen or ask for a name. |
+| The window gets the driver, not the `Hand` | As on macOS. The window catches nothing; the driver lets no error out into Tk, shows the cat at once after a mouse call (a dragged cat does not wait for the next tick) and has the timer follow a cat that a click woke. |
+| The tests send the mouse through what the label was bound to | It is what Tk would call. The event's place in the window is worked out from where the window was last put, so a press lands on a solid pixel of the frame shown. |
+| W3g went to `logic` | The owner's word for this round; `platform` had 13f, and the two items share no file. |
+
+Lesson: a wiring line is small, but it is the first time the pieces
+meet. The tests for it are worth writing with the real loop and the
+real driver: handing in a `Hand` of its own in place of the driver
+passes every test of the window and fails both new ones.
+
+Known and left: neither has been seen. Whether Cmd-V pastes in the
+name window is for the owner's first look (11d); the Windows mouse is
+lines 1 to 5 of the PC list (W3k). The Windows menu is still not on
+the app (W3h).
+
+## 48. The Windows menu and the name window reach the cat (items W3h and W3p, 2026-11-29)
+
+| Piece | Where | How it works |
+|---|---|---|
+| The menu, wired in (W3h) | `deskcat/windows/app.py`, `_stay()` | `cat_menu = CatMenu(driver, root)`, then `window.set_menu(cat_menu)`. A right click on a solid pixel of the cat calls `cat_menu.popup` with the place on the screen; each item's command is `driver.choose` with its key. |
+| The name window, wired in (W3p) | `deskcat/windows/app.py`, `_stay()` | `Menu(loop, functools.partial(ask_name, root), root.quit)`: the logic's menu asks with the current name, and the root is bound in here. |
+| The fakes, shared | `tests/test_windows_menu.py`, `add_menu_fakes(fake)`; `tests/test_windows_app.py`, `loaded_app()`, `pick`, `asked` | The menu's fake `Menu` and `simpledialog` are added to the app's fake tkinter, and `deskcat.windows.menu` is loaded bound to it and taken away afterwards. `pick(win, real, title)` right-clicks the real cat and calls that item's command, as Tk would. |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| W3h was cut in three before it went out (W3p, W3q) | The owner's rule. The menu, the name window and "a menu that cannot open" are three things in one file, so they go one after the other. |
+| The `CatMenu` itself is handed to `set_menu` for now | The smallest step that works. Keeping an error of Tk's out of Tk while the menu opens is W3q; the code says so in a comment. |
+| The root is bound in with `functools.partial` in the app | The logic's `Menu` knows `ask_name(current)` and no root; the app is the one place that holds the root. |
+| No `try` round `ask_name` in the app | It runs inside `Driver.choose`, and the driver lets no error out: shown, saved, the cat ends. |
+| The fake's name window went into the app's fake with W3h, not W3p | `deskcat/windows/menu.py` asks for `simpledialog` when it loads, so the module cannot be loaded without it. |
+| W3p went to `logic` | The owner's word; it went out only after W3h was checked, because both are in the same two files. |
+
+Lesson: two items in one file are done one after the other, each
+checked before the next goes out. The second agent then starts from
+code that is known to be right, and its brief can name what the first
+one built (`real.menu`, `pick`).
+
+Known and left: nothing here has run on a PC (W3k, lines 6 to 14, 16
+and 19). A menu that fails to open still sends its error into Tk
+(W3q). No test lets time pass while the name window is open (W3r).
+
+## 49. A menu that cannot open; ticks under the name window (items W3q and W3r, 2026-11-29)
+
+| Piece | Where | How it works |
+|---|---|---|
+| The opening, wrapped (W3q) | `deskcat/windows/app.py`, `_stay()`: `own`, `popup` | `own` now passes on what it is called with. `popup(x, y)` under `@own` calls `cat_menu.popup(x, y)`, and the window is handed `types.SimpleNamespace(popup=popup)`: only the opening, and that one wrapped. |
+| Ticks under the name window (W3r) | `tests/test_windows_app.py` | A test only. The fake name window's answer is a function that lets three seconds pass before it gives the name: the ticks and the looks at the work area come in while `Driver.choose` is still asking. |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| A menu that cannot open ends the cat: shown, saved once, code 1 | One rule for everything Tk calls in this file. A cat that ends with a line in its log is noticed; a menu that silently never opens is not. |
+| The window gets a holder with `popup` alone, not the `CatMenu` | The window needs nothing else of it, and nothing unwrapped can be reached through what it holds. |
+| `own` takes arguments instead of a second wrapper | One place that says what happens to an error of the app's own. |
+| No test for an end request under the name window | The fake ends the script at once; Tk is believed to wait until the name window closes. Such a test would hold the fake's answer. It is on the PC list (W3k, lines 14 and 19). |
+| The two went out one after the other | Both use `tests/test_windows_app.py`. |
+
+Lesson: a test that finds no fault is still worth its lines when it
+holds something nothing else did: here that the save carries the time
+the name was given, with thirty ticks in between, and that one timer
+is left. It was written to look for a fault, with the order "do not
+mend it, write it down" given beforehand.
+
+Known and left: with these two, every part of W3 that can be built
+here is built. What is open in W3 waits for a PC: the list (W3k), and
+W3i and W3j, which the list decides.
+
+## 50. The v1 lines of the spec, read against the code (items 14a and 14b, 2026-11-29)
+
+Item 14 was cut in four before it went out: 14a and 14b are the read
+through the spec by the two agents (no file changed), 14c ticks the
+spec's summary, 14d is the owner's run by hand for CPU and memory.
+
+| Spec line | Verdict | Open |
+|---|---|---|
+| Window: transparent, borderless, on top | Met on both; Windows believed | Seen by nobody (11d, W3k 23) |
+| Clicks pass through the clear parts | Only a screen can say | 11d, W3k 1 |
+| Inside the screen, above Dock or taskbar | Met on both; Windows believed | W3k 24 |
+| No Dock, no switcher; no taskbar button | Met on macOS; Windows only on a PC | W3k 15, 26 |
+| Drag, click | Met on both | W3k 2 to 4 |
+| Right-click menu | Met, but "Name..." where the spec says "Settings" | 14e |
+| Never takes the keyboard | Met on macOS; not built on Windows | W3i, W3j (parked), W3k 5, 12, 25 |
+| Idle | Partly: no "look around"; idles follow one another | 14e, 14g |
+| Wander | Met; a walk stops short on ground wider than 1800 points | 14h |
+| Sleep 1 to 5 minutes | Met per nap; naps follow one another at low energy | 14f |
+| Energy, the save file, the sprites | Met | The speeds are pinned by no number: 14i |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| Two read-only items, one for each agent, at the same time | Eight lines are the window layers', five the logic's; nothing is written, so no file is shared. |
+| Where words and cat differ in name only, the words follow the cat (14e) | "Name..." was decided in 13a; the idle animation is "blink, tail flick" in the spec's own section 3. The looking around moves to the later list, so nothing is dropped. |
+| Naps and idles in a row are meant; they get a test, not a cap (14f, 14g) | "Energy under 20 always sleeps" is an older decision; a tired cat sleeps on. |
+| The walk limit stays but follows the ground's width (14h) | The guard against an endless walk is worth keeping; the spec's "walk to a random spot" should hold on a wide screen. |
+
+Lesson: reading the spec's own words against measured numbers found
+what no test could: every test of a single nap passes, and a cat at
+energy 0 still sleeps for eleven minutes. A check of "does it do what
+it says" has to run the thing for a made-up day, not only read its
+tests.
+
+Known and left: 14c (tick the spec's summary), 14e to 14i, and the
+owner's 14d. Nothing was changed in code this round.

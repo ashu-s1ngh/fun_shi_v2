@@ -19,10 +19,22 @@ from deskcat.__main__ import main
 from deskcat.sprites import ORANGE_TABBY, SIZE, to_rgba
 
 from .conftest import PROJECT_ROOT
-from .test_windows_window import KEY, SIDE, User32, loaded_window, missing_from_real_tkinter, rows_of, said, shown
+from .test_windows_menu import AS_MADE, add_menu_fakes
+from .test_windows_window import (
+    KEY,
+    SIDE,
+    User32,
+    bound,
+    loaded_window,
+    missing_from_real_tkinter,
+    rows_of,
+    said,
+    shown,
+)
 
 SOURCE = PROJECT_ROOT / "deskcat" / "windows" / "app.py"
 MODULE = "deskcat.windows.app"
+MENU_MODULE = "deskcat.windows.menu"
 REAL_SAVE = store.DEFAULT_PATH
 NOON = datetime(2026, 11, 28, 12, 0, 0)
 # Only a Windows Python has it; anywhere else the tests make one up.
@@ -99,18 +111,20 @@ def add_main_loop(fake):
 
 @contextlib.contextmanager
 def loaded_app():
-    """deskcat.windows.app and the window under it bound to a fake tkinter
-    with a main loop; all of it is gone afterwards."""
-    before = sys.modules.pop(MODULE, None)
+    """deskcat.windows.app, and the window and the menu under it, bound to a
+    fake tkinter with a main loop, menus and name windows; all of it is gone
+    afterwards."""
+    before = {name: sys.modules.pop(name, None) for name in (MODULE, MENU_MODULE)}
     with loaded_window() as window:
-        add_main_loop(window.tkinter)
+        add_main_loop(add_menu_fakes(window.tkinter))
         try:
             yield importlib.import_module(MODULE)
         finally:
-            vars(deskcat.windows).pop("app", None)
-            sys.modules.pop(MODULE, None)
-            if before is not None:
-                sys.modules[MODULE] = before
+            for name, module in before.items():
+                vars(deskcat.windows).pop(name.rpartition(".")[2], None)
+                sys.modules.pop(name, None)
+                if module is not None:
+                    sys.modules[name] = module
 
 
 @pytest.fixture
@@ -170,8 +184,9 @@ def loops(win, monkeypatch):
 
 @pytest.fixture
 def real(win, monkeypatch):
-    """The real loop and the real driver, kept where a test can reach them:
-    real.loop, real.driver, and real.ticks, the time of every tick so far."""
+    """The real loop, the real driver and the real menu, kept where a test can
+    reach them: real.loop, real.driver, real.menu (the CatMenu), and
+    real.ticks, the time of every tick so far."""
     kept = types.SimpleNamespace(ticks=[])
 
     class Loop(win.Loop):
@@ -188,6 +203,7 @@ def real(win, monkeypatch):
 
     monkeypatch.setattr(win, "Loop", keep("loop", Loop))
     monkeypatch.setattr(win, "Driver", keep("driver", win.Driver))
+    monkeypatch.setattr(win, "CatMenu", keep("menu", win.CatMenu))
     return kept
 
 
@@ -232,6 +248,39 @@ def place(win):
     return said(win, "Tk.geometry")[-1][0][0]
 
 
+def corner(win):
+    """The top-left corner of the window on the screen, as Tk counts."""
+    return tuple(map(int, place(win).split("+")[1:]))
+
+
+def on_the_cat(win):
+    """A place on the screen that is on a solid pixel of the frame now shown."""
+    rows = rows_of(shown(win))
+    row, column = next((r, c) for r, colours in enumerate(rows) for c, colour in enumerate(colours) if colour != KEY)
+    left, top = corner(win)
+    return left + column * SIDE // SIZE, top + row * SIDE // SIZE
+
+
+def mouse(win, kind, x_root, y_root):
+    """Tk's event of this kind with the pointer there on the screen, given to
+    what the window bound to its label, as Tk gives it."""
+    left, top = corner(win)
+    bound(win, kind)(types.SimpleNamespace(x_root=x_root, y_root=y_root, x=x_root - left, y=y_root - top))
+
+
+def pick(win, real, title):
+    """The user right-clicks the cat and chooses the item with this title.
+    The click goes to what the window bound to its label, and the choice is
+    made as Tk makes it: the item's command is called with nothing."""
+    tk_menu, (x, y) = real.menu.menu, on_the_cat(win)
+    before = len(tk_menu.shown)
+    mouse(win, "<Button-3>", x, y)
+    (*there, held), let_go = tk_menu.shown[before:]
+    assert there == [x, y] and (title, "normal") in held and let_go == "let go"
+    (command,) = [command for label, _, command in tk_menu.items if label == title]
+    command()
+
+
 def painted(frame):
     """A frame as the window paints it: a colour for each pixel, row by row,
     the clear ones in the key colour."""
@@ -248,9 +297,12 @@ def test_no_other_test_sees_the_fake_or_an_app_bound_to_it():
     before = sys.modules.get("tkinter")
     with loaded_app() as module:
         assert sys.modules[MODULE] is module and sys.modules["tkinter"] is not before
+        # The menu under the app is bound to the same fake as the window.
+        assert sys.modules[MENU_MODULE].tkinter is sys.modules["tkinter"] is sys.modules["deskcat.windows.window"].tkinter
+        assert module.CatMenu is sys.modules[MENU_MODULE].CatMenu
     assert sys.modules.get("tkinter") is before
-    assert not {MODULE, "deskcat.windows.window"} & set(sys.modules)
-    assert not hasattr(deskcat.windows, "app") and not hasattr(deskcat.windows, "window")
+    assert not {MODULE, MENU_MODULE, "deskcat.windows.window"} & set(sys.modules)
+    assert not any(hasattr(deskcat.windows, name) for name in ("app", "menu", "window"))
 
 
 def test_everything_is_ready_when_the_main_loop_starts_and_gone_when_it_ends(win, tmp_path):
@@ -547,6 +599,31 @@ def test_an_error_while_the_error_is_shown_stays_inside_and_the_end_was_asked_fo
     assert saved_at(path) == "2026-11-28T12:00:01"
 
 
+def test_a_menu_that_cannot_open_stays_out_of_tk_is_shown_saves_once_and_ends_with_code_1(
+    win, real, saves, capsys, tmp_path
+):
+    path = tmp_path / "state.json"
+
+    def during():
+        tk_menu = real.menu.menu
+        tk_menu.broken = RuntimeError("Tk cannot show a menu")
+        win.tkinter.wait(2000)
+        x, y = on_the_cat(win)
+        mouse(win, "<Button-3>", x, y)  # as Tk calls the label's binding: an error out of it would be in Tk
+        # Tried where the click was, and the mouse let go; the end is asked for and nothing saved yet.
+        assert tk_menu.shown == [(x, y, AS_MADE), "let go"]
+        assert names_in(win)[-1] == "Tk.quit" and not path.exists()
+        win.tkinter.wait(60000)
+        raise AssertionError("the main loop went on after the error")
+
+    assert run(win, during, path=path, ends=True) == 1
+    names = names_in(win)
+    assert names[-3:] == ["Tk.quit", "store.save", "Tk.destroy"] and names.count("store.save") == 1
+    assert saved_at(path) == "2026-11-28T12:00:02"
+    shown_error = capsys.readouterr().err
+    assert shown_error.startswith("Traceback") and shown_error.count("RuntimeError: Tk cannot show a menu") == 1
+
+
 def test_a_main_loop_that_fails_still_saves_once_then_destroys_and_its_error_comes_out(win, real, saves, tmp_path):
     path = tmp_path / "state.json"
     error = RuntimeError("Tk's main loop gave up")
@@ -819,17 +896,141 @@ def test_a_stop_file_from_before_that_cannot_be_deleted_says_so_and_no_cat_start
     assert names_in(win) == [] and locks == [] and not (tmp_path / "cat.lock").exists()
 
 
-def test_nothing_asks_for_a_name_yet_and_the_other_menu_choices_reach_the_cat(win, real, tmp_path):
+def asked(win):
+    """For each name window so far: (the text it opened with, what it was over)."""
+    return [(text, parent) for _, _, text, parent in win.tkinter.simpledialog.log]
+
+
+def test_name_from_the_opened_menu_asks_over_the_root_renames_the_real_cat_and_saves_at_once(win, real, tmp_path):
     path = tmp_path / "state.json"
 
     def during():
-        assert [entry.title for entry in real.driver.entries] == ["Feed", "Play", "Sleep", "Name...", "Quit"]
-        real.driver.choose("settings")
-        assert real.loop.name == "Mochi" and not path.exists()  # a new name is saved at once
-        real.driver.choose("sleep")
-        assert real.loop.cat.asleep and due(win, "tick") == [1000]
+        win.tkinter.wait(5000)
+        assert real.loop.name == "Mochi" and not path.exists()
+        win.tkinter.simpledialog.answers[:] = ["  Momo "]
+        pick(win, real, "Name...")
+        assert asked(win) == [("Mochi", win.tkinter.tk)]  # one window, with the name the cat had
+        # Kept as the store's rule makes it, and in the file before any quit.
+        assert real.loop.name == "Momo" and json.loads(path.read_text())["name"] == "Momo"
+        assert saved_at(path) == "2026-11-28T12:00:05"
 
     assert run(win, during, path=path) == 0
+
+
+def test_cancel_in_the_name_window_changes_nothing_and_saves_nothing(win, real, tmp_path):
+    path = tmp_path / "state.json"
+
+    def during():
+        win.tkinter.simpledialog.answers[:] = [None]
+        pick(win, real, "Name...")
+        # It was asked: nothing that gives None by itself stands in for the window.
+        assert asked(win) == [("Mochi", win.tkinter.tk)] and win.tkinter.simpledialog.answers == []
+        assert real.loop.name == "Mochi" and not path.exists()
+
+    assert run(win, during, path=path) == 0
+
+
+def test_the_cat_ticks_on_under_an_open_name_window_and_the_name_is_saved_once_when_it_was_given(
+    win, real, saves, tmp_path
+):
+    path, under = tmp_path / "state.json", []
+
+    def typed_three_seconds_later():
+        # Tk is believed to go on running its timers under its own window:
+        # the ticks come in while the driver's choose is still asking.
+        win.tkinter.wait(3000)
+        under.append((len(real.ticks), due(win, "watch"), real.loop.name, path.exists()))
+        return "Momo"
+
+    def during():
+        win.tkinter.wait(2000)
+        win.tkinter.simpledialog.answers[:] = [typed_three_seconds_later]
+        pick(win, real, "Name...")
+        # Thirty ticks and three looks at the work area under the window, and nothing renamed or saved yet.
+        assert under == [(50, [6000], "Mochi", False)] and real.ticks[-1] == at(5000)
+        assert real.loop.name == "Momo" and json.loads(path.read_text())["name"] == "Momo"
+        # Once, with the time at which the name was given and not the one at which the menu opened.
+        assert saved_at(path) == "2026-11-28T12:00:05" and names_in(win).count("store.save") == 1
+        assert due(win, "tick") == [5100]  # still the one timer
+        win.tkinter.wait(1000)
+        assert len(real.ticks) == 60 and due(win, "tick") == [6100]
+
+    assert run(win, during, path=path) == 0
+
+
+def test_a_right_click_on_the_real_cat_opens_the_menu_there_with_the_five_entries_and_lets_the_mouse_go(win, real):
+    def during():
+        tk_menu = real.menu.menu
+        assert tk_menu.parent is win.tkinter.tk and tk_menu.shown == []  # on the root, and shut until asked for
+        win.tkinter.wait(100)
+        (left, top), (x, y) = corner(win), on_the_cat(win)
+        mouse(win, "<Button-3>", x, y)
+        # Where the click was on the screen, not in the window.
+        assert tk_menu.shown == [(x, y, AS_MADE), "let go"] and (x, y) != (x - left, y - top)
+        assert not real.loop.cat.held and real.ticks == [at(100)]  # and the cat itself heard nothing of it
+
+    run(win, during)
+
+
+def test_sleep_from_the_opened_menu_puts_the_real_cat_to_sleep_and_the_tick_goes_to_one_a_second(win, real):
+    def during():
+        cat = real.loop.cat
+        win.tkinter.wait(100)
+        assert not cat.asleep and due(win, "tick") == [200]
+        pick(win, real, "Sleep")
+        assert cat.asleep and due(win, "tick") == [1100]  # at once: no tick came in between
+        assert rows_of(shown(win)) == painted(cat.frame) and real.ticks == [at(100)]
+
+    run(win, during)
+
+
+def test_quit_from_the_opened_menu_ends_the_main_loop_and_the_one_save_comes_after_it(win, real, saves, tmp_path):
+    path = tmp_path / "state.json"
+
+    def during():
+        win.tkinter.wait(5000)
+        pick(win, real, "Quit")
+        assert names_in(win)[-1] == "Tk.quit" and not path.exists()
+        win.tkinter.wait(60000)
+        raise AssertionError("the main loop went on after quit")
+
+    assert run(win, during, path=path, ends=True) == 0
+    names = names_in(win)
+    assert names[-3:] == ["Tk.quit", "store.save", "Tk.destroy"] and names.count("store.save") == 1
+    assert saved_at(path) == "2026-11-28T12:00:05" and len(real.ticks) == 50
+
+
+def test_a_drag_picks_the_real_cat_up_and_drops_it_and_the_window_follows_between_two_ticks(win, real):
+    def during():
+        cat = real.loop.cat
+        win.tkinter.wait(100)
+        (left, top), (x, y) = corner(win), on_the_cat(win)
+        mouse(win, "<ButtonPress-1>", x, y)
+        mouse(win, "<B1-Motion>", x, y - 4)
+        assert cat.held and place(win) == f"+{left}+{top}"  # picked up where it is: no jump
+        mouse(win, "<B1-Motion>", x - 100, y - 204)
+        # Moved already, and the next tick is still to come.
+        assert place(win) == f"+{left - 100}+{top - 200}" and rows_of(shown(win)) == painted(cat.frame)
+        assert real.ticks == [at(100)] and due(win, "tick") == [200]
+        mouse(win, "<ButtonRelease-1>", x - 100, y - 204)
+        assert not cat.held and cat.y == 200
+
+    run(win, during)
+
+
+def test_a_click_wakes_the_real_cat_and_the_tick_is_back_at_ten_a_second_at_once(win, real):
+    def during():
+        cat = real.loop.cat
+        cat.nap()
+        win.tkinter.wait(100)
+        assert cat.asleep and due(win, "tick") == [1100]
+        x, y = on_the_cat(win)
+        mouse(win, "<ButtonPress-1>", x, y)
+        mouse(win, "<ButtonRelease-1>", x, y)
+        assert not cat.asleep and due(win, "tick") == [200]
+        assert rows_of(shown(win)) == painted(cat.frame)  # and is seen awake before that tick
+
+    run(win, during)
 
 
 def test_main_starts_this_layer_on_windows_the_macos_one_on_a_mac_and_loads_neither_elsewhere(monkeypatch, capsys):

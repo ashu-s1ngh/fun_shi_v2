@@ -8,14 +8,17 @@ Last updated: 2026-11-29.
 
 ## 1. Replies
 
-- Short and plain. Concise explanations, under 5 bullets.
+- One line only (set 2026-11-29: "keep your responses to only
+  one-liners"; it was "under 5 bullets" before). The result first, then
+  what is next, in the same line. No bullets, cards or sections; the
+  detail goes into the docs.
 - No offers of future work ("want me to...?"). Say what was done.
-- End every reply with a short "Next" section naming the next checklist
-  item or step, so the owner does not have to ask. It is information only:
-  not a promise and not an offer, and nothing in it is started until the
-  owner says so.
-- A promise (something to be done later) goes in its own named section at
-  the very end of the reply, never mixed into the body.
+- What is next (the next checklist item or step) is named in that same
+  line, so the owner does not have to ask. It is information only: not a
+  promise and not an offer, and nothing in it is started until the owner
+  says so.
+- A promise (something to be done later) is still set apart: named as a
+  promise at the very end of the line, never mixed into the rest.
 
 ## 2. Size of a turn
 

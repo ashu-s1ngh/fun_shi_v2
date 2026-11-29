@@ -1,9 +1,13 @@
-"""The cat as a Windows app: Tk's timers and its main loop, which drive the
-loop. run() is the only way in. None of this has run on a Windows PC yet.
+"""The cat as a Windows app: Tk's timers, its main loop and the menu, which
+drive the loop. run() is the only way in. None of this has run on a Windows
+PC yet.
 
-Tk calls back from its timers and when the window is asked to close. The
-tick and the screen change go to the driver, which lets no error out; the
-little that is done here around them is wrapped by `own` in _stay().
+Tk calls back from its timers, for the mouse, from the menu and when the
+window is asked to close. The tick and the screen change go to the driver,
+which lets no error out; the little that is done here around them is
+wrapped by `own` in _stay(), and so is the opening of the menu. The mouse
+goes from the window straight to the driver, and so does what is chosen
+from the menu: the window that asks for a name opens inside that call.
 
 The launcher starts the cat with no console and cannot ask Windows whether
 a cat is there. Windows deletes no file that a program holds open, so the
@@ -20,6 +24,7 @@ import random
 import signal
 import sys
 import traceback
+import types
 from datetime import datetime
 from pathlib import Path
 
@@ -28,6 +33,7 @@ from deskcat.driver import Driver
 from deskcat.hand import Hand
 from deskcat.loop import Loop
 from deskcat.menu import Menu
+from deskcat.windows.menu import CatMenu, ask_name
 from deskcat.windows.window import CatWindow, tk_root
 
 NO_START = "The cat could not start:"
@@ -166,13 +172,14 @@ def _stay(path, clock, stop):
         cat: it is shown and the cat ends with code 1. Ending the main loop
         is enough for that, since the save comes after it. The end is asked
         for before the error is shown, and whatever goes wrong while it is
-        shown (a log that cannot be written) stays in here too."""
+        shown (a log that cannot be written) stays in here too. What Tk or
+        the window calls it with is passed on."""
 
         @functools.wraps(act)
-        def safe():
+        def safe(*args):
             nonlocal code
             try:
-                act()
+                act(*args)
             except Exception:
                 code = 1
                 root.quit()
@@ -225,11 +232,30 @@ def _stay(path, clock, stop):
             if loop.screen_error is None:
                 bounds = seen
 
-    # No menu and no mouse on Windows yet, so there is nothing to ask for a
-    # name with. Quit only ends the main loop: the save comes after it, as on
-    # every other way out.
-    menu = Menu(loop, lambda current: None, root.quit)
+    @own
+    def popup(x, y):
+        # The window's, at a right click on the cat. The menu lets an error
+        # of Tk's out when it cannot open, and the window catches nothing.
+        cat_menu.popup(x, y)
+
+    # What the menu does. Name... asks in a small window of Tk's own over the
+    # root, which is bound in here: the menu's logic knows of no root. No
+    # `try` round it: it is asked inside the driver's choose, and the driver
+    # lets no error out. Quit only ends the main loop: the save comes after
+    # it, as on every other way out.
+    menu = Menu(loop, functools.partial(ask_name, root), root.quit)
     driver = Driver(loop, Hand(loop.cat), menu, clock, set_timer)
+    # The mouse: the driver and not the hand. The window catches nothing, and
+    # the driver lets no error out into Tk. It also shows the cat at once, so
+    # a dragged cat does not wait for the next tick, and has the timer follow
+    # a cat that a click woke.
+    window.set_hand(driver)
+    # The menu, at a right click on the cat: the window says where the click
+    # was. What is chosen goes to the driver, like the mouse. The window is
+    # handed only the opening, and that one wrapped: a menu that cannot open
+    # is shown as an error and ends the cat, and nothing goes back into Tk.
+    cat_menu = CatMenu(driver, root)
+    window.set_menu(types.SimpleNamespace(popup=popup))
     # Asked to close from outside (Alt-F4, `taskkill` without /F): the same
     # way out. Left alone, Tk would destroy the window before the save.
     root.protocol("WM_DELETE_WINDOW", root.quit)

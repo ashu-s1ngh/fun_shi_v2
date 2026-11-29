@@ -18,8 +18,11 @@ SOURCE = PROJECT_ROOT / "deskcat" / "windows" / "menu.py"
 MODULE = "deskcat.windows.menu"
 
 
-def fake_tkinter():
-    """No menu on any screen: only what a Tk menu would hold. Stricter than
+def add_menu_fakes(fake):
+    """Adds what the menu and the name window need to a fake tkinter, and
+    gives it back.
+
+    No menu on any screen: only what a Tk menu would hold. Stricter than
     Tk: it knows the one way of emptying, the three options used here and
     the one way of opening. `shown` is each opening, with what the menu held
     then, and each letting go of the mouse; `broken` is an error to open with.
@@ -29,7 +32,6 @@ def fake_tkinter():
     with. An answer that is a function is run while that window is open, and
     what it gives back is the answer; one that raises is a window that fails.
     It takes the two options used here, and both must be given."""
-    fake = types.ModuleType("tkinter")
 
     class Menu:
         def __init__(self, parent, **options):
@@ -63,6 +65,11 @@ def fake_tkinter():
     fake.Menu = Menu
     fake.simpledialog = types.SimpleNamespace(askstring=askstring, answers=[], log=[])
     return fake
+
+
+def fake_tkinter():
+    """A fake tkinter with the menu and the name window and nothing else."""
+    return add_menu_fakes(types.ModuleType("tkinter"))
 
 
 @contextlib.contextmanager

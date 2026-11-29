@@ -16,7 +16,7 @@ from deskcat import store
 from deskcat.driver import Driver
 from deskcat.hand import Hand
 from deskcat.loop import Loop
-from deskcat.macos.menu import CatMenu, ask_name
+from deskcat.macos.menu import CatMenu, ask_name, main_menu
 from deskcat.macos.window import CatWindow
 from deskcat.menu import Menu
 
@@ -36,6 +36,9 @@ def run(path=None, clock=datetime.now):
     # app in front, so the cat never takes the keyboard.
     app = AppKit.NSApplication.sharedApplication()
     app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
+    # For the name window: macOS looks Cmd-V and its like up in the app's
+    # main menu, and with none they only beep.
+    app.setMainMenu_(main_menu())
     window = CatWindow()
     loop = Loop(window, store.DEFAULT_PATH if path is None else path, random.Random())
     try:

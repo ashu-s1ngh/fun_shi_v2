@@ -15,7 +15,7 @@ from deskcat import store
 from deskcat.__main__ import main
 
 from .conftest import PROJECT_ROOT
-from .test_macos_menu import CAT_FACE, add_menu_fakes, loaded, opened, pick, status_item
+from .test_macos_menu import CAT_FACE, FOUR, add_menu_fakes, loaded, opened, pick, status_item
 from .test_macos_window import SIDE, Notes, Point, appkit_used_in, fake_appkit, missing_from_real_appkit, mouse, rect, said
 
 SOURCE = PROJECT_ROOT / "deskcat" / "macos" / "app.py"
@@ -53,8 +53,14 @@ def fake_app_appkit():
     fake.during_run = lambda: None
 
     class App:
+        main_menu = None  # as in AppKit: an app has none until it is given one
+
         def setActivationPolicy_(self, policy):
             log.append(("app.setActivationPolicy_", (policy,)))
+
+        def setMainMenu_(self, menu):
+            log.append(("app.setMainMenu_", (menu,)))
+            self.main_menu = menu
 
         def activateIgnoringOtherApps_(self, flag):
             log.append(("app.activateIgnoringOtherApps_", (flag,)))
@@ -196,7 +202,7 @@ def test_an_accessory_app_is_made_before_the_window_and_everything_is_ready_when
 
     assert run(mac, during, path=tmp_path / "state.json", clock=clock) == 0
     order = [names_in(mac).index(name) for name in (
-        "NSApplication.sharedApplication", "app.setActivationPolicy_", "NSPanel.alloc",
+        "NSApplication.sharedApplication", "app.setActivationPolicy_", "app.setMainMenu_", "NSPanel.alloc",
         "NSPanel.setFrameOrigin_", "NSPanel.orderFrontRegardless", "app.run",
     )]
     assert order == sorted(order)
@@ -205,6 +211,24 @@ def test_an_accessory_app_is_made_before_the_window_and_everything_is_ready_when
     assert seen["timers"] == [(0.1, True, "kCFRunLoopCommonModes", True)]
     assert seen["watching"] == [SCREEN_CHANGED, WILL_END]
     assert seen["signals"] == {signal.SIGINT, signal.SIGTERM, signal.SIGHUP}
+
+
+def test_the_app_holds_a_main_menu_with_the_four_of_the_edit_menu_set_once(mac, clock, tmp_path):
+    seen = {}
+
+    def during():
+        seen["menu"] = mac.AppKit.app.main_menu
+
+    assert mac.AppKit.app.main_menu is None
+    assert run(mac, during, path=tmp_path / "state.json", clock=clock) == 0
+    # Held while the app runs, and the one it was given: Cmd-V and its like
+    # are looked up in it when the name window is open.
+    assert said(mac, "app.setMainMenu_") == [(seen["menu"],)]
+    own, edit = seen["menu"].items
+    assert (own.title, own.submenu.items, edit.title, edit.submenu.title) == ("", [], "Edit", "Edit")
+    four = edit.submenu.items
+    assert [(item.title, item.action, item.key) for item in four] == FOUR == list(deskcat.macos.menu.EDIT_ENTRIES)
+    assert all(item.target() is None for item in four)  # so the action goes to the name field
 
 
 def test_the_loop_gets_the_window_the_save_path_and_its_own_random_numbers(mac, loops, clock, tmp_path):
@@ -410,7 +434,8 @@ def test_every_appkit_name_and_method_used_exists_in_the_real_appkit():
     ]
     assert methods == [
         "addObserverForName_object_queue_usingBlock_", "addTimer_forMode_", "currentRunLoop", "defaultCenter", "invalidate",
-        "run", "setActivationPolicy_", "sharedApplication", "terminate_", "timerWithTimeInterval_repeats_block_",
+        "run", "setActivationPolicy_", "setMainMenu_", "sharedApplication", "terminate_",
+        "timerWithTimeInterval_repeats_block_",
     ]
     assert PLAIN <= plain  # nothing is listed that is not there
     assert missing_from_real_appkit(names, methods) == ""

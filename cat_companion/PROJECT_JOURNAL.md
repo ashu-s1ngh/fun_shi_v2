@@ -1342,3 +1342,195 @@ Append only. Newest entry at the bottom.
   two once. `../PREFERENCES.md` says two items for each agent in a
   round; in this chat the owner named one each in every round, and
   no rule was changed.
+
+## 2026-11-29: checkout `fun-shi-try` set up
+
+- New checkout at commit 1aade14 ("Sync updates from fun-shi-core"),
+  which holds rounds 22 to 26. `../PREFERENCES.md` read (115 lines, 11
+  sections, last updated 2026-11-29) and taken as the rules for this
+  chat; nothing in it was changed.
+- Environment made inside this folder as the rules say: `.venv` with
+  `TMPDIR` in `.venv/tmp`, pip with no cache and no config file
+  (pytest 9.2.0, pyobjc-framework-Cocoa 13.1, Python 3.15.2),
+  `.venv/setup_done` written, `run_cat.command` marked as runnable
+  again (the commit stores it without that mark).
+- Full suite: 711 passed. 71 boxes ticked, 10 open. No source code
+  edited, no agents started, nothing left running, no `data/` folder.
+  Uncommitted: this entry and the launcher's "can be run" mark.
+
+## 2026-11-29: round 27, items 13f and W3g
+
+- The owner: "13F to platform and W3G to logic", one item each. Both
+  were looked at for size first and not cut (one line and its tests
+  each); what was decided was written into the two items before they
+  went out. The two agents `logic` and `platform` were started for
+  this chat, once.
+- 13f (`platform`): `app.setMainMenu_(main_menu())` in `run()` of
+  `deskcat/macos/app.py`, before the window. One new test in
+  `tests/test_macos_app.py`, two widened.
+- W3g (`logic`): `window.set_hand(driver)` in `_stay()` of
+  `deskcat/windows/app.py`; the comment and the docstring brought up
+  to date. Two new tests and three helpers in
+  `tests/test_windows_app.py`.
+- Checked by the main agent: both diffs read, full suite 714 passed
+  (711 before, three new tests), five breaks run again in a scratch
+  copy (deleted), each failed a test. A line added to item 11d.
+  Walkthrough section 47 written; its file list and the table of
+  section 28 brought up to date.
+- State: 73 boxes ticked, 8 open. Nothing committed, nothing running,
+  no `data/` folder, no scratch files.
+- Next, only on the owner's word: W3h (the Windows menu and the name
+  window wired into the app), to be cut first: it is two things. No
+  other item is open for an agent; the rest waits for the owner (11d,
+  W3k) or is parked (W3i, W3j), and 14 comes last.
+
+## 2026-11-29: round 28, items W3h and W3p
+
+- The owner: "W3H to platform and its second part to logic". W3h was
+  cut first, and into three, not two: W3h (the menu on the app), W3p
+  (the name window on the app) and W3q (a menu that cannot open stays
+  out of Tk; not given out). What was decided was written into the
+  items before they went out.
+- The two share `deskcat/windows/app.py` and its test file, and W3p
+  needs W3h, so they went out one after the other: W3h to `platform`,
+  checked, then W3p to `logic`. The same two agents as in round 27.
+- W3h (`platform`): `CatMenu(driver, root)` and `window.set_menu(...)`
+  in `_stay()`. The menu's fakes became `add_menu_fakes(fake)` in
+  `tests/test_windows_menu.py` and are used by the app's tests; three
+  new tests, helper `pick`.
+- W3p (`logic`): `Menu` gets `functools.partial(ask_name, root)`. Two
+  new tests, helper `asked`; `test_nothing_asks_for_a_name_yet_...`
+  is gone, replaced by them.
+- Checked by the main agent: both diffs read, full suite 718 passed
+  (714 before: five new tests, one replaced), five breaks run again
+  in a scratch copy (deleted), each failed a test. Walkthrough section
+  48 written; its file list and the table of section 28 brought up to
+  date.
+- Found by `logic`, now item W3r (a test only): no test lets time pass
+  while the name window is open.
+- State: 75 boxes ticked, 9 open. Nothing committed, nothing running,
+  no `data/` folder, no scratch files.
+- Next, only on the owner's word: `platform` W3q; `logic` W3r. Both
+  use `tests/test_windows_app.py`, so they go out one after the other.
+
+## 2026-11-29: round 29, items W3q and W3r
+
+- The owner: "W3Q to platform and W3R to logic", one item each.
+  Neither was cut (a few lines and one test; one test). Both use
+  `tests/test_windows_app.py`, so they went out one after the other:
+  W3q, checked, then W3r. The same two agents.
+- W3q (`platform`): `own` in `_stay()` passes on what it is called
+  with; the window is handed a holder whose `popup` is wrapped by it.
+  A menu that cannot open is shown, the cat is saved once and ends
+  with code 1. One new test.
+- W3r (`logic`): one new test, no source changed. Ticks come in under
+  an open name window, the name is saved once with the time it was
+  given, one timer is left. No fault found.
+- Checked by the main agent: the diff and the test read, full suite
+  720 passed (718 before, two new tests), three breaks run again in a
+  scratch copy (deleted), each failed a test. Walkthrough section 49
+  written.
+- Noticed by `logic` and decided against as an item: an end request
+  under the open name window. The reason is in item W3r; it is on the
+  PC list.
+- State: 77 boxes ticked, 7 open. Nothing committed, nothing running,
+  no `data/` folder, no scratch files.
+- What is open: 11 and 11d (the owner's first look on a real screen),
+  W3 with W3k (the owner's look on a PC; W3i and W3j are parked until
+  then), and 14 (the v1 check against the spec). No item is open for
+  an agent as the list stands; 14 would be cut first, and its part
+  that needs no screen could go to an agent, only on the owner's
+  word.
+
+## 2026-11-29: round 30, items 14a and 14b
+
+- The owner: "let's do it", to item 14's part that needs no screen.
+  Item 14 was cut first into 14a to 14d: the read through the spec's
+  v1 lines (14a the window layers, `platform`; 14b the logic,
+  `logic`; both read only and at the same time), the ticking of the
+  spec's summary (14c, the main agent, not started) and the run by
+  hand for CPU and memory (14d, the owner).
+- 14a: of eight lines, six are met in code and held by tests against
+  the fakes (Windows believed), "clicks pass through" can only be
+  seen, and "never takes the keyboard" is not built on Windows (W3i,
+  W3j, parked). The menu says "Name..." where the spec says
+  "Settings".
+- 14b: wander, sleep, energy, the save file and the sprites are met.
+  Idle has no "look around". Found by running made-up days: naps and
+  idles follow one another (a sleep of 703 s from energy 0), and a
+  walk stops short on ground wider than 1800 points.
+- Checked by the main agent: the places and tests the two reports
+  name were looked up and are there; full suite 720 passed; no file
+  under `deskcat/` or `tests/` changed this round.
+- Written up: new items 14e to 14i, each with what was decided; three
+  lines added to 11d; lines 23 to 26 added to the list in W3k and its
+  line 3 reworded (a drag stops at the work area). Walkthrough
+  section 50 written.
+- State: 79 boxes ticked, 14 open. Nothing committed, nothing
+  running, no `data/` folder, no scratch files.
+- Next, only on the owner's word: 14e (the main agent, the spec's two
+  lines); `logic` 14f. `platform` has no item of its own: 14h, 14g
+  and 14i are the logic's files.
+
+## 2026-11-29: final run of the suite for now; replies are one line
+
+- Asked by the owner to run the tests one final time for now: 720
+  passed. Nothing is running, no routine, no `data/` folder, no
+  scratch files; both agents are finished.
+- A new rule from the owner: replies are one line only. Written into
+  `../PREFERENCES.md` section 1 (it said "under 5 bullets" before);
+  what is next is named in that same line, and the detail stays in
+  these docs.
+- Nothing is committed. Against the last commit (1aade14) git shows
+  10 files changed and none new: the three docs, `../PREFERENCES.md`,
+  `run_cat.command` (its "can be run" mark only),
+  `deskcat/macos/app.py`, `deskcat/windows/app.py` and three test
+  files. 79 boxes ticked, 14 open.
+- Next, only on the owner's word: 14e (the main agent), `logic` 14f,
+  `platform` 14i.
+
+## 2026-11-29: background check, nothing to close
+
+- Asked by the owner to stop or delete anything in the background.
+  Found nothing to close: no routines (this chat and the whole
+  account), no background commands or monitors, no cron table, no
+  cat process, and both agents (`logic`, `platform`) are finished,
+  not running.
+- The pytest processes seen on the Mac belong to another project's
+  folder (`leadsense-v2-edit`) and were left alone.
+- State unchanged: 720 tests pass, 79 boxes ticked, 14 open, nothing
+  committed, no `data/` folder, no scratch files.
+
+## 2026-11-29: chat `fun-shi-try` wrapped up
+
+- Asked by the owner to wrap up and to do any promise left open: none
+  was open, and nothing new was started. The "Next" lists are
+  information, not promises.
+- Full suite once more: 720 passed. Docs checked against the code:
+  every name the checklist and the walkthrough (sections 47 to 50)
+  give for this chat's work exists in the files, and the test that
+  was replaced is gone; 79 boxes ticked, 14 open; the list in W3k has
+  26 lines; `run_cat.bat` still has Windows line endings.
+- Done in this chat: rounds 27 to 30, one item for each agent a round
+  (13f, W3g, W3h, W3p, W3q, W3r, and the two read-only checks 14a and
+  14b). W3h was cut in three first (W3p, W3q) and 14 in four (14a to
+  14d); W3r and 14e to 14i are items found on the way. Everything of
+  the Windows mouse and menu that can be built here is built.
+- Nothing is committed. Against the last commit (1aade14) git shows
+  10 files changed and none new: the three docs, `../PREFERENCES.md`
+  (replies are one line now), `run_cat.command` (its "can be run"
+  mark only), `deskcat/macos/app.py`, `deskcat/windows/app.py` and
+  three test files. Nothing is running, no routine exists, no `data/`
+  folder and no scratch files are left.
+- For whoever goes on: next in line are 14e (the main agent: two
+  lines of the spec brought into agreement with the cat), `logic` on
+  14f (a nap may follow a nap: a test and a sentence) and `platform`
+  on 14i (the speeds pinned by number), only on the owner's word.
+  14f, 14g and 14h share `tests/test_brain.py` and go one after the
+  other; 14c comes after 14e. Waiting for the owner: 11d and 14d (the
+  first look and the 30-minute run on a real Mac screen) and W3k (the
+  list for a Windows PC; W3i and W3j hang on it).
+- The two agents live only in this chat; another chat starts its own
+  two once. `../PREFERENCES.md` says two items for each agent in a
+  round; in this chat the owner named one each in every round, and
+  that rule was not changed.

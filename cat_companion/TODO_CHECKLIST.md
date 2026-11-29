@@ -661,6 +661,12 @@ Rules for every item:
     cat's own shows while the name window is open (expected: none),
     and if one shows, whether "Edit" stands in it as a menu of its own
     and not in the place of the app's menu.
+  - From item 13f (2026-11-29): the app holds the main menu now, so the
+    lines above can be looked at.
+  - From item 14a (2026-11-29), three things no line here asked for:
+    the cat has no box, border or shadow round it and stays above
+    other windows; the cat is not in the Cmd-Tab switcher; after the
+    menu is opened and closed, typing carries on in the app in front.
 
 - [x] **11e. Item 11d's list checked without a screen** (done 2026-11-29, by agent `logic`, read only; split off 11d on 2026-11-29)
   - Why: every line of 11d's list is a claim nobody has seen. Many of them
@@ -978,7 +984,7 @@ Rules for every item:
   - Not checked, needs a screen: everything. Lines added to 11d.
   - Done: 711 tests pass (with W2x).
 
-- [ ] **13f. macOS: the app is given its main menu** (agent `platform`; second part of 13d, cut off 2026-11-29; needs 13d)
+- [x] **13f. macOS: the app is given its main menu** (done 2026-11-29, by agent `platform`, not seen on a screen; second part of 13d, cut off 2026-11-29; needs 13d)
   - Why: the menu of 13d does nothing until the app holds it.
   - Files: `deskcat/macos/app.py`, `tests/test_macos_app.py`.
   - Steps: in `run()`, `app.setMainMenu_(main_menu())`, before the
@@ -987,6 +993,29 @@ Rules for every item:
     `run()` has started; `setMainMenu_` exists in the real AppKit.
   - Done when: tests pass, the line fails a test when taken out.
     Whether Cmd-V then pastes in the name window is a line for 11d.
+  - Decided before it went out (2026-11-29, round 27; size looked at
+    first: one line and its tests, not cut): the line goes right after
+    `setActivationPolicy_` and before `CatWindow()`; `main_menu` is
+    imported next to `CatMenu` and `ask_name`. The fake app in the test
+    gets a `setMainMenu_` that keeps what it is given and writes it in
+    the log; the order test and the list of AppKit methods are widened
+    on purpose. Nothing else of `deskcat/macos/` changes.
+  - Done: as decided. `deskcat/macos/app.py`: `main_menu` imported,
+    `app.setMainMenu_(main_menu())` with a two-line comment between
+    `setActivationPolicy_` and `CatWindow()`. `tests/test_macos_app.py`:
+    the fake `App` has `main_menu` (None at first) and a `setMainMenu_`
+    that writes into the log; one new test,
+    `test_the_app_holds_a_main_menu_with_the_four_of_the_edit_menu_set_once`;
+    the order test and the list of AppKit methods are widened.
+  - Checked by breaking: 11 breaks by the agent in a scratch copy, each
+    failed a test; three run again by the main agent (the line taken
+    out, the line after the window, an empty menu given).
+  - Noticed, left as it is: with no screen the menu is set before
+    `run()` returns 1. Nothing is shown then and the process ends, so
+    it does no harm; no test holds it either way.
+  - Not checked, needs a screen: whether the keys then work in the
+    name window. The lines are in 11d and can be looked at now.
+  - Done: 714 tests pass (with W3g).
 
 - [x] **13e. A name window that fails must still give the keyboard back** (done 2026-11-29, by agent `logic`: a test only, in a file of its own that round; noticed while doing 13c on 2026-11-29)
   - Why: `ask_name` in `deskcat/macos/menu.py` resets its "a question is
@@ -2237,7 +2266,7 @@ unchecked until then.
     after W3) and a 15-line list for the PC (in W3k). Every Windows
     fact is from memory, none was looked up or run.
 
-- [ ] **W3. Windows drag, click and menu** (split 2026-11-29 into W3b to W3o, after the list of item W3a: too big for one go. Ticked with W3k; the notes here hold for all the parts)
+- [ ] **W3. Windows drag, click and menu** (split 2026-11-29 into W3b to W3o, after the list of item W3a: too big for one go; W3p and W3q were cut off W3h later the same day. Ticked with W3k; the notes here hold for all the parts)
   - Why: spec section 5, v1 part, on Windows.
   - Files: `deskcat/windows/window.py`, `deskcat/windows/menu.py`,
     `tests/test_windows_window.py`, `tests/test_windows_menu.py`.
@@ -2617,28 +2646,205 @@ unchecked until then.
     there (on a Mac's Tk it is 2), and lines 6 and 7 of W3k's list.
   - Done: 693 tests pass (with W2s).
 
-- [ ] **W3g. Windows: the mouse is wired into the app** (agent `platform`; part of W3; needs W3c and W3n)
+- [x] **W3g. Windows: the mouse is wired into the app** (done 2026-11-29, by agent `logic` on the owner's word, never run on Windows; part of W3; needs W3c and W3n)
   - Why: the real cat is dragged and clicked.
   - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
   - Steps: `window.set_hand(driver)` in `_stay`.
   - Tests: with the real loop: a drag picks the cat up and drops it, a
     press and release pokes it, the window follows between two ticks.
   - Done when: tests pass, each defence fails when switched off.
+  - Decided before it went out (2026-11-29, round 27; size looked at
+    first: one line and its tests, not cut): given to agent `logic`
+    this round on the owner's word, `platform` has 13f. What is handed
+    to the window is the driver and not the `Hand`, as on macOS: the
+    window catches nothing, the driver lets no error out into Tk. The
+    line goes right after the driver is made; the comment above the
+    menu ("no menu and no mouse") is brought up to date. The mouse
+    events in the tests go through what the label was bound to, as in
+    `tests/test_windows_window.py`. No new name of the Tk root is
+    used, so that pinned list stays as it is. The menu stays W3h.
+  - Done: as decided. `deskcat/windows/app.py`: `window.set_hand(driver)`
+    right after the driver is made, with a comment on why the driver;
+    the comment above the menu now says only "no menu"; a clause for
+    the mouse in the module docstring. `tests/test_windows_app.py`:
+    three helpers (`corner`, `on_the_cat`, `mouse`), `bound` imported
+    from the window's tests, and two new tests:
+    `test_a_drag_picks_the_real_cat_up_and_drops_it_and_the_window_follows_between_two_ticks`
+    and
+    `test_a_click_wakes_the_real_cat_and_the_tick_is_back_at_ten_a_second_at_once`.
+    No pin was widened.
+  - Checked by breaking: three breaks by the agent in a scratch copy
+    (the line taken out, the `Hand` in place of the driver, None), both
+    new tests failed for each; two run again by the main agent (the
+    line taken out, a `Hand` of its own in place of the driver).
+  - Not checked, needs a PC: everything. Lines 1 to 5 of the list in
+    W3k are the mouse.
+  - Done: 714 tests pass (with 13f).
 
-- [ ] **W3h. Windows: the menu and the name window are wired into the app** (agent `platform`; part of W3; needs W3d, W3m, W3e, W3o, W3f, W3g; same file as W3g)
-  - Why: the real menu works.
+- [x] **W3h. Windows: the menu is wired into the app** (done 2026-11-29, by agent `platform`, never run on Windows; part of W3; needs W3d, W3m, W3f, W3g; same file as W3g. Cut in three on 2026-11-29 before it went out, a little too big for one go: the name window is item W3p, the menu that cannot open is item W3q)
+  - Why: the real menu opens at a right click on the cat, and Sleep
+    and Quit in it work.
   - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
-  - Steps: make the `CatMenu`, `window.set_menu(...)`, hand the real
-    `ask_name` with the root bound in to `Menu` in place of the one
-    that gives None.
+  - Steps: in `_stay()`, after `window.set_hand(driver)`: make the
+    `CatMenu(driver, root)` and hand it to `window.set_menu(...)`.
+    The name is still not asked for: `Menu` keeps the `ask_name` that
+    gives None (W3p).
   - Note from items W3m, W3e and W3f (2026-11-29): the window calls
     `menu.popup` with no `try`, and `popup` lets an error of Tk's
     out; `ask_name` lets the window's error out. What is handed to
-    `set_menu` here must let none out into Tk.
-  - Tests: a right click then Quit saves once and ends; Name renames
-    and saves at once; `test_nothing_asks_for_a_name_yet_...` is
-    replaced; the pinned root names are widened on purpose.
-  - Done when: tests pass, each defence fails when switched off.
+    `set_menu` must in the end let none out into Tk: that is W3q.
+  - Tests: with the real loop and the right click sent through what
+    the label was bound to: the menu opens where the click was, with
+    the five entries; Sleep from it puts the cat to sleep; Quit from
+    it ends the main loop and the one save comes after.
+    `test_nothing_asks_for_a_name_yet_...` stays as it is.
+  - Done when: tests pass, each new test fails when its line is
+    switched off.
+  - Decided before it went out (2026-11-29, round 28): the `CatMenu`
+    itself is handed to `set_menu` for now. The app's fake tkinter in
+    the test gets the `Menu` and the `simpledialog` of the fake in
+    `tests/test_windows_menu.py` (reused, not written again), and
+    `loaded_app()` loads `deskcat.windows.menu` bound to it and takes
+    it away afterwards; the name window's part of the fake is put in
+    now because the module asks for `simpledialog` when it loads. The
+    app still imports neither tkinter nor ctypes, and no new name of
+    the Tk root is used.
+  - Done: as decided. `deskcat/windows/app.py`: `CatMenu` imported;
+    `cat_menu = CatMenu(driver, root)` and `window.set_menu(cat_menu)`
+    after `window.set_hand(driver)`; docstring and comments brought
+    up to date (one says that an error of Tk's while the menu opens
+    is not kept out of Tk yet: W3q). `tests/test_windows_menu.py`: the
+    body of its fake is now `add_menu_fakes(fake)`, which its
+    `fake_tkinter()` calls; its tests are unchanged.
+    `tests/test_windows_app.py`: `loaded_app()` adds those fakes,
+    loads `deskcat.windows.menu` and takes it away afterwards; the
+    `real` fixture keeps `real.menu` (the `CatMenu`); new helper
+    `pick(win, real, title)`, a right click on the cat and then that
+    item's command; three new tests
+    (`test_a_right_click_on_the_real_cat_opens_the_menu_there_...`,
+    `test_sleep_from_the_opened_menu_...`,
+    `test_quit_from_the_opened_menu_...`). No pin was widened.
+  - Checked by breaking: 10 breaks by the agent in a scratch copy, each
+    failed a test; three run again by the main agent (the `set_menu`
+    line taken out, the `CatMenu` made on the `Menu` in place of the
+    driver, the Tk menu handed in).
+  - Noticed, left as it is:
+    `test_main_starts_this_layer_on_windows_...` does not name
+    `deskcat.windows.menu` among the layers that must not load
+    elsewhere. The app loads it, and the app is in the list.
+  - Not checked, needs a PC: everything. Lines 6 to 9 and 13 of the
+    list in W3k.
+  - Done: 717 tests pass.
+
+- [x] **W3p. Windows: the name window is wired into the app** (done 2026-11-29, by agent `logic` on the owner's word, never run on Windows; second part of W3h, cut off 2026-11-29; part of W3; needs W3h, W3e, W3o; same file as W3h, so it goes out only after W3h is checked)
+  - Why: Name... in the real menu asks for a name and keeps it.
+  - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
+  - Steps: in `_stay()`, `Menu` gets the real `ask_name` with the root
+    bound in (`functools.partial(ask_name, root)`) in place of the one
+    that gives None; the comment above it is brought up to date.
+  - Tests: Name... from the opened menu renames the real cat and saves
+    at once; Cancel changes nothing and saves nothing;
+    `test_nothing_asks_for_a_name_yet_...` is replaced by these.
+  - Done when: tests pass, each new test fails when the line is
+    switched off (the one that gives None put back).
+  - Decided (2026-11-29): no `try` round `ask_name` here. It is called
+    inside `Driver.choose`, and the driver lets no error out: a name
+    window that fails is shown, the cat is saved and ends, as for any
+    other error there.
+  - Done: as decided. `deskcat/windows/app.py`: `ask_name` imported
+    next to `CatMenu`; `Menu(loop, functools.partial(ask_name, root),
+    root.quit)`; the comment above it and a clause of the module
+    docstring brought up to date. `tests/test_windows_app.py`: helper
+    `asked(win)` (what each name window opened with and over what);
+    new tests
+    `test_name_from_the_opened_menu_asks_over_the_root_renames_the_real_cat_and_saves_at_once`
+    and
+    `test_cancel_in_the_name_window_changes_nothing_and_saves_nothing`;
+    `test_nothing_asks_for_a_name_yet_...` is gone (its list of
+    entries and its Sleep half are held by the tests of W3h, its
+    "nothing changed, nothing saved" half by the Cancel test). No pin
+    was widened.
+  - Checked by breaking: three breaks by the agent in a scratch copy
+    (the one that gives None put back, `ask_name` without the root,
+    the window bound in place of the root), both new tests failed for
+    each; the first two run again by the main agent.
+  - Noticed by the agent, now item W3r: no test lets time pass while
+    the name window is open.
+  - Not checked, needs a PC: everything. Lines 10 to 12, 14, 16 and 19
+    of the list in W3k.
+  - Done: 718 tests pass.
+
+- [x] **W3q. Windows: a menu that cannot open stays out of Tk** (done 2026-11-29, by agent `platform`, never run on Windows; third part of W3h, cut off 2026-11-29; part of W3; needs W3h; same file as W3h and W3p)
+  - Why: the window calls `menu.popup` with no `try` and `popup` lets
+    an error of Tk's out, so with the `CatMenu` handed in as it is an
+    error would go into Tk, which the rule of this file forbids.
+  - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
+  - Steps: `own` in `_stay()` passes on what it is called with; what
+    is handed to `set_menu` is something whose `popup` is
+    `own(cat_menu.popup)`.
+  - Tests: a menu that fails to open (the fake's `broken`): nothing
+    comes out of the label's call, the error is shown, the cat is
+    saved once and the code is 1.
+  - Done when: tests pass, the test fails when the `CatMenu` is handed
+    in bare again.
+  - Decided (2026-11-29): the same as for everything else Tk calls
+    here: shown, saved, code 1. One rule for the whole file, and a cat
+    that ends with a line in its log is noticed; a menu that silently
+    never opens is not.
+  - Done: as decided. `deskcat/windows/app.py`: `own` passes on what
+    it is called with (`safe(*args)`); a `popup(x, y)` under `@own` in
+    `_stay()` calls `cat_menu.popup(x, y)`; the window is handed
+    `types.SimpleNamespace(popup=popup)` (a new `import types`); the
+    comment above `set_menu`, the docstring of `own` and the module
+    docstring brought up to date. `tests/test_windows_app.py`: one new
+    test,
+    `test_a_menu_that_cannot_open_stays_out_of_tk_is_shown_saves_once_and_ends_with_code_1`.
+    `pick` and the five tests of the menu and the name are untouched.
+    No pin was widened.
+  - Checked by breaking: 11 breaks by the agent in a scratch copy, the
+    new test failed for every one; two run again by the main agent
+    (the `CatMenu` handed in bare, `own` swallowing the error without
+    ending the cat).
+  - Not checked, needs a PC: whether Tk ever fails to open a menu at
+    all. Nothing to look for by hand.
+  - Done: 719 tests pass.
+
+- [x] **W3r. Windows: a tick while the name window is open** (done 2026-11-29, by agent `logic`, a test only; found by item W3p on 2026-11-29; part of W3; needs W3p; same test file as W3q, so the two never go out together)
+  - Why: Tk is believed to go on running its timers under an open
+    name window, so a tick comes in while `Driver.choose` is still
+    inside `ask_name`. No test lets time pass there: whether the cat
+    keeps moving, and whether the new name and the save are still
+    right afterwards, is held by nothing.
+  - Files: `tests/test_windows_app.py`.
+  - Steps: one test with the real loop where the answer of the fake
+    name window is a function that lets time pass
+    (`win.tkinter.wait(...)`) before it gives the name.
+  - Tests: that one: ticks came in while the window was open, the cat
+    was renamed and saved once afterwards, with the time at which the
+    name was given, and the tick timer is still exactly one.
+  - Done when: the test passes. If it shows a fault in the code, the
+    fault is written down as a new item and not mended in this one.
+  - Done:
+    `test_the_cat_ticks_on_under_an_open_name_window_and_the_name_is_saved_once_when_it_was_given`
+    in `tests/test_windows_app.py`; no helper, no source file changed.
+    It showed no fault: with the name window open for three seconds,
+    30 ticks and three looks at the work area came in and nothing was
+    renamed or saved meanwhile; afterwards the cat is "Momo", saved
+    once with the time the name was given (12:00:05) and not the time
+    the menu opened (12:00:02); the tick timer is still exactly one
+    and the cat ticks on.
+  - Checked by breaking: two breaks by the agent in a scratch copy
+    (`Menu.choose` reads the clock before it asks; the `ask_name`
+    that gives None put back), the test failed for both; the first
+    run again by the main agent.
+  - Noticed, left as it is, no new item: no test has an end request
+    (stop file, close request, signal) arrive while the name window is
+    open. Decided 2026-11-29: the fake cannot say what Tk does there.
+    The fake ends the script at once; Tk is believed to answer the
+    request only when the name window closes. A test would hold the
+    fake's answer and not Tk's. It is for the owner's look on a PC:
+    lines 14 and 19 of the list in W3k.
+  - Done: 720 tests pass (with W3q).
 
 - [ ] **W3i. Windows: the keyboard goes back after the name window** (parked until the owner's look on a PC shows the need; part of W3; needs W3e)
   - Why: on closing, Windows is believed to give the keyboard to the
@@ -2661,15 +2867,17 @@ unchecked until then.
     what was there, once per show.
   - Done when: tests pass, and on a PC typing stays in the app in front.
 
-- [ ] **W3k. Windows: the list for the owner's look on a PC** (the main agent, docs only; part of W3; needs W3h)
+- [ ] **W3k. Windows: the list for the owner's look on a PC** (the main agent, docs only; part of W3; needs W3h, W3p, W3q and W3r)
   - Why: none of W3 can be run here.
   - Steps: go through this list on a PC; what fails becomes an item.
     1. A click just beside the cat, inside its square, reaches the
        window underneath.
     2. A click on the cat pokes it; a double-click is two pokes.
     3. A drag: the cat does not jump when picked up, follows a fast
-       pointer that leaves its square, can be carried over the taskbar
-       and to a second screen, and falls when let go.
+       pointer that leaves its square, stops at the edges of the work
+       area (in v1 it is not carried over the taskbar or onto a second
+       screen), and falls when let go. (Reworded by item 14a: a drag
+       is kept inside the work area.)
     4. At 125% or 150% display scaling the pointer and the cat stay
        together during a drag. Note whether the cat looks soft.
     5. With Notepad in front: does typing still go to Notepad after a
@@ -2733,9 +2941,20 @@ unchecked until then.
         deskcat` in a console: it prints "The cat is already on the
         desktop." and ends, no second cat appears, and S in the
         launcher still puts the first one away. (Added by item W2q.)
+    23. There is no pink square or pink edge round the cat, and the
+        cat stays above other windows, a maximised one too. (Added by
+        item 14a.)
+    24. The cat stands on the top edge of the taskbar. Move the
+        taskbar to another side, or make it taller: within about a
+        second the cat is back inside. (Added by item 14a.)
+    25. With Notepad in front: after the menu was opened and closed
+        again (with Esc, and by choosing Sleep), does typing still go
+        to Notepad? (Added by item 14a; for W3j.)
+    26. While the name window is open: is there a button in the
+        taskbar or an entry in Alt-Tab? (Added by item 14a.)
   - Done when: the owner has gone through it; W3 is ticked with it.
 
-- [ ] **14. v1 check against the spec**
+- [ ] **14. v1 check against the spec** (cut 2026-11-29 into 14a to 14d before it went out: a read through the spec and a run by hand are different things, and the read is two agents' worth. Ticked with 14d)
   - Why: confirm every **[v1]** line in `CAT_COMPANION.md` is met, on macOS
     here and on Windows by the owner.
   - Files: docs only (`CAT_COMPANION.md` section 14, journal, walkthrough).
@@ -2744,6 +2963,183 @@ unchecked until then.
     tick the spec's section 14, write findings into the journal.
   - Tests: none new; this is a check by hand plus the full suite.
   - Done when: every v1 line is ticked or has an open item here.
+
+- [x] **14a. v1 lines of the window layers, checked without a screen** (done 2026-11-29, by agent `platform`, read only; part of 14)
+  - Why: eight of the spec's thirteen **[v1]** lines are about the
+    window, the mouse, the menu and the keyboard. What the code and
+    the tests say about each can be judged before anyone looks.
+  - Files: none changed. Read: `CAT_COMPANION.md` sections 2, 5 and
+    11, `deskcat/macos/`, `deskcat/windows/`, the launchers, their
+    tests, items 11d and W3k here.
+  - Steps: for each **[v1]** line of sections 2 (four lines), 5 (three
+    lines) and 11 (one line), and for macOS and Windows apart: is it
+    met in the code, which test holds it, and what of it can only be
+    seen on a screen (and is that on the list of 11d or W3k).
+  - Tests: none new. The full suite is run once.
+  - Done when: every line has a verdict; anything not met or not on a
+    list is named so that it can become an item.
+  - Done: no file changed by the agent; suite 720. "Met" means built
+    and held by tests against the fakes; nothing has been seen on a
+    screen or a PC.
+    - 2, transparent, borderless, on top: met on both (Windows
+      believed). `test_panel_is_borderless_see_through_floating_and_takes_no_focus`,
+      `test_window_is_borderless_on_top_and_see_through_in_the_key_colour`.
+    - 2, clicks pass through: only on a screen, on both. macOS
+      ignores a click beside the cat; Windows rests on the see-through
+      colour. On the lists (11d, W3k line 1).
+    - 2, inside the screen, above Dock or taskbar: met on both
+      (Windows believed).
+    - 2, no Dock, no switcher, menu bar item; no taskbar button: met
+      on macOS; on Windows only on a PC (W3k line 15).
+    - 5, drag: met on both (Windows believed).
+    - 5, click: met on both; sitting down and standing up is held by
+      the logic's tests only.
+    - 5, right-click menu: met on both, but the fourth entry reads
+      "Name..." where the spec says "Settings" (item 14e).
+    - 11, never takes the keyboard: met on macOS for click and drag
+      (the name window takes it on purpose and gives it back). Not
+      built on Windows: W3i and W3j, parked for the PC look.
+  - From it, done by the main agent the same day: three lines added
+    to 11d, four to the list in W3k (23 to 26), and W3k's line 3
+    reworded (it had the cat carried over the taskbar; a drag stops
+    at the work area).
+
+- [x] **14b. v1 lines of the cat's logic, checked** (done 2026-11-29, by agent `logic`, read only; part of 14)
+  - Why: the other five **[v1]** lines (three behaviours, energy, the
+    save file) and the sprites named in the spec's section 14 are
+    plain Python; code and tests can say all of it.
+  - Files: none changed. Read: `CAT_COMPANION.md` sections 3, 4, 6, 10
+    and 14, the plain-Python files under `deskcat/`, their tests.
+  - Steps: for each **[v1]** line of sections 4 (three lines), 6 (one
+    line) and 10 (one line), and for the sprites line of section 14:
+    is it met in the code as the spec words it (the numbers too: "1 to
+    5 minutes", "a few seconds"), and which test holds it.
+  - Tests: none new. The full suite is run once.
+  - Done when: every line has a verdict; anything not met, or met
+    with no test, is named so that it can become an item.
+  - Done: no file changed by the agent; suite 720.
+    - Idle: partly met. 3 to 10 seconds
+      (`Brain.IDLE_SECONDS`, `test_every_idle_lasts_3_to_10_seconds`),
+      standing or sitting (`Cat.SIT_CHANCE`). "Look around" is not
+      built: the idle frames are a tail sway and a blink (item 14e).
+      Idles follow one another: standing spells had a median of 9.5
+      s, the longest 131 s (item 14g).
+    - Wander: met (`Brain.tick`, `World.walk_toward`,
+      `test_wander_targets_stay_inside_the_bounds_and_use_all_of_them`).
+      But `WANDER_LIMIT`, 30 s at 60 points a second, stops a walk
+      short on ground wider than 1800 points: 7% of walks at 2496
+      wide, 18% at 3376 (item 14h).
+    - Sleep: met. 60 to 300 s (`Brain.SLEEP_SECONDS`,
+      `test_every_sleep_lasts_1_to_5_minutes`), likelier at low
+      energy and at night
+      (`test_the_sleep_weight_grows_as_energy_drops_and_doubles_at_night`).
+      Measured over 20 made-up days: 3,450 naps, all 60 to 299 s;
+      asleep 23% of the day, 54% of the night. Naps follow one
+      another when energy is low: from energy 0 the longest sleep
+      was 703 s (item 14f).
+    - Energy: met (`needs.Energy`: down 2 a minute awake, up 10
+      asleep; time away counts as rest).
+    - Persistence: met (`store.save`, `store.load`; a missing or
+      broken file gives the defaults, a wrong field falls back
+      alone). What the cat was doing is not saved, and the spec does
+      not ask for it: a cat that quit asleep comes back standing.
+    - Sprites: met, not seen on a screen (`sprites.ANIMATIONS`).
+    - Numbers no test pins: the animation speeds, and `WALK_SPEED`
+      (the tests use the constant, not 60) (item 14i).
+
+- [ ] **14e. The spec's words agree with what was built** (the main agent, docs only; found by items 14a and 14b; part of 14)
+  - Why: two v1 lines of the spec say something the cat does not do
+    as worded.
+  - Files: `CAT_COMPANION.md` (sections 4 and 5), journal, walkthrough.
+  - Steps: section 5, right click: the entry is called "Name..."
+    (decided in item 13a: it sets the name and nothing else), where
+    the spec still says "Settings". Section 4, Idle: "look around"
+    becomes what section 3 already says the idle animation is, a
+    blink and a tail flick; "looks around" goes to the later
+    behaviours, so nothing is dropped.
+  - Tests: none.
+  - Done when: both lines read as the cat behaves, and the later
+    list holds the looking around.
+  - Decided (2026-11-29): the words follow the cat, not the other way
+    round. New art for a glance is later-phase work; the owner can
+    ask for it in v1 instead.
+
+- [ ] **14f. A nap may follow a nap: said and pinned** (agent `logic`, a test and one sentence; found by item 14b; part of 14)
+  - Why: the spec says "nap for 1 to 5 minutes". Each nap is, but a
+    worn-out cat takes one after another (from energy 0 the longest
+    sleep measured was 703 s). Nothing says that this is meant, and
+    no test holds it.
+  - Files: `tests/test_brain.py`; the sentence goes into the spec by
+    the main agent.
+  - Steps: one test: a cat at energy 0 sleeps again when a nap ends,
+    each nap is 1 to 5 minutes, and it gets up once energy is back
+    over the line.
+  - Tests: that one.
+  - Done when: the test passes and fails when a second nap in a row
+    is made impossible.
+  - Decided (2026-11-29): it is meant. "Energy under 20 always
+    sleeps" is an older decision of this project, and a tired cat
+    that sleeps on is what a cat does. No cap.
+
+- [ ] **14g. An idle may follow an idle: pinned** (agent `logic`, a test only; found by item 14b; part of 14; same test file as 14f, so not out together)
+  - Why: "for a few seconds" holds for one idle (3 to 10 s), but
+    idles follow one another: the longest standing spell measured
+    was 131 s. Meant (a lazy cat), and held by no test.
+  - Files: `tests/test_brain.py`.
+  - Steps: one test with a seeded `random.Random`: the brain can
+    choose idle after idle, and each one is 3 to 10 seconds.
+  - Tests: that one.
+  - Done when: the test passes and fails when idle after idle is
+    made impossible.
+
+- [ ] **14h. A walk reaches its spot on wide ground too** (agent `logic`; found by item 14b; part of 14)
+  - Why: the spec says "walk to a random spot along the ground".
+    `Brain.WANDER_LIMIT` ends a walk after 30 seconds, which at 60
+    points a second is 1800 points: on a wider screen some walks
+    stop short (7% at 2496 wide, 18% at 3376).
+  - Files: `deskcat/brain.py`, `tests/test_brain.py`.
+  - Steps: the limit of a walk follows the width of the ground: time
+    enough to cross all of it, and a little more.
+  - Tests: on ground 4000 wide every walk arrives; the limit still
+    ends a walk that cannot arrive.
+  - Done when: tests pass, the first fails with the fixed 30 seconds
+    put back.
+  - Decided (2026-11-29): the limit stays, as a guard against a walk
+    that never ends, but it is worked out from the bounds.
+
+- [ ] **14i. The speeds are pinned by number** (agent `logic`, tests only; found by item 14b; part of 14)
+  - Why: `World.WALK_SPEED` and the animation speeds can be changed
+    without any test failing: the tests use the constants.
+  - Files: `tests/test_world.py`, `tests/test_sprites.py` or
+    `tests/test_animation.py`.
+  - Steps: one test that names 60 points a second; one that names
+    the frames a second of each animation (spec section 11: 8 to 12
+    a second awake, about 1 asleep, as far as it applies).
+  - Tests: those two.
+  - Done when: they pass and fail when a number is changed.
+
+- [ ] **14c. The spec's section 14 is ticked from the two checks** (the main agent, docs only; part of 14; needs 14a, 14b and 14e)
+  - Why: the summary in the spec should say what is true.
+  - Files: `CAT_COMPANION.md` section 14, this checklist, journal,
+    walkthrough.
+  - Steps: tick each of the eight lines that is met in code and held
+    by tests, with "not seen on a screen" said where that is so; what
+    is not met becomes an item here.
+  - Tests: none.
+  - Done when: every line of section 14 is ticked or names an open
+    item.
+
+- [ ] **14d. The run by hand: 30 minutes, CPU and memory** (the owner, by hand, with 11d; part of 14)
+  - Why: spec section 11 sets "under 1% CPU on average and under 100
+    MB of memory", measured at the end of v1. It needs a real screen:
+    here `python -m deskcat` says "no screen is attached" and ends.
+  - Steps: with the cat running for 30 minutes, read CPU and memory in
+    Activity Monitor (on a PC: Task Manager) a few times, the sleeping
+    cat included; write the numbers into the journal. Loading AppKit
+    alone already takes about 54 MB of the 100 MB goal.
+  - Tests: none.
+  - Done when: the numbers are in the journal; a goal that is missed
+    becomes an item.
 
 ## Phase 2: later (not split yet)
 
