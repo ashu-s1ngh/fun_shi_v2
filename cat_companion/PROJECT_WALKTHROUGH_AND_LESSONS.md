@@ -50,7 +50,7 @@ deskcat/            plain Python, no system imports, fully tested
     __init__.py
     window.py       transparent floating panel, mouse events
     app.py          the app object; makes the timer for driver.py
-    menu.py         right-click menu, menu bar item, the name window
+    menu.py         right-click menu, menu bar item, the name window, the main menu for paste (not on the app yet: 13f)
   windows/          the only place that imports tkinter or ctypes
     __init__.py
     window.py       borderless topmost window with a see-through key colour
@@ -112,10 +112,17 @@ window there.
 On Windows: double-click `run_cat.bat`. It does the same steps with Windows
 paths (`.venv\Scripts\python.exe`, temp files in `.venv\tmp`) and needs Python
 3.11 or newer from python.org. It starts the cat on its own with
-`pythonw.exe`, which has no console window, says so and closes by itself
-after about five seconds. A second double-click while a cat is running
-says "The cat is already on the desktop." and starts none. Still to come
-(item W2b's open parts): saying why a cat did not start, and "Press S".
+`pythonw.exe`, which has no console window, and waits up to about ten
+seconds for the cat's lock file: when it is seen the launcher says "The
+cat is on the desktop." and closes by itself after about five seconds,
+otherwise it shows the last 15 lines of `data\cat.log`, says "The cat
+could not start." and waits for a key. A cat
+started by hand while one is there says so and ends. A second double-click while a cat is running
+says "The cat is already on the desktop." and asks: S and Enter tells the
+cat to go (it saves and ends within about a second), Enter alone leaves it
+there. After S the launcher waits up to about ten seconds and says "The
+cat was put away." or "The cat did not go away." The launcher is
+complete in code (item W2b, ticked 2026-11-29).
 It has not been run yet: there is no Windows
 machine here, so the tests only read its text (Windows line endings, every
 `goto` has a label, it never closes without waiting).
@@ -1065,3 +1072,148 @@ one test case per kind of error is cheap and tells them apart.
 Known and left: two double-clicks close together can still start two
 cats, since the second launcher looks before the first cat has made
 its lock. The cat's own check at its start is item W2q.
+
+## 42. The Windows launcher asks "put the cat away?"; a fake that is really met (items W2p and W2u, 2026-11-29)
+
+| Piece | Where | How it works |
+|---|---|---|
+| The question (W2p) | `run_cat.bat`, `:already` | `set "ANSWER="`, then `set /p` with the question. No answer: `exit /b 0`. Else the quote marks are taken out and `if /i not "%ANSWER%"=="S" exit /b 0`. Only S gets to `type nul > "data\cat.stop"`, one sentence, `pause`, `exit /b 0`. The cat finds the file at its once-a-second look, saves and ends. |
+| The full disk is met (W2u) | `tests/test_windows_app.py` | The fake `flush` that raises "disk full" notes each call. The test wants exactly two: for the process number, and inside the closing. |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| W2p was cut in two before it went out (W2y) | The owner's rule: a little too big is already enough to split. Asking and telling is one thing, waiting and saying what happened is another. |
+| The answer is emptied before it is asked | `set /p` leaves the name as it was when Enter alone is pressed; one left over would be taken for an answer. |
+| "Not set" is asked before the quote marks are taken out | On a name that is not set, `%ANSWER:"=%` gives back its own text (the same trap as `PYTHONPATH` in `:run`). |
+| The quote marks are taken out | One in the answer would break the line that compares it. Everything else typed stays inside the quotes of that line. |
+| An answer that is not S closes the window at once, with no `pause` | The owner has just answered; nothing is left to read. A window with no keyboard gets no answer and leaves the cat alone. |
+| Code 0 on every way out of `:already` | A cat that is there, or one that was asked to go, is no error. |
+| The test notes where each call came from, not just how many | "Twice" alone would also be met by two calls from one place. |
+
+Lesson: a fake only proves something if the code really runs into it.
+The full-disk test passed with both defences off as soon as the lock was
+opened another way, because then nothing met the fake. A test that
+swaps something in should also hold that the swapped-in thing was used.
+
+Known and left: after S the launcher does not yet wait or say whether
+the cat went (W2y). Nothing of this has run on cmd.exe (W3k, lines 17
+and 18).
+
+## 43. The Windows launcher waits and says what happened; the first second (items W2y and W2v, 2026-11-29)
+
+| Piece | Where | How it works |
+|---|---|---|
+| The wait (W2y) | `run_cat.bat`, `:waiting` | After the stop file: `set "TRIES=0"`, then the loop: `ping -n 2` (about a second), the lock deleted and looked for, `goto :gone` if it is not there, `set /a TRIES+=1`, back to `:waiting` unless the count is 10. Falling out of the loop says "The cat did not go away." and leaves through `:stop` (a key, code 1). |
+| Gone (W2y) | `run_cat.bat`, `:gone` | "The cat was put away.", "closes by itself", `ping -n 6`, `exit /b 0`: the same way out as a good start. |
+| The first second (W2v) | `tests/test_windows_app.py` | A stop file written as the main loop begins ends the cat at its first look, 1000 ms, with one save and code 0. |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| The wait comes before the first look | The cat looks for the stop file once a second; a look at once would always find it still there. |
+| Ten tries, about ten seconds (macOS waits five) | Up to a second until the cat sees the file, then the save, and a PC may be slow. |
+| The same two lock lines as before a start: delete, then look | A lock left by a cat that ended without deleting it is deleted here and counts as gone. |
+| "Put away" closes by itself, "did not go away" waits for a key | As everywhere in the file: good news needs no key, bad news stays on screen. |
+| The stop file is left when the cat did not go | The owner asked for the cat to go. A cat that is only busy still goes at its next look, and a file left by a dead cat is cleared by the next cat's start. |
+| The count is a plain `if` on `"%TRIES%"` | No `( )` block in the file, so each line reads the value fresh. |
+
+Lesson: a test that only says "an old stop file is cleared" leaves the
+other half open: a fresh one must not be cleared. Rules that draw a
+line ("old ones go, new ones count") want a test on each side of it.
+
+Known and left: W2n is the last open part of the Windows launcher. A
+cat with a name window open for longer than the wait gets "did not go
+away" and then goes all the same (W3k, line 19). Nothing of this has
+run on cmd.exe.
+
+## 44. The launcher waits for the cat it started; a second cat goes at once (items W2n and W2q, 2026-11-29)
+
+| Piece | Where | How it works |
+|---|---|---|
+| Waiting for the cat (W2n) | `run_cat.bat`, `:starting` | After `start`: "Starting the cat...", `set "TRIES=0"`, then the loop: `ping -n 2`, the lock deleted and looked for, `goto :started` if it is still there (a cat holds it), `set /a TRIES+=1`, back unless the count is 10. Falling out says "The cat could not start." and leaves through `:stop`. |
+| The good start (W2n) | `run_cat.bat`, `:started` | The two sentences, `ping -n 6`, `exit /b 0`, as before, now said only after the lock was seen. |
+| A second cat (W2q) | `deskcat/windows/app.py`, `run()` | First of all `_cleared(folder / LOCK)`: delete the lock, is it still there? Then a cat holds it: print `ALREADY_HERE`, return 0, touch nothing else. |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| W2n was cut in two before it went out (W2z) | The owner's rule. Asking the lock is one thing, showing the log another. |
+| A counted loop, not one fixed wait | A quick PC hears "on the desktop" after a second; a slow one is given ten before "could not start". |
+| "Still there after the delete" is the cat | A lock left by a cat that broke is deleted by the look and never counts. A cat that breaks at once has let its lock go by the first look. |
+| The cat asks the lock before it clears the old stop file | A stop file next to a held lock is meant for the cat that is there. |
+| The second cat's sentence goes to stdout, code 0 | It is no error, as "no window for this system" is none. Under `pythonw` both streams are the log. |
+| The same helper for the lock and the stop file | Both ask "delete it; is it still there?". One answer to keep right. |
+| W2q went to `logic` | `platform` was on the launcher, and `logic` had no open item of its own. |
+
+Lesson: one fact can be asked from two sides. The launcher asks the
+lock before it starts a cat, and now the cat asks it too, so a start
+that does not come through the launcher keeps the same promise.
+
+Known and left: a cat that breaks later than the look that saw it is
+not noticed; a cat that runs without a lock (W2x) gets "could not
+start" although it is there; two cats started in the same instant can
+both find no lock; a folder named `cat.lock` reads as a cat. Nothing
+of this has run on a PC (W3k, lines 20 to 22).
+
+## 45. The launcher shows why a cat did not start; an honest comment (items W2z and W2w, 2026-11-29)
+
+| Piece | Where | How it works |
+|---|---|---|
+| The end of the log (W2z) | `run_cat.bat`, end of `:starting` | `echo.`, then `".venv\Scripts\python.exe" -c "..."`: the last 15 lines of `data/cat.log`, read as UTF-8 with bad bytes replaced, or "The cat wrote no log."; then the macOS sentence with a backslash, then `:stop`. |
+| The code is run for real (W2z) | `tests/test_launcher.py` | `log_code(lines)` takes the code out of the `.bat` line; the test runs it with the suite's own Python in `tmp_path` for five kinds of log. |
+| The comment on the lock (W2w) | `deskcat/windows/app.py`, `run()` | Says which way out skips `_leave` (`Driver._fail`), what is left behind, what is only believed, and who clears it. |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| Only single quotes and no percent sign in the code | cmd.exe ends the argument at a double quote and reads a percent sign everywhere in a batch file. |
+| A forward slash in the path | Python on Windows takes it; a backslash in a Python string starts an escape. |
+| `is_file()` and no `try` | Statements split by `;` on one line cannot hold a `try`. |
+| The code never shows an error of its own | It runs when something is already wrong; a second error on top would hide the first. Missing log: one plain line. Bad bytes and letters the window cannot show: replaced. |
+| `python.exe`, not `pythonw.exe` | This one must print into the launcher's window. |
+| No check round the line or after it | Whatever it does, the sentence and the key follow. |
+| W2b ticked "in code" | All its parts are done; what a PC must show is in the list of W3k. |
+
+Lesson: the `.bat` cannot be run here, but the Python inside it can.
+Taking the code out of the file and running it for real turned one
+line of unchecked text into five checked cases. Where a part of
+something that cannot be run is runnable, run that part.
+
+Known and left: the log is added to at each start, so the lines shown
+may be an older start's when this cat wrote nothing; the "--- started"
+lines tell them apart. "Saved" in the lock's comment means "tried to
+save". Nothing of this has run on cmd.exe (W3k, line 21).
+
+## 46. A main menu for paste, built; a cat without a lock says so (items 13d and W2x, 2026-11-29)
+
+| Piece | Where | How it works |
+|---|---|---|
+| The main menu (13d) | `deskcat/macos/menu.py`, `main_menu()`, `EDIT_ENTRIES` | A new `NSMenu` each time: an item with an empty submenu, then "Edit" with Cut, Copy, Paste and Select All (`cut:`, `copy:`, `paste:`, `selectAll:`; keys x, c, v, a). No target on the four. Nothing calls it yet (13f). |
+| No lock, said (W2x) | `deskcat/windows/app.py`, `run()`, `NO_LOCK` | When `_here(folder)` gives None: one sentence with the lock's path on `sys.stderr`, before the window is made. The cat runs all the same. |
+
+Decisions:
+
+| Decision | Why |
+|---|---|
+| 13d was cut in two before it went out (13f) | The owner's rule. Building the menu is one thing, giving it to the app another; they are in different files. |
+| No target on the four items | With none, AppKit sends the action to whatever has the keyboard: the name field. A target would send it somewhere that cannot paste. |
+| "Which can be chosen" is left to AppKit | It asks the field. In the cat's own menu it is switched off, because there the driver decides. |
+| An item with an empty submenu goes first | macOS takes the first item of a main menu for the app's own menu (believed); Edit must not land there. |
+| The key is the small letter alone | AppKit adds Cmd by itself; the real-AppKit test holds that it did. |
+| The sentence about the lock is said in `run()`, on `sys.stderr`, before the window | `_here` only answers "lock or None". Something is wrong though the cat goes on, and under `pythonw` stderr is the log the launcher shows. Said early, while the launcher is still looking for the cat. |
+
+Lesson: a fake checks what the code asks for, the real library checks
+what comes of it. The fake could not know that AppKit puts Cmd on a
+key by itself, or that an item with a submenu gets an action of its
+own; asking the real AppKit in a child process showed both, with no
+screen needed.
+
+Known and left: the menu is not on the app yet (13f), and whether
+paste then works is a line for the owner's first look (11d). A cat
+without a lock still gets "could not start" from the launcher; the
+log lines it shows now say why.

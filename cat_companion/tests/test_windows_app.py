@@ -622,7 +622,7 @@ def let_go_last(win, locks, folder):
     return closed_last and lock.closed_at_delete == [True] and not (folder / "cat.lock").exists()
 
 
-def test_the_lock_is_held_from_before_the_window_until_after_the_save_and_the_destroy(win, real, locks):
+def test_the_lock_is_held_from_before_the_window_until_after_the_save_and_the_destroy(win, real, locks, capsys):
     folder = store.DEFAULT_PATH.parent  # with no path given: next to the default save file
     assert not folder.exists() and win.LOCK == "cat.lock"
 
@@ -633,6 +633,7 @@ def test_the_lock_is_held_from_before_the_window_until_after_the_save_and_the_de
     assert run(win, during) == 0
     names = names_in(win)
     assert names[:2] == ["lock.open", "Tk"] and names[-3] == "store.save" and let_go_last(win, locks, folder)
+    assert capsys.readouterr() == ("", "")  # a cat with its lock has nothing to say
 
 
 def test_the_lock_is_let_go_last_when_the_cat_could_not_start(win, locks, capsys, tmp_path):
@@ -672,23 +673,41 @@ def test_the_lock_is_let_go_last_when_the_main_loop_failed_and_a_leftover_one_wa
     assert names_in(win)[-3] == "store.save" and let_go_last(win, locks, tmp_path)
 
 
+def refused(path, *ignored, **options):
+    raise PermissionError(13, "Access is denied", str(path))
+
+
 @pytest.mark.parametrize(
     "block",
     [
-        lambda folder: folder.write_text("a plain file where the folder should be"),
-        lambda folder: (folder / "cat.lock").mkdir(parents=True),  # a folder where the lock should be
+        lambda win, folder, monkeypatch: folder.write_text("a plain file where the folder should be"),
+        # No lock is to be had in a folder that is there. (A folder where the
+        # lock should be is no such case any more: it reads as a cat's lock.)
+        lambda win, folder, monkeypatch: monkeypatch.setattr(win, "open", refused, raising=False),
     ],
 )
-def test_a_lock_that_cannot_be_opened_stops_nothing(win, real, locks, tmp_path, block):
-    block(tmp_path / "data")
-    assert run(win, lambda: win.tkinter.wait(1000), path=tmp_path / "data" / "state.json") == 0
+def test_a_lock_that_cannot_be_opened_stops_nothing(win, real, locks, monkeypatch, capsys, tmp_path, block):
+    said = []
+
+    def during():
+        said.append(capsys.readouterr())  # by now: later the launcher has long looked for the cat
+        win.tkinter.wait(1000)
+
+    block(win, tmp_path / "data", monkeypatch)
+    assert run(win, during, path=tmp_path / "data" / "state.json") == 0
     assert locks == [None] and len(real.ticks) == 10
+    assert win.NO_LOCK == "The cat could not make its lock file, so the launcher will not see this cat:"
+    # On stderr, which is the log where there is no console.
+    assert [*said, capsys.readouterr()] == [("", f"{win.NO_LOCK} {tmp_path / 'data' / 'cat.lock'}\n"), ("", "")]
 
 
 def test_a_disk_too_full_for_the_number_still_gives_a_lock_and_closing_it_stops_nothing(
     win, loops, locks, monkeypatch, tmp_path
 ):
+    met = []
+
     def full():
+        met.append(names_in(win)[-1:])
         raise OSError(28, "No space left on device")
 
     def opened(*args, **options):
@@ -699,6 +718,9 @@ def test_a_disk_too_full_for_the_number_still_gives_a_lock_and_closing_it_stops_
     monkeypatch.setattr(win, "open", opened, raising=False)
     assert run(win, lambda: locks[0].closed and broken(), path=tmp_path / "state.json") == 0
     assert let_go_last(win, locks, tmp_path)
+    # Met twice and no more: for the number, before anything else, and in
+    # close(). A lock opened some other way would meet no full disk at all.
+    assert met == [[], ["lock.close"]]
 
 
 def test_a_lock_that_cannot_be_deleted_afterwards_is_left_there_and_stops_nothing(
@@ -710,6 +732,30 @@ def test_a_lock_that_cannot_be_deleted_afterwards_is_left_there_and_stops_nothin
     monkeypatch.setattr(win.os, "remove", held)
     assert run(win, path=tmp_path / "state.json") == 0
     assert locks[0].closed and (tmp_path / "cat.lock").exists()
+
+
+def test_a_second_cat_says_that_one_is_there_and_touches_nothing_of_the_first(
+    win, locks, monkeypatch, capsys, tmp_path
+):
+    path, lock, stop, remove = tmp_path / "state.json", tmp_path / "cat.lock", tmp_path / "cat.stop", os.remove
+    lock.write_text("4711")
+    stop.write_text("meant for the cat that is there")
+    tried = []
+
+    def held(file):
+        # Windows deletes no file that a program holds open. This Mac would.
+        if os.fspath(file) == os.fspath(lock):
+            tried.append(file)
+            raise PermissionError(13, "The process cannot access the file", str(file))
+        remove(file)
+
+    monkeypatch.setattr(win.os, "remove", held)
+    assert win.run(path=path, clock=lambda: NOON) == 0 and win.ALREADY_HERE == "The cat is already on the desktop."
+    said_so = capsys.readouterr()
+    assert said_so.out == win.ALREADY_HERE + "\n" and said_so.err == ""  # no error: not where the errors go
+    # No window, no save, no lock of its own, and the one try at the other's was the question.
+    assert names_in(win) == [] and locks == [] and not path.exists() and len(tried) == 1
+    assert lock.read_text() == "4711" and stop.read_text() == "meant for the cat that is there"
 
 
 def test_a_stop_file_ends_the_cat_within_a_second_with_one_save_and_is_gone(win, real, locks, monkeypatch, tmp_path):
@@ -726,6 +772,21 @@ def test_a_stop_file_ends_the_cat_within_a_second_with_one_save_and_is_gone(win,
     names = names_in(win)
     assert names[-4:-2] == ["Tk.quit", "store.save"] and names.count("store.save") == 1
     assert saved_at(path) == "2026-11-28T12:00:03" and not stop.exists() and let_go_last(win, locks, tmp_path)
+
+
+def test_a_stop_file_in_the_cats_first_second_is_obeyed_and_not_taken_for_an_old_one(win, real, locks, tmp_path):
+    path, stop = tmp_path / "state.json", tmp_path / "cat.stop"
+
+    def during():
+        stop.write_text("")  # the main loop has only just begun: the old ones went before the lock
+        win.tkinter.wait(60000)
+
+    assert run(win, during, path=path, ends=True) == 0
+    names = names_in(win)
+    assert names[-4:-2] == ["Tk.quit", "store.save"] and names.count("store.save") == 1
+    # The very first look, to the millisecond: it comes before the tick that is due with it.
+    assert saved_at(path) == "2026-11-28T12:00:01" and real.ticks == [at(ms) for ms in range(100, 1000, 100)]
+    assert not stop.exists() and let_go_last(win, locks, tmp_path)
 
 
 def test_a_stop_file_that_cannot_be_deleted_still_ends_the_cat(win, loops, locks, tmp_path):

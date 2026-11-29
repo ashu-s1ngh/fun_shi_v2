@@ -1,8 +1,9 @@
 """The cat's menu on macOS: one menu for the right click on the cat and for the
-item in the menu bar, and the small window that asks for the cat's name.
+item in the menu bar, the small window that asks for the cat's name, and the
+app's main menu, which that window needs for Cmd-V and its like.
 
-What the menu holds and does is not decided here: the entries come from the
-driver, and the key of a chosen one goes back to it.
+What the cat's menu holds and does is not decided here: the entries come from
+the driver, and the key of a chosen one goes back to it.
 """
 
 import traceback
@@ -14,6 +15,15 @@ from deskcat.store import NAME_LIMIT, clean_name
 # What the menu bar shows. The same whatever the cat is called: a name may be
 # 40 characters long, and the menu bar has no room for that.
 STATUS_TITLE = "\N{CAT FACE}"
+
+# What the Edit menu of the main menu holds: title, action, key. The key is
+# the small letter alone: AppKit adds Cmd by itself.
+EDIT_ENTRIES = (
+    ("Cut", "cut:", "x"),
+    ("Copy", "copy:", "c"),
+    ("Paste", "paste:", "v"),
+    ("Select All", "selectAll:", "a"),
+)
 
 # Held while the name window is open: the menu bar item still works then, and
 # a second name window on top of the first helps nobody.
@@ -132,3 +142,29 @@ def _name_window(text):
     if alert.runModal() != AppKit.NSAlertFirstButtonReturn:
         return None
     return str(field.stringValue())
+
+
+def main_menu():
+    """The main menu for the app, a new one each time: an Edit menu with Cut,
+    Copy, Paste and Select All.
+
+    macOS looks Cmd-X, Cmd-C, Cmd-V and Cmd-A up in the app's main menu.
+    With none, they only beep in the name window's text field.
+    """
+    menu = AppKit.NSMenu.alloc().init()
+    # macOS takes the first item of a main menu for the app's own menu, so
+    # Edit is not put there: an item with an empty menu goes first.
+    own = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_("", None, "")
+    own.setSubmenu_(AppKit.NSMenu.alloc().init())
+    menu.addItem_(own)
+    # Which of the four can be chosen is left to AppKit here, unlike in the
+    # cat's menu: it asks whatever has the keyboard.
+    edit = AppKit.NSMenu.alloc().initWithTitle_("Edit")
+    for title, action, key in EDIT_ENTRIES:
+        # No target is set, and that is the whole point: with none, AppKit
+        # sends the action to whatever has the keyboard, the name field.
+        edit.addItem_(AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, action, key))
+    item = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_("Edit", None, "")
+    item.setSubmenu_(edit)
+    menu.addItem_(item)
+    return menu

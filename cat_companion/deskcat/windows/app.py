@@ -8,8 +8,9 @@ little that is done here around them is wrapped by `own` in _stay().
 The launcher starts the cat with no console and cannot ask Windows whether
 a cat is there. Windows deletes no file that a program holds open, so the
 cat holds one open, LOCK, for as long as it lives: "can I delete it?" is
-the launcher's question. And with no console there is no Ctrl-C: the cat
-goes, with a save, when it finds a file STOP next to the lock.
+the launcher's question, and the first thing a cat asks: where one is
+there, a second one goes at once. And with no console there is no Ctrl-C:
+the cat goes, with a save, when it finds a file STOP next to the lock.
 """
 
 import contextlib
@@ -30,6 +31,12 @@ from deskcat.menu import Menu
 from deskcat.windows.window import CatWindow, tk_root
 
 NO_START = "The cat could not start:"
+
+# What a second cat says before it goes. No error: the launcher's words.
+ALREADY_HERE = "The cat is already on the desktop."
+
+# What a cat that runs without its lock says first; the lock's path follows.
+NO_LOCK = "The cat could not make its lock file, so the launcher will not see this cat:"
 
 # The file the cat holds open while it lives, in the folder of the save file.
 LOCK = "cat.lock"
@@ -57,9 +64,18 @@ def run(path=None, clock=datetime.now):
     if path is None:
         path = store.DEFAULT_PATH
     folder = Path(path).parent
+    # First of all, before anything left from before is cleared away: is a
+    # cat there? Windows deletes no file that a program holds open, so a lock
+    # that is still there after the try is held by a cat. Everything stays
+    # that cat's, the stop file too, which may be meant for it, and this one
+    # only says so and goes. A lock left by a cat that was killed is gone
+    # with the try, and _here() makes a new one.
+    if not _cleared(folder / LOCK):
+        print(ALREADY_HERE)
+        return 0
     stop = folder / STOP
-    # A stop file left from before asks nothing of this cat. It goes first of
-    # all, before the lock says that a cat is here: one written by whoever
+    # A stop file left from before asks nothing of this cat. It goes next,
+    # before the lock says that a cat is here: one written by whoever
     # has seen the lock is then never taken for an old one. Started with one
     # that stays, the cat would leave again within a second, every time,
     # with nothing said.
@@ -67,21 +83,31 @@ def run(path=None, clock=datetime.now):
         print(f"{NO_START} {stop} is left from before and could not be deleted.", file=sys.stderr)
         return 1
     # Held from before the window is made until the save is done and the
-    # window is gone, whichever way out is taken.
+    # window is gone, on every way out that comes back here. One does not:
+    # an error in a driver call ends in Driver._fail, which saves and then
+    # ends the process at once. The lock file is then left behind; Windows
+    # frees it with the process (believed, not seen on a PC). The save came
+    # first, so "the lock is free" still means "the cat has saved", as the
+    # launcher reads it. The leftover file goes with the next cat's first
+    # question above or the launcher's look: both delete a lock nobody holds.
     lock = _here(folder)
+    if lock is None:
+        # The cat runs all the same, and this is the only trace of why the
+        # launcher finds none: said now, while there is still a cat to see.
+        print(f"{NO_LOCK} {folder / LOCK}", file=sys.stderr)
     try:
         return _stay(path, clock, stop)
     finally:
         _leave(lock)
 
 
-def _cleared(stop):
-    """Delete the stop file if there is one; True when none is left. The
+def _cleared(file):
+    """Delete this file if there is one; True when none is left. The
     question is "is it still there?" and not "did the delete fail?": a
     delete fails too where there is no file, or no folder for one."""
     with contextlib.suppress(OSError):
-        os.remove(stop)
-    return not os.path.exists(stop)
+        os.remove(file)
+    return not os.path.exists(file)
 
 
 def _here(folder):

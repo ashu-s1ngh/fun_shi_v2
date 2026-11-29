@@ -1146,3 +1146,199 @@ Append only. Newest entry at the bottom.
 - The two agents live only in this chat; another chat starts its own
   two once. `../PREFERENCES.md` says two items for each agent in a
   round; in this chat the owner named one each from round 19 on.
+
+## 2026-11-29: checkout `fun-shi-core` set up
+
+- New checkout on commit c7e7cb6 ("Sync updates from fun-shi-base"),
+  which holds rounds 18 to 21. `../PREFERENCES.md` read (115 lines, 11
+  sections) and taken as the rules for this chat; no rule was new.
+- Environment made inside this folder: `.venv` with Python 3.15.2,
+  pytest 9.2.0 and pyobjc-framework-Cocoa 13.1, temp folder
+  `.venv/tmp`, `.venv/setup_done` written. Full suite: 697 passed.
+- `run_cat.command` got its "can be run" mark again (the commit stores
+  it without; one launcher test needs it). Git shows that and this
+  entry as the only changes. No source code was edited, no agents
+  were started, nothing is running.
+- State: 60 boxes ticked, 18 open. Next in line, only on the owner's
+  word: `logic` on W2u then W2v; `platform` on W2p (to be cut in two
+  first) and W2n (the same).
+
+## 2026-11-29: round 22, items W2u and W2p
+
+- The owner named one item each: W2u to `logic`, W2p to `platform`.
+  `../PREFERENCES.md` says two a round; the number is the owner's and
+  no rule was changed, so the file stays as it is.
+- Before it went out W2p was cut in two in the checklist: W2p is the
+  question and the stop file, the new W2y is the wait and the two
+  closing sentences. The decisions were written into W2p first.
+- The two agents were started once in this chat (`logic`, `platform`),
+  both at the same time, each with its one item.
+- W2u (`logic`): the full-disk test in `tests/test_windows_app.py` now
+  holds that its fake was met, twice and from where. Test file only.
+- W2p (`platform`): `:already` in `run_cat.bat` asks; S and Enter
+  writes `data\cat.stop`, any other answer leaves the cat. One new
+  test and two pins widened in `tests/test_launcher.py`.
+- Checked by the main agent: both diffs read, full suite 698 passed
+  (697 before, one new test), five breaks run again in a scratch copy
+  (deleted), each failed a test. Two lines added to the PC list of
+  W3k (17 and 18). Walkthrough section 42 and the Windows how-to-run
+  paragraph written.
+- State: 62 boxes ticked, 17 open. Nothing committed, nothing running,
+  no `data/` folder, no scratch files.
+- Next, only on the owner's word: `logic` W2v; `platform` W2y. W2n
+  holds two things and is cut before it goes out. W2v is in the app's
+  test file, so W3g, W3h, W2q, W2w and W2x wait for it.
+
+## 2026-11-29: round 23, items W2v and W2y
+
+- The owner named one item each ("W2V2 logic and W2I2 platform", read
+  as W2v to `logic` and W2y to `platform`, the two named in the last
+  Next list). Sent to the same two agents as round 22.
+- W2y's decisions were written into its checklist item before it went
+  out (ten tries, the wait before the look, "put away" closes by
+  itself, "did not go away" through `:stop`, the stop file left).
+- W2v (`logic`): one new test in `tests/test_windows_app.py`: a stop
+  file in the cat's first second ends it at the first look.
+- W2y (`platform`): `run_cat.bat` has the labels `:waiting` and
+  `:gone`; one new test and three pins widened in
+  `tests/test_launcher.py`.
+- Checked by the main agent: both diffs read, full suite 700 passed
+  (698 before, two new tests), seven breaks run again in a scratch
+  copy (deleted), each failed a test. PC list of W3k: line 18
+  rewritten, line 19 added. Walkthrough section 43 and the Windows
+  how-to-run paragraph written; a note on W2n in its item.
+- State: 64 boxes ticked, 15 open. W2b stays open until W2n is done.
+  Nothing committed, nothing running, no `data/` folder, no scratch
+  files.
+- Next, only on the owner's word: `platform` W2n, cut in two first.
+  `logic` has no open item of its own left; the open app items (W2q,
+  W2w, W2x, W3g, W3h) are `platform`'s by the checklist and share
+  `deskcat/windows/app.py` and its test file, so one of them could go
+  to `logic` while `platform` is on the launcher.
+
+## 2026-11-29: round 24, items W2n and W2q
+
+- The owner named one item each: W2n to `platform`, W2q to `logic`
+  (W2q was `platform`'s by the list; `logic` had none of its own).
+- Before it went out W2n was cut in two in the checklist: W2n is the
+  wait for the cat's lock after the start, the new W2z shows the end
+  of the log. Decisions for W2n and for W2q were written into their
+  items first.
+- W2n (`platform`): `run_cat.bat` has the labels `:starting` and
+  `:started`; "The cat is on the desktop." is said only after the lock
+  was seen, else "The cat could not start." One new test and four pins
+  widened in `tests/test_launcher.py`.
+- W2q (`logic`): `run()` in `deskcat/windows/app.py` asks the lock
+  first; a second cat prints one sentence and ends with 0, touching
+  nothing. One new test; one case of an older test replaced on
+  purpose (a folder named `cat.lock` now reads as a cat).
+- Checked by the main agent: both diffs read, full suite 702 passed
+  (700 before, two new tests), ten breaks run again in a scratch copy
+  (deleted), each failed a test. PC list of W3k: lines 20 to 22
+  added. Walkthrough section 44 and the Windows how-to-run paragraph
+  written.
+- State: 66 boxes ticked, 14 open. W2b stays open until W2z is done.
+  Nothing committed, nothing running, no `data/` folder, no scratch
+  files.
+- Next, only on the owner's word: `platform` W2z; `logic` W2w (a
+  comment in the app file, `platform`'s by the list). W2x, W3g and
+  W3h share the app file and go one at a time after it.
+
+## 2026-11-29: round 25, items W2z and W2w
+
+- The owner named one item each: W2z to `platform`, W2w to `logic`.
+  Neither was cut; the decisions for both were written into their
+  items first, and the one line of Python for W2z was tried by the
+  main agent before it went out.
+- W2z (`platform`): when no cat came, `run_cat.bat` shows the last 15
+  lines of `data\cat.log` and then says so. One new text test and one
+  test that runs the `.bat`'s Python line for real (five cases) in
+  `tests/test_launcher.py`.
+- W2w (`logic`): the comment on the lock in `run()` of
+  `deskcat/windows/app.py` now says what the code does. No code line
+  changed.
+- W2b (the Windows launcher without a console) is ticked: all its
+  parts are done in code. None of it has run on a PC.
+- Checked by the main agent: both diffs read, full suite 708 passed
+  (702 before; six new: one text test, five real runs), seven breaks
+  run again in a scratch copy (deleted), each failed a test. PC list
+  of W3k: line 21 rewritten. Walkthrough section 45 and the Windows
+  how-to-run paragraph written.
+- A pytest process seen at the end belongs to another project's
+  folder (`alfred-v2-dev`) and was left alone.
+- State: 69 boxes ticked, 11 open. Nothing committed, nothing running,
+  no `data/` folder, no scratch files.
+- Next, only on the owner's word: `logic` W2x (a cat that could not
+  take its lock says so; the app file it has just worked in);
+  `platform` 13d (paste in the macOS name window), cut in two first.
+  W3g and W3h share the app file with W2x and wait for it.
+
+## 2026-11-29: round 26, items W2x and 13d
+
+- The owner named one item each ("W to X to logic and 13D to
+  platform", read as W2x and 13d).
+- Before it went out 13d was cut in two in the checklist: 13d builds
+  the main menu, the new 13f gives it to the app. Decisions for 13d
+  and for W2x were written into their items first.
+- W2x (`logic`): a cat that gets no lock says so on `sys.stderr`, with
+  the lock's path, and runs all the same. The module docstring of
+  `deskcat/windows/app.py` was rewrapped. No new test; two widened.
+- 13d (`platform`): `main_menu()` and `EDIT_ENTRIES` in
+  `deskcat/macos/menu.py`. Three new tests in
+  `tests/test_macos_menu.py`, one of them with the real AppKit in a
+  child process. Nothing calls the function yet.
+- Checked by the main agent: both diffs read, full suite 711 passed
+  (708 before, three new tests), eight breaks run again in a scratch
+  copy (deleted), each failed a test. Lines added to item 11d for the
+  owner's first look. Walkthrough section 46 written.
+- State: 71 boxes ticked, 10 open. Nothing committed, nothing running,
+  no `data/` folder, no scratch files.
+- Next, only on the owner's word: `platform` 13f (the app is given
+  its main menu); `logic` W3g (the Windows mouse wired into the app,
+  `platform`'s by the list). W3h shares the app file with W3g and
+  comes after it.
+
+## 2026-11-29: background check, nothing to close
+
+- Asked by the owner to close or delete anything left in the
+  background. Found nothing to close: no routines (this chat and the
+  whole account), no background commands or monitors, and both agents
+  (`logic`, `platform`) are finished, not running.
+- The pytest processes seen on the Mac belong to another project's
+  folder (`leadsense-v2-try`) and were left alone.
+- State unchanged: 711 tests pass, 71 boxes ticked, 10 open, nothing
+  committed, no `data/` folder, no scratch files.
+
+## 2026-11-29: chat `fun-shi-core` wrapped up
+
+- Asked by the owner to wrap up and to do any promise left open: none
+  was open, and nothing new was started. The "Next" lists are
+  information, not promises.
+- Full suite once more: 711 passed. Docs checked against the code:
+  every name the checklist and the walkthrough (sections 42 to 46)
+  give for this chat's work exists in the files; 71 boxes ticked, 10
+  open; `run_cat.bat` has 173 lines, all with Windows line endings.
+  One standing line of the walkthrough was behind the code (the file
+  list's line for `deskcat/macos/menu.py`) and was brought up to
+  date.
+- Done in this chat: rounds 22 to 26, one item for each agent a round
+  (W2u, W2p, W2v, W2y, W2n, W2q, W2z, W2w, W2x, 13d). W2p, W2n and 13d
+  were cut in two first (W2y, W2z, 13f). W2b, the Windows launcher
+  without a console, is ticked: complete in code, never run on a PC.
+- Nothing is committed. Against the last commit (c7e7cb6) git shows 10
+  files changed and none new: the three docs, `run_cat.bat`,
+  `run_cat.command` (its "can be run" mark only),
+  `deskcat/windows/app.py`, `deskcat/macos/menu.py` and three test
+  files. Nothing is running, no routine exists, no `data/` folder and
+  no scratch files are left.
+- For whoever goes on: next in line are `platform` on 13f (the macOS
+  app is given its main menu) and `logic` on W3g (the Windows mouse
+  wired into the app), only on the owner's word. W3h shares the app
+  file with W3g and comes after it. Waiting for the owner: 11d, the
+  first look on a real screen (it now has lines for paste in the
+  name window), and every check that needs a Windows PC (the list is
+  item W3k, 22 lines).
+- The two agents live only in this chat; another chat starts its own
+  two once. `../PREFERENCES.md` says two items for each agent in a
+  round; in this chat the owner named one each in every round, and
+  no rule was changed.

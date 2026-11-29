@@ -44,7 +44,11 @@ def add_menu_fakes(fake):
         def init(self):
             # As in AppKit: until told otherwise the menu decides by itself
             # which items can be chosen.
-            self.items, self.autoenables, self.delegate = [], True, (lambda: None)
+            self.items, self.autoenables, self.delegate, self.title = [], True, (lambda: None), ""
+            return self
+
+        def initWithTitle_(self, title):
+            self.init().title = title
             return self
 
         def setAutoenablesItems_(self, flag):
@@ -63,8 +67,11 @@ def add_menu_fakes(fake):
     class NSMenuItem(NSObject):
         def initWithTitle_action_keyEquivalent_(self, title, action, key):
             self.title, self.action, self.key = title, action, key
-            self.target, self.represented, self.enabled = (lambda: None), None, True
+            self.target, self.represented, self.enabled, self.submenu = (lambda: None), None, True, None
             return self
+
+        def setSubmenu_(self, menu):
+            self.submenu = menu
 
         def setTarget_(self, target):
             # As in AppKit: an item does not keep its target alive.
@@ -396,6 +403,64 @@ def test_sleep_name_and_quit_from_the_menu_with_the_real_driver_menu_and_loop(ma
     assert ends == ["end"] and path.read_bytes() == saved  # the ending is the window layer's, and so is its save
 
 
+FOUR = [("Cut", "cut:", "x"), ("Copy", "copy:", "c"), ("Paste", "paste:", "v"), ("Select All", "selectAll:", "a")]
+
+
+def test_the_main_menu_holds_an_empty_first_menu_and_an_edit_menu_with_the_four(mac):
+    menu = mac.main_menu()
+    own, edit = menu.items
+    # macOS takes the first item for the app's own menu: an empty one goes
+    # there, so that Edit is not taken for it.
+    assert (own.title, own.submenu.title, own.submenu.items) == ("", "", [])
+    assert (edit.title, edit.submenu.title) == ("Edit", "Edit")
+    assert all((item.action, item.key) == (None, "") for item in menu.items)
+    four = edit.submenu.items
+    assert [(item.title, item.action, item.key) for item in four] == FOUR == list(mac.EDIT_ENTRIES)
+    # No target: AppKit then sends the action to whatever has the keyboard,
+    # which is the name field. And AppKit is left to say which can be chosen.
+    assert all(item.target() is None and item.represented is None and item.enabled for item in four)
+    assert menu.autoenables and own.submenu.autoenables and edit.submenu.autoenables
+
+
+def test_the_main_menu_is_a_new_one_each_time_and_leaves_the_cats_menu_as_it_was(mac):
+    kept = mac.CatMenu(Chosen())
+    before = opened(kept.menu)
+    first, second = mac.main_menu(), mac.main_menu()
+    menus = [first, second, *(item.submenu for menu in (first, second) for item in menu.items), kept.menu]
+    assert len(menus) == len({id(menu) for menu in menus}) == 7
+    assert len(first.items) == len(second.items) == 2 and len(second.items[1].submenu.items) == 4
+    assert opened(kept.menu) == before and len(before) == len(ENTRIES) and kept.menu.autoenables is False
+
+
+# A real menu, built with no screen, no app run and nothing shown: a child
+# process asks it what it holds. Cmd is what AppKit adds to the key by itself.
+MAIN_MENU_PROBE = """
+import json, sys
+try:
+    import AppKit
+except ImportError:
+    sys.exit(3)
+from deskcat.macos import menu
+top = menu.main_menu().itemArray()
+own, edit = (item.submenu() for item in top)
+cmd = AppKit.NSEventModifierFlagCommand
+four = [
+    [str(item.title()), str(item.action()), str(item.keyEquivalent()), item.target() is None and item.keyEquivalentModifierMask() == cmd]
+    for item in edit.itemArray()
+]
+print(json.dumps([len(top), own.numberOfItems(), str(top[1].title()), str(edit.title()), bool(edit.autoenablesItems()), four]))
+"""
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="AppKit exists only on macOS")
+def test_the_main_menu_built_by_the_real_appkit_holds_the_four_with_cmd_and_no_target():
+    done = subprocess.run([sys.executable, "-B", "-c", MAIN_MENU_PROBE], cwd=PROJECT_ROOT, capture_output=True, text=True)
+    if done.returncode == 3:
+        pytest.skip("the real AppKit is not installed here")
+    assert done.returncode == 0, f"the child ended with {done.returncode}: {done.stderr[-300:]}"
+    assert json.loads(done.stdout) == [2, 0, "Edit", "Edit", True, [[*entry, True] for entry in FOUR]]
+
+
 # What calls are made on in menu.py that is plain Python (see appkit_used_in).
 PLAIN = {"self", "self.owner", "self._driver", "items"}
 # Classes that are not named in menu.py but whose things it is handed: the
@@ -411,11 +476,12 @@ print(",".join(selector for selector in sys.argv[2:] if selector not in has))
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="AppKit exists only on macOS")
-def test_every_appkit_name_and_method_used_exists_in_the_real_appkit():
+def test_every_appkit_name_and_method_used_exists_in_the_real_appkit(mac):
     source = SOURCE.read_text()
     names, methods, others = appkit_used_in(source, PLAIN)
     assert {"NSMenu", "NSMenuItem", "NSStatusBar", "NSAlert", "NSTextField", "NSWorkspace", "NSObject"} <= set(names)
     assert {"setAutoenablesItems_", "statusItemWithLength_", "runModal", "activateWithOptions_", "button"} <= set(methods)
+    assert {"initWithTitle_", "setSubmenu_"} <= set(methods)
     assert PLAIN <= others  # nothing is listed that is not there
 
     # The two methods written for AppKit to call. One is the action the items
@@ -425,6 +491,12 @@ def test_every_appkit_name_and_method_used_exists_in_the_real_appkit():
     methods = [method for method in methods if method not in ours]
     assert missing_from_real_appkit([*names, *HANDED], methods) == ""
     assert missing_from_real_appkit([*names, "NSMenuu"], [*methods, "runModel"]) == "NSMenuu,activateWithOptions_,button,setInitialFirstResponder_,runModel"
+
+    # The four actions of the main menu are not ours: the text that is being
+    # typed into has them, and a misspelt one would only never be found.
+    actions = [action.replace(":", "_") for _, action, _ in mac.EDIT_ENTRIES]
+    assert len(actions) == 4 and all(source.count(f'"{action}"') == 1 for _, action, _ in mac.EDIT_ENTRIES)
+    assert missing_from_real_appkit(["NSText"], [*actions, "selectall_"]) == "selectall_"
 
     asked = ["NSMenuDelegate", "menuNeedsUpdate:", "menuNeedsUpdat:"]
     done = subprocess.run([sys.executable, "-B", "-c", PROTOCOL_PROBE, *asked], cwd=PROJECT_ROOT, capture_output=True, text=True)

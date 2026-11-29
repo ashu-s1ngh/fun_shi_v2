@@ -410,6 +410,40 @@ PYTHONW_CHECK = 'if not exist ".venv\\Scripts\\pythonw.exe" goto :nopythonw'
 LOCK_DELETED = 'if exist "data\\cat.lock" del "data\\cat.lock" >nul 2>nul'
 LOCK_STILL_THERE = 'if exist "data\\cat.lock" goto :already'
 ALREADY_THERE = "The cat is already on the desktop."
+# What is asked when a cat is already there, and what S and Enter leads to.
+ANSWER_EMPTIED = 'set "ANSWER="'
+QUESTION = "Type S and press Enter to put the cat away, or press Enter alone to leave it there: "
+ASKED = f'set /p "ANSWER={QUESTION}"'
+NO_ANSWER = "if not defined ANSWER exit /b 0"
+QUOTES_OUT = 'set "ANSWER=%ANSWER:"=%"'
+NOT_S = 'if /i not "%ANSWER%"=="S" exit /b 0'
+# The cat ends, with a save, within a second of finding this file.
+STOP_WRITTEN = 'type nul > "data\\cat.stop"'
+ASKED_TO_GO = "The cat was asked to go away."
+# After S: a count, the loop that waits for the cat to go, and its two ends.
+COUNT_FROM_0 = 'set "TRIES=0"'
+ONE_SECOND = "ping -n 2 127.0.0.1 >nul"
+LOCK_GONE = 'if not exist "data\\cat.lock" goto :gone'
+ONE_MORE_TRY = "set /a TRIES+=1"
+NOT_YET_10 = 'if not "%TRIES%"=="10" goto :waiting'
+WINDOWS_DID_NOT_GO = "The cat did not go away. Start this again and answer S once more."
+PUT_AWAY = "The cat was put away. Double-click this file again to bring it back."
+CLOSES_BY_ITSELF = "This window closes by itself in a few seconds."
+FIVE_SECONDS = "ping -n 6 127.0.0.1 >nul"
+# After the start: the same count, in a loop that waits for the cat to come.
+STARTING = "Starting the cat..."
+LOCK_HELD = 'if exist "data\\cat.lock" goto :started'
+STILL_NOT_10 = 'if not "%TRIES%"=="10" goto :starting'
+WINDOWS_NOT_STARTED = "The cat could not start. The lines above are the end of data\\cat.log in this folder."
+# Only single quotes inside and no percent sign: cmd.exe reads double quotes
+# and percent signs. No `try` fits on one line, so the log is asked for.
+LOG_CODE = (
+    "import pathlib, sys; sys.stdout.reconfigure(errors='replace'); p = pathlib.Path('data/cat.log'); "
+    "print(*(p.read_text(encoding='utf-8', errors='replace').splitlines()[-15:]"
+    " if p.is_file() else ['The cat wrote no log.']), sep='\\n')"
+)
+LOG_SHOWN = f'".venv\\Scripts\\python.exe" -c "{LOG_CODE}"'
+WINDOWS_ON_THE_DESKTOP = "The cat is on the desktop."
 # These characters mean something to cmd.exe even inside an echo line.
 MEANT_FOR_CMD = set("&|<>()%")
 
@@ -452,14 +486,21 @@ def test_windows_launcher_starts_the_cat_on_its_own_with_no_console_and_closes_b
     assert PYTHONW_CHECK in lines[run:start]
     missing = lines.index(":nopythonw")
     assert lines[missing + 1 : missing + 3] == [f"echo {NO_PYTHONW}", "goto :stop"]
-    # `start` gives no exit code for the cat, so two lines of words follow and
-    # no check. Then about five seconds (`timeout` fails in a window with no
-    # keyboard) and the window goes, with no key waited for.
-    said = lines[start + 1 : start + 3]
-    assert all(line.startswith("echo ") for line in said)
-    assert lines[start + 3 : start + 5] == ["ping -n 6 127.0.0.1 >nul", "exit /b 0"]
-    assert "pause" not in lines[run : start + 5]
-    assert not MEANT_FOR_CMD & set("".join(said) + NO_PYTHONW)
+    # `start` gives no exit code for the cat, so the lock is asked whether
+    # one came: a line of words, the count's start, and the script runs on
+    # into the loop that waits for it.
+    assert lines[start + 1 : start + 5] == [f"echo {STARTING}", COUNT_FROM_0, "", ":starting"]
+    # A cat that came: two lines of words, about five seconds (`timeout`
+    # fails in a window with no keyboard) and the window goes, with no key
+    # waited for.
+    assert commands_under(lines, ":started") == [
+        f"echo {WINDOWS_ON_THE_DESKTOP}",
+        f"echo {CLOSES_BY_ITSELF}",
+        FIVE_SECONDS,
+        "exit /b 0",
+    ]
+    assert "pause" not in lines[run : lines.index(":already")]
+    assert not MEANT_FOR_CMD & set(STARTING + WINDOWS_ON_THE_DESKTOP + CLOSES_BY_ITSELF + NO_PYTHONW)
 
 
 def test_windows_launcher_jumps_only_to_labels_that_exist():
@@ -477,10 +518,16 @@ def test_windows_launcher_never_closes_without_waiting():
     # Whatever went wrong stays on screen until a key is pressed.
     bad = [i for i in exits if lines[i] == "exit /b 1"]
     assert bad and all(lines[i - 1] == "pause" for i in bad)
-    # The two other ways out wait as well: a good start for a few seconds,
-    # a cat that was already there for a key.
-    good = sorted(set(exits) - set(bad))
-    assert [lines[i - 1 : i + 1] for i in good] == [["ping -n 6 127.0.0.1 >nul", "exit /b 0"], ["pause", "exit /b 0"]]
+    # Two ways out need no wait: the owner has just answered that the cat
+    # stays, and nothing is left to read.
+    answered = [i for i in exits if lines[i] in (NO_ANSWER, NOT_S)]
+    assert [lines[i] for i in answered] == [NO_ANSWER, NOT_S]
+    # The two other ways out wait a few seconds, with no key asked for: a
+    # cat that came, and a cat that was put away.
+    good = sorted(set(exits) - set(bad) - set(answered))
+    assert [lines[i - 1 : i + 1] for i in good] == [[FIVE_SECONDS, "exit /b 0"]] * 2
+    assert [commands_under(lines, label)[-2:] for label in (":started", ":gone")] == [[FIVE_SECONDS, "exit /b 0"]] * 2
+    assert answered[-1] < good[-1]
 
 
 def test_windows_launcher_asks_whether_a_cat_is_there_right_before_it_starts_one():
@@ -491,27 +538,184 @@ def test_windows_launcher_asks_whether_a_cat_is_there_right_before_it_starts_one
     assert lines.index(":run") < check < deleted and still_there == deleted + 1
     # Nothing but words lies between asking and starting.
     assert still_there < start and all(line.startswith("rem ") for line in lines[still_there + 1 : start])
-    # The lock is touched nowhere else, and `del` gives no exit code when it
-    # fails, so none is asked for: these two lines are all there is.
-    assert [line for line in lines if "cat.lock" in line and not line.startswith("rem ")] == [LOCK_DELETED, LOCK_STILL_THERE]
+    # `del` gives no exit code when it fails, so none is asked for: these two
+    # lines are all there is. The lock is touched in two more places only,
+    # the same way: where the launcher waits for the cat it started, and
+    # where it waits for a cat to go.
+    named = [line for line in lines if "cat.lock" in line and not line.startswith("rem ")]
+    assert named == [LOCK_DELETED, LOCK_STILL_THERE, LOCK_DELETED, LOCK_HELD, LOCK_DELETED, LOCK_GONE]
     # cmd.exe reads some of these even in a line of words.
     assert not any(MEANT_FOR_CMD & set(line) for line in lines[check + 1 : deleted])
+
+
+def lines_under(lines, label):
+    start = lines.index(label)
+    after = [i for i in range(start + 1, len(lines)) if lines[i].startswith(":")]
+    return lines[start + 1 : after[0] if after else len(lines)]
+
+
+def commands_under(lines, label):
+    return [line for line in lines_under(lines, label) if line and not line.startswith("rem ")]
 
 
 def test_windows_launcher_tells_of_a_cat_that_is_already_there_waits_and_starts_none():
     lines = WINDOWS_LAUNCHER.read_text().splitlines()
     already = lines.index(":already")
-    after = [i for i in range(already + 1, len(lines)) if lines[i].startswith(":")]
-    under = [line for line in lines[already + 1 : after[0] if after else len(lines)] if line]
-    # A key is waited for, and no cat is started. Code 0: a cat that is
-    # there is no error, so this does not leave through :stop.
-    assert under == [f"echo {ALREADY_THERE}", "echo.", "pause", "exit /b 0"]
-    assert not MEANT_FOR_CMD & set(ALREADY_THERE)
+    under = commands_under(lines, ":already")
+    # The owner is asked. S and Enter: the cat is told, and the count for
+    # the wait starts. An answer that is not S leaves with code 0: a cat that
+    # is there is no error.
+    assert under == [
+        f"echo {ALREADY_THERE}",
+        ANSWER_EMPTIED,
+        ASKED,
+        NO_ANSWER,
+        QUOTES_OUT,
+        NOT_S,
+        STOP_WRITTEN,
+        f"echo {ASKED_TO_GO}",
+        COUNT_FROM_0,
+    ]
+    # Nothing ends or jumps away after the S: the script runs on into the wait.
+    assert lines[already + 1 + len(lines_under(lines, ":already"))] == ":waiting"
+    # No cat is started here.
+    assert not any("start" in line.split() or "deskcat" in line for line in under)
     # Reached by its jump alone: what stands above it ends the script or
     # jumps away, so a good start does not run on into it.
     above = [line for line in lines[:already] if line][-1]
     assert above.startswith(("exit /b ", "goto "))
     assert lines.index(WINDOWS_START) < already
+
+
+def test_windows_launcher_asks_before_it_tells_the_cat_to_go_and_takes_only_s_for_a_yes():
+    lines = WINDOWS_LAUNCHER.read_text().splitlines()
+    under = lines_under(lines, ":already")
+    emptied, asked, no_answer, quotes_out, not_s, stop = (
+        under.index(line) for line in (ANSWER_EMPTIED, ASKED, NO_ANSWER, QUOTES_OUT, NOT_S, STOP_WRITTEN)
+    )
+    # `set /p` leaves the name as it was when Enter alone is pressed, so it is
+    # emptied right before: one left over would be taken for an answer.
+    assert asked == emptied + 1
+    # "Not set" first: on a name that is not set the line after it gives back
+    # its own text. That one takes the quote marks out, which would break the
+    # compare that follows.
+    assert asked < no_answer and (quotes_out, not_s) == (no_answer + 1, no_answer + 2)
+    # Only an S gets as far as the stop file: nothing but words lies between,
+    # and nothing else in the file touches it.
+    assert not_s < stop and all(line.startswith("rem ") for line in under[not_s + 1 : stop])
+    assert [line for line in lines if "cat.stop" in line and not line.startswith("rem ")] == [STOP_WRITTEN]
+    # cmd.exe reads some of these even in a line of words.
+    words = [line for line in under if line.startswith("rem ")] + [ALREADY_THERE, QUESTION, ASKED_TO_GO]
+    assert len(words) > 3 and not MEANT_FOR_CMD & set("".join(words))
+
+
+def test_windows_launcher_waits_for_the_cat_to_go_and_says_what_happened():
+    lines = WINDOWS_LAUNCHER.read_text().splitlines()
+    waiting, gone = commands_under(lines, ":waiting"), commands_under(lines, ":gone")
+    # The cat looks for the stop file once a second, so the wait comes before
+    # the look. The delete first, as before a start: a lock left by a cat
+    # that ended without deleting it counts as gone.
+    assert waiting[:3] == [ONE_SECOND, LOCK_DELETED, LOCK_GONE]
+    # The loop ends: the count starts above the label, one line raises it,
+    # and the only jump back is the line that asks for ten.
+    assert waiting[3:5] == [ONE_MORE_TRY, NOT_YET_10]
+    counted = lines[lines.index(":already") :]
+    assert [line for line in counted if "TRIES" in line] == [COUNT_FROM_0, ONE_MORE_TRY, NOT_YET_10]
+    assert counted.index(COUNT_FROM_0) < counted.index(":waiting")
+    assert [line for line in lines if ":waiting" in line] == [":waiting", NOT_YET_10]
+    # Did not go: said, then a key and code 1.
+    assert waiting[5:] == [f"echo {WINDOWS_DID_NOT_GO}", "goto :stop"]
+    assert commands_under(lines, ":stop") == ["echo.", "pause", "exit /b 1"]
+    # Gone, reached by its jump alone: said, a few seconds, code 0. As after
+    # a good start nothing is left to do, so no key is asked for.
+    assert [line for line in lines if ":gone" in line] == [LOCK_GONE, ":gone"]
+    assert gone == [f"echo {PUT_AWAY}", f"echo {CLOSES_BY_ITSELF}", FIVE_SECONDS, "exit /b 0"]
+    # No cat is started in either.
+    assert not any("start" in line.split() or "deskcat" in line for line in waiting + gone)
+    # cmd.exe reads some of these even in a line of words.
+    words = [line for label in (":waiting", ":gone") for line in lines_under(lines, label) if line.startswith("rem ")]
+    assert len(words) > 3
+    assert not MEANT_FOR_CMD & set("".join(words) + WINDOWS_DID_NOT_GO + PUT_AWAY + CLOSES_BY_ITSELF)
+
+
+def test_windows_launcher_waits_for_the_cat_it_started_and_says_so_when_none_came():
+    lines = WINDOWS_LAUNCHER.read_text().splitlines()
+    starting, started = commands_under(lines, ":starting"), commands_under(lines, ":started")
+    # A loop and not one fixed wait: a quick PC hears of its cat after a
+    # second. The wait before the look, and the delete first: still there
+    # after it means the cat holds the lock, and one left by a cat that
+    # broke never counts.
+    assert starting[:3] == [ONE_SECOND, LOCK_DELETED, LOCK_HELD]
+    # The loop ends: each of the two counts starts above its label, one line
+    # raises it, and the only jump back is the line that asks for ten.
+    assert starting[3:5] == [ONE_MORE_TRY, STILL_NOT_10]
+    counts = [COUNT_FROM_0, ONE_MORE_TRY, STILL_NOT_10, COUNT_FROM_0, ONE_MORE_TRY, NOT_YET_10]
+    assert [line for line in lines if "TRIES" in line] == counts
+    assert lines.index(COUNT_FROM_0) < lines.index(":starting")
+    assert [line for line in lines if ":starting" in line] == [":starting", STILL_NOT_10]
+    # No cat came: the end of its log, said, then a key and code 1.
+    assert starting[5:] == ["echo.", LOG_SHOWN, f"echo {WINDOWS_NOT_STARTED}", "goto :stop"]
+    assert commands_under(lines, ":stop") == ["echo.", "pause", "exit /b 1"]
+    # The good sentences come only after the lock was seen: :started stands
+    # right below, where the jump away ends the loop, and is reached by its
+    # jump alone. Its four lines are held by the test of the start.
+    labels = [line for line in lines if line.startswith(":")]
+    assert labels[labels.index(":run") :][:4] == [":run", ":starting", ":started", ":already"]
+    assert [line for line in lines if ":started" in line] == [LOCK_HELD, ":started"]
+    assert len(started) == 4
+    # No second cat is started.
+    assert not any("start" in line.split() or "deskcat" in line for line in starting + started)
+    # cmd.exe reads some of these even in a line of words.
+    start = lines.index(WINDOWS_START)
+    words = [line for line in lines[start + 1 : lines.index(":already")] if line.startswith("rem ")]
+    assert len(words) > 3 and not MEANT_FOR_CMD & set("".join(words) + WINDOWS_NOT_STARTED)
+
+
+def log_code(lines):
+    (line,) = [line for line in lines if 'python.exe" -c ' in line]
+    opened = '".venv\\Scripts\\python.exe" -c "'
+    assert line.startswith(opened) and line.endswith('"')
+    return line[len(opened) : -1]
+
+
+def test_windows_launcher_shows_the_end_of_the_log_of_a_cat_that_could_not_start():
+    lines = WINDOWS_LAUNCHER.read_text().splitlines()
+    # The reason first, then the sentence that says where it is from, as on
+    # macOS. No check round the Python line or after it: whatever it does,
+    # the sentence and the key follow.
+    assert commands_under(lines, ":starting")[-4:] == ["echo.", LOG_SHOWN, f"echo {WINDOWS_NOT_STARTED}", "goto :stop"]
+    assert WINDOWS_NOT_STARTED == NOT_STARTED.replace("/", "\\")
+    # Exactly one line gives python.exe code to run, and not pythonw.exe,
+    # which prints nowhere. A double quote in the code would end it for
+    # cmd.exe, which reads a percent sign everywhere.
+    assert not set('"%') & set(log_code(lines))
+
+
+@pytest.mark.parametrize(
+    "log, window, shown",
+    [
+        ("".join(f"line {n}\n" for n in range(40)).encode(), "utf-8", [f"line {n}" for n in range(25, 40)]),
+        (b"one\ntwo\nthree\n", "utf-8", ["one", "two", "three"]),
+        (None, "utf-8", ["The cat wrote no log."]),
+        # Bytes that are not UTF-8, and a letter the window cannot show.
+        (b"caf\xe9\n\xff\nlast\n", "utf-8", ["caf\ufffd", "\ufffd", "last"]),
+        ("caf\u00e9\n".encode(), "ascii", ["caf?"]),
+    ],
+)
+def test_the_windows_launchers_code_shows_the_last_lines_of_the_log_and_no_error_of_its_own(tmp_path, log, window, shown):
+    code = log_code(WINDOWS_LAUNCHER.read_text().splitlines())
+    if log is not None:
+        (tmp_path / "data").mkdir()
+        (tmp_path / "data" / "cat.log").write_bytes(log)
+    # PYTHONIOENCODING stands in for a window that knows fewer letters.
+    ran = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONIOENCODING": window},
+        capture_output=True,
+    )
+    assert (ran.returncode, ran.stderr) == (0, b"")
+    assert ran.stdout.decode(window).splitlines() == shown
 
 
 def test_windows_launcher_marks_setup_done_only_after_the_install_worked():
