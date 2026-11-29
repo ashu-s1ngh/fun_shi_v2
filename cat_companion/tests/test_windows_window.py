@@ -291,6 +291,14 @@ def test_a_windows_that_gives_no_work_area_is_an_error_not_a_cat_at_zero(win):
     assert len(said(win, "Tk.geometry")) == 1
 
 
+def test_the_app_reaches_the_tk_root_through_a_function_of_the_module_not_a_method(win):
+    window = win.CatWindow()
+    before = len(win.tkinter.log)
+    assert win.tk_root(window) is win.tkinter.tk
+    assert len(win.tkinter.log) == before  # asking for it does nothing to the window
+    assert not hasattr(win.CatWindow, "tk_root")
+
+
 def public_methods(source):
     """{name: arguments} of CatWindow, read from the source without importing it."""
     (cat_window,) = [node for node in ast.parse(source.read_text()).body if getattr(node, "name", "") == "CatWindow"]

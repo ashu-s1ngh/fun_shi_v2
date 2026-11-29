@@ -6,7 +6,7 @@ from deskcat import __version__
 
 NO_WINDOW_HERE = (
     f"Desktop cat {__version__}: the cat has no window for this system yet.\n"
-    "It runs on macOS; Windows comes with step W2 of TODO_CHECKLIST.md."
+    "It runs on macOS and on Windows."
 )
 
 
@@ -15,6 +15,12 @@ def main():
     if sys.platform == "darwin":
         # Here and not at the top: this loads AppKit, which only a Mac has.
         from deskcat.macos import app
+
+        return app.run()
+    if sys.platform == "win32":
+        # Here and not at the top: this loads tkinter and asks Windows through
+        # ctypes, which the other systems cannot answer.
+        from deskcat.windows import app
 
         return app.run()
     # Not an error code: nothing broke, and both launchers would add "the cat

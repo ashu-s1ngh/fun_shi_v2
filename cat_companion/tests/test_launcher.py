@@ -38,7 +38,9 @@ case "$*" in
         exec "$REAL_PYTHON" -c "$2" "${FAKE_WAIT:-0.05}" "${@:4}" ;;
     "-m deskcat")
         echo $$ >> cats.pids
+        echo "${PYTHONPATH-not set}" > cat.pythonpath
         [ -z "$FAKE_CAT_DIES" ] || { echo "no screen is attached"; echo "said on stderr" >&2; exit 1; }
+        [ -z "$FAKE_CAT_STAYS" ] || { trap '' TERM; exec "$REAL_PYTHON" -c "$CAT_THAT_STAYS" -m deskcat; }
         exec "$REAL_PYTHON" -c "$FAKE_CAT" -m deskcat ;;
 esac
 echo "$*" >> calls.log
@@ -58,6 +60,10 @@ FAKE_CAT = (
     "import signal, sys; signal.alarm(60); "
     "signal.signal(signal.SIGTERM, lambda *_: (open('saved', 'w').close(), sys.exit(0))); signal.pause()"
 )
+# A cat that a plain kill does not end (FAKE_CAT_STAYS). The fake python3
+# stops listening for that kill before it turns into this cat, so no kill can
+# come too early. It too ends by itself after a minute.
+CAT_THAT_STAYS = "import signal; signal.alarm(60); signal.pause()"
 START = "start 2 .venv/bin/python -m deskcat"
 
 
@@ -67,10 +73,11 @@ def is_a_cat(pid):
 
 
 def test_main_says_plainly_that_there_is_no_window_for_this_system_yet(capsys, monkeypatch):
-    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "platform", "linux")
     assert main() == 0
     assert capsys.readouterr().out.strip() == NO_WINDOW_HERE
-    assert "no window for this system yet" in NO_WINDOW_HERE and "W2" in NO_WINDOW_HERE
+    assert "no window for this system yet" in NO_WINDOW_HERE
+    assert NO_WINDOW_HERE.endswith("It runs on macOS and on Windows.")
 
 
 def test_launcher_can_be_double_clicked():
@@ -128,6 +135,7 @@ def launch(tmp_path):
     (fake.parent / "osascript").chmod(0o755)
     path = f"{fake.parent}{os.pathsep}{os.environ['PATH']}"
     fakes = {"PATH": path, "HOME": str(tmp_path / "home"), "REAL_PYTHON": sys.executable, "FAKE_CAT": FAKE_CAT}
+    fakes["CAT_THAT_STAYS"] = CAT_THAT_STAYS
 
     def run(stdin=subprocess.DEVNULL, **extra):
         return subprocess.run(
@@ -272,6 +280,26 @@ def test_a_good_start_leaves_the_cat_running_on_its_own_and_waits_for_no_key(sta
 
 
 @needs_bash
+@pytest.mark.parametrize(
+    "held, given",
+    [
+        (None, "{folder}"),
+        ("", "{folder}"),  # no stray empty entry: Python reads one as "the current folder"
+        ("/some/where:/else", "{folder}:/some/where:/else"),
+    ],
+)
+def test_the_cat_is_given_the_launchers_folder_first_on_its_path_and_keeps_what_was_there(
+    start, tmp_path, monkeypatch, held, given
+):
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    extra = {} if held is None else {"PYTHONPATH": held}
+    # With PYTHONSAFEPATH a Python does not look in the current folder by
+    # itself, and `-m deskcat` finds the cat only through this path.
+    assert start(PYTHONSAFEPATH="1", **extra).returncode == 0
+    assert (tmp_path / "cat.pythonpath").read_text() == given.format(folder=tmp_path) + "\n"
+
+
+@needs_bash
 def test_a_cat_that_ends_at_once_shows_the_end_of_its_log_and_says_so(start, tmp_path):
     (tmp_path / "data").mkdir()
     (tmp_path / "data" / "cat.log").write_text("".join(f"old line {n}\n" for n in range(30)))
@@ -303,6 +331,34 @@ def test_a_second_start_finds_the_cat_and_leaves_it_alone_unless_s_is_pressed(st
 
     assert start().stdout.endswith(ON_THE_DESKTOP)
     assert len(cats(tmp_path)) == 2 and is_a_cat(cats(tmp_path)[1])
+
+
+DID_NOT_GO = "The cat did not go away. Start this again and press S once more."
+
+
+@needs_bash
+def test_a_cat_that_a_plain_kill_does_not_end_is_said_so_and_is_not_forgotten(start, tmp_path):
+    # The launcher waits for the cat with `sleep`. This one comes back at
+    # once and writes down how long it was asked for, so the test need not wait.
+    sleep = tmp_path / "bin" / "sleep"
+    sleep.write_text('#!/bin/bash\necho "$*" >> sleeps.log\n')
+    sleep.chmod(0o755)
+
+    assert start(FAKE_CAT_STAYS="1").returncode == 0
+    (cat,) = cats(tmp_path)
+    try:
+        with keyboard("s") as pressed:
+            stuck = start(stdin=pressed)
+        assert stuck.returncode == 1
+        assert stuck.stdout == f"The cat is already on the desktop.\n\n\n{DID_NOT_GO}\n\n"
+        # It was given 50 times a tenth of a second to save and go.
+        assert (tmp_path / "sleeps.log").read_text().split() == ["0.1"] * 50
+        # Still there and still known: the next start finds this cat and starts no second one.
+        assert is_a_cat(cat) and (tmp_path / "data" / "cat.pid").read_text() == f"{cat}\n"
+        assert start().stdout == "The cat is already on the desktop.\n\n"
+        assert cats(tmp_path) == [cat] and not (tmp_path / "saved").exists()
+    finally:
+        end(cat)  # a kill that cannot be ignored, and not back before the cat is gone
 
 
 @needs_bash
@@ -337,7 +393,7 @@ def test_launcher_writes_nothing_outside_its_own_folder(start, tmp_path):
     end(cats(tmp_path)[0])
     assert start(FAKE_CAT_DIES="1", FAKE_WAIT="15").returncode == 1
     assert outside() == before and list((tmp_path / "home").iterdir()) == []
-    made = {path.name for path in tmp_path.iterdir()} - {"bin", "home", "calls.log", "cats.pids"}
+    made = {path.name for path in tmp_path.iterdir()} - {"bin", "home", "calls.log", "cats.pids", "cat.pythonpath"}
     assert made == {LAUNCHER.name, "requirements.txt", ".venv", "data"}
     assert {path.name for path in (tmp_path / "data").iterdir()} == {"cat.log"}
     assert "osascript" not in (tmp_path / "calls.log").read_text()

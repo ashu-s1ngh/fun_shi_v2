@@ -651,3 +651,191 @@ Append only. Newest entry at the bottom.
   in this chat, so the file is as it was.
 - Nothing is running: no background command, monitor or routine. No
   `data/` folder is left from the real launcher checks.
+
+## 2026-11-29: checkout `fun-shi-work`: setup, then W2 and 11e
+
+- Read `PREFERENCES.md` (11 sections); nothing new, file not changed.
+- Setup: `.venv` made inside `cat_companion/`, 597 tests passed (after
+  `chmod +x run_cat.command`, which shows as a mode change). One real run
+  of `run_cat.command` wrote `.venv/setup_done`; with no screen it said
+  so and ended, and the `data/` folder it made was deleted.
+- The owner asked for 11d and W2, side by side, by two agents, never
+  more than two. Started `logic` and `platform` in this chat (the earlier
+  ones live in another chat and cannot be reached); they are the only
+  two and are reused from here on.
+- 11d needs eyes on a screen and this session has none, so the look
+  stays with the owner. What can be done without a screen was split off
+  as 11e and given to `logic`. The launcher part of W2 was split off as
+  W2b.
+- W2, by `platform`: `deskcat/windows/app.py` (the Tk main loop, the
+  timer for the driver, a look at the work area once a second, one way
+  out with one save), `tk_root` in the Windows window module, a `win32`
+  branch in `python -m deskcat`. 24 new tests. Never run on Windows.
+  Decisions in walkthrough section 28.
+- 11e, by `logic`, read only: 11d's list is 43 claims; 34 backed, 3 not
+  as the list said (put right in 11d and 11c), 6 need a screen. Table in
+  walkthrough section 29.
+- Checked by the main chat: read the whole diff; the suite; six things
+  switched off in the Windows app, `__main__` and `tk_root`, all caught
+  by tests and undone; each of `logic`'s findings run again and found
+  true.
+- New open items from 11e: 10c, 11f, 13c, 13d. Notes added under 11d,
+  W2b and W3.
+- Tests: 621 passed.
+- Open, in order: 11d (the owner), 10c, 11f, 13c, 13d, W2b, W3, 14.
+- Nothing is committed. Nothing is running; no temp files are left.
+
+## 2026-11-29: items 13c and W2c; a rule made stricter
+
+- The owner asked for 13c by `platform` and a read-only review of W2 by
+  `logic`, and for an edit to the preferences: a task that gets even a
+  little too big is split into small ones, one at a time, never
+  everything in one run. Written into `../PREFERENCES.md` section 2.
+- The review was written into the checklist as item W2c before it went
+  out. Both went to the same two agents (reused, not started again).
+- 13c, by `platform`: one test in `tests/test_macos_menu.py`. With the
+  guard removed it is the one test that fails; the code is unchanged.
+- W2c, by `logic`, read only: 9 findings. The timer and save logic held
+  in every order that could be run. Two test gaps and one way for an
+  error to get out and skip the save became items W2d and W2e. Closing
+  the console window most likely does not save (from memory): decided
+  to write no code for it, reason in walkthrough section 30; the claim
+  under W2 is put right and nine lines were added to its by-hand list.
+- Noticed by `platform` on the way: no test makes the name window fail.
+  Checked by the main chat and written as item 13e.
+- Checked by the main chat: the new test fails with the guard removed;
+  both W2c gaps (two lines swapped, 23 tests still pass) seen again;
+  every file put back and its hash compared.
+- Tests: 622 passed.
+- Open, in order: 11d (the owner), 10c, 11f, 13d, 13e, W2d, W2e, W2b,
+  W3, 14.
+- Nothing is committed. Nothing is running; no temp files are left.
+
+## 2026-11-29: items W2e and 13e
+
+- The owner asked for W2e by `platform` and 13e by `logic`, with a
+  reminder of what to do with a longer task. W2e was cut in two before
+  it went out: W2e (an error while an error is shown) and the new W2f
+  (a main loop that fails must still save), which was not started.
+- W2e, by `platform`: in `own` of `deskcat/windows/app.py` the error is
+  now shown inside a guard, after quit is asked. One new test holds the
+  guard and the order.
+- 13e, by `logic`: one test in `tests/test_macos_menu.py`: a name window
+  that fails lets the error out, gives the keyboard back and can be
+  asked again. The code is unchanged.
+- Checked by the main chat: both diffs read; each new test fails with
+  its defence switched off (showing unguarded; show first, then quit;
+  the `finally` skipping errors); every file put back and compared.
+- Tests: 624 passed.
+- Open, in order: 11d (the owner), 10c, 11f, 13d, W2d, W2f, W2b, W3, 14.
+- Nothing is committed. Nothing is running; no temp files are left.
+
+## 2026-11-29: items W2f and 11f
+
+- The owner said to carry on with the round that was named. 11f was cut
+  in two before it went out: 11f (a test for "the cat did not go away")
+  and the new 11g (the launcher with `PYTHONSAFEPATH=1`), not started.
+  What W2f does with the main loop's error was decided and written into
+  the item first.
+- W2f, by `platform`: at the end of `run()` in `deskcat/windows/app.py`
+  the save is in a `finally` after the main loop; the main loop's error
+  goes on up. Two new tests.
+- 11f, by `logic`: one test in `tests/test_launcher.py` with a fake cat
+  that ignores the plain `kill`; the launcher is unchanged.
+- Checked by the main chat: both diffs read; the new tests fail with
+  their defences switched off (the `finally`, the guarded destroy, the
+  error swallowed, the launcher's check); every file put back and
+  compared; no process left.
+- Tests: 627 passed.
+- Open, in order: 11d (the owner), 10c, 11g, 13d, W2d, W2b, W3, 14.
+- Nothing is committed. Nothing is running; no temp files are left.
+
+## 2026-11-29: items 10c and W2d
+
+- The owner asked for 10c by `platform` and W2d by `logic`. Both were
+  small as written, so neither was split.
+- 10c, by `platform`: `panel.setCanHide_(False)` in the macOS window;
+  three existing tests widened. The real panel made with no screen now
+  answers False to `canHide()`. Whether "Hide Others" then leaves the
+  cat alone is still unseen (11d, step 9).
+- W2d, by `logic`: one test in `tests/test_windows_app.py`: a taskbar
+  that moves while the cat starts is seen a second later. The code is
+  unchanged.
+- Checked by the main chat: both diffs read; the tests fail with the
+  line taken out and with the two lines swapped; the real panel asked
+  again; every file put back and compared.
+- Tests: 628 passed.
+- Open, in order: 11d (the owner), 11g, 13d, W2b, W3, 14.
+- Nothing is committed. Nothing is running; no temp files are left.
+
+## 2026-11-29: items 11g and W2g; W2b cut into nine
+
+- The owner said to start the next round. `logic`'s read-only look at
+  the Windows launcher was written into the checklist as item W2g
+  before it went out.
+- 11g, by `platform`: `run_cat.command` puts its folder first on the
+  cat's `PYTHONPATH` and keeps what was there. One new test with three
+  cases. A real run here with `PYTHONSAFEPATH=1` now reaches "no screen
+  is attached"; the `data/` folder it made was deleted.
+- W2g, by `logic`, read only: `run_cat.bat` does three of the macOS
+  launcher's twelve steps. All Windows facts in the list are from
+  memory.
+- Decided from the list (walkthrough section 34): on Windows no process
+  number and no `taskkill`; the cat keeps a file open to say it is
+  there, goes when it finds a stop file, and writes its own log when it
+  has no console. W2b was cut into W2h to W2p; none of them is started.
+- Checked by the main chat: the 11g diff read; its test fails with the
+  line taken out; the real run done again; the file put back and
+  compared.
+- Tests: 631 passed.
+- Open, in order: 11d (the owner), 13d, W2h, W2i, W2j, W2k, W2l, W2m,
+  W2n, W2o, W2p, W3, 14.
+- Nothing is committed. Nothing is running; no temp files are left.
+
+## 2026-11-29: background check (`fun-shi-work`)
+
+- Asked to close and delete anything running in the background. Looked
+  at this chat's background commands and monitors, at routines for the
+  whole account, at the two agents and at processes.
+- Found nothing: no background command, no monitor, no routine anywhere,
+  no cat, launcher or test process, no `data/` folder. The two agents
+  (`logic`, `platform`) are finished and not running.
+- Nothing needed removing.
+
+## 2026-11-29: closing this chat (`fun-shi-work`)
+
+- Asked to start wrapping up and to finish any promise left open. None
+  was open: the "Next" lists in the replies are information only. No new
+  checklist item was started.
+- State at the close: 631 tests pass from inside `cat_companion/` (597
+  when this chat began).
+- Done in this chat, in order: setup; W2 (the Windows app loop) and 11e
+  (11d's list checked without a screen); 13c and W2c (review of W2);
+  W2e and 13e; W2f and 11f; 10c and W2d; 11g and W2g (what the Windows
+  launcher still needs). Walkthrough sections 28 to 34.
+- With that the Windows cat starts and moves in code
+  (`python -m deskcat` on Windows), never run on a PC; and seven gaps
+  that the reviews found on macOS and Windows are closed.
+- Open, in order: 11d (the owner's first look on a real screen; its
+  item holds a 10-step list of what to look at first), 13d (paste in
+  the name window), W2h to W2p (the Windows launcher in nine small
+  parts; W2b is ticked with the last), W3 (Windows mouse and menu; big,
+  to be cut up before any of it goes out), 14 (v1 check against the
+  spec). Item 11 is ticked with 11d.
+- Next in line, named and not sent: `platform` on W2k, `logic` on W2i.
+- Nothing is committed. Against the last commit (0b5bac6), git shows 12
+  files changed and 2 new ones: `deskcat/windows/app.py` and
+  `tests/test_windows_app.py` are new; changed are `PREFERENCES.md` (one
+  level up), the three docs, `deskcat/__main__.py`,
+  `deskcat/macos/window.py`, `deskcat/windows/window.py`,
+  `run_cat.command` (one line, and its "can be run" mark, which only a
+  commit by the owner keeps) and four test files.
+- Still unchecked: anything with a screen attached (this session has
+  none), anything on Windows.
+- `PREFERENCES.md` gained one rule in this chat (section 2: a task that
+  is even a little too big is split and one part is done at a time).
+- The two agents (`logic`, `platform`) are finished and not running.
+  They were started in this chat; another chat cannot reach them and
+  starts its own two once.
+- Nothing is running: no background command, monitor or routine. No
+  `data/` folder and no temp files are left.

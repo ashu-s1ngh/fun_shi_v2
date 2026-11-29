@@ -107,3 +107,10 @@ class CatWindow:
         right = max(work.left, work.right - self._side)
         top = max(0, work.bottom - work.top - self._side)
         return (work.left, right, top)
+
+
+def tk_root(window):
+    """The Tk root of a CatWindow, for the app: Tk's timers and its main loop
+    hang on it. A function and not a method of the window: the macOS window
+    has nothing like it, and the two keep the same public methods."""
+    return window._root

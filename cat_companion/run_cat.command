@@ -84,6 +84,12 @@ except subprocess.TimeoutExpired:
 sys.exit(1)
 '
 
+# The cat is the folder deskcat in this one, and a Python that was told not
+# to look in the current folder (PYTHONSAFEPATH) would not find it. So this
+# folder goes first on the cat's path; what the path held already stays
+# behind it.
+export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"
+
 echo "--- started $(date '+%Y-%m-%d %H:%M:%S') ---" >> data/cat.log
 if .venv/bin/python -c "$START_DETACHED" 2 .venv/bin/python -m deskcat > data/cat.pid; then
     echo "The cat is on the desktop. You can close this window."

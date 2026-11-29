@@ -164,6 +164,9 @@ class CatWindow:
         # A panel hides while its app is not the active one, and this app
         # never is: without this the cat would vanish.
         panel.setHidesOnDeactivate_(False)
+        # "Hide Others" in any app would take the cat along, and an app with
+        # no Dock icon has no plain way to bring it back.
+        panel.setCanHide_(False)
         panel.setBecomesKeyOnlyIfNeeded_(True)
         self._view = DeskcatView.alloc().initWithFrame_(rect)
         panel.setContentView_(self._view)

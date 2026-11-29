@@ -385,6 +385,30 @@ Rules for every item:
     `Library/Logs/DiagnosticReports`, outside the repo. Not looked at.
   - Done: 462 tests pass. Decisions in walkthrough section 22.
 
+- [x] **10c. "Hide Others" must not hide the cat** (done 2026-11-29, by agent `platform`; found by item 11e on 2026-11-29, not seen on a screen)
+  - Why: the real panel says it can be hidden (`canHide()` is True, run
+    2026-11-29). As far as is known, "Hide Others" (Cmd-Option-H) in any
+    app then hides the cat too, and with no Dock icon there is no plain
+    way to get it back.
+  - Files: `deskcat/macos/window.py`, `tests/test_macos_window.py`.
+  - Steps: `setCanHide_(False)` on the panel, next to its other settings.
+  - Tests: the fake panel records the setting; the test that holds every
+    AppKit name against the real AppKit covers the new name; with the
+    line switched off a test fails.
+  - Done when: tests pass, and the real panel made with no screen answers
+    False to `canHide()`. Whether the cat really stays is a line for 11d.
+  - Done: `panel.setCanHide_(False)` in `CatWindow.__init__`, after
+    `setHidesOnDeactivate_(False)`. No test added; three hold it: the
+    panel's settings table, the list of every call made on the panel,
+    and the real-AppKit name test (the name is now also in its "must be
+    among them" set). With the line taken out all three fail (run by the
+    agent and again by the main agent); set to True or misspelt, the
+    agent saw them fail too. The real panel made with no screen now
+    answers False to `canHide()` (run by both).
+  - Not checked: whether "Hide Others" really leaves the cat alone; it
+    is step 9 of 11d's first-look list.
+  - Done: 628 tests pass (with item W2d).
+
 - [ ] **11. App loop** (split 2026-11-28 into 11a to 11d: too much for one turn)
   - Why: makes the cat move. The parts below are done one at a time; the
     notes here hold for all of them.
@@ -539,6 +563,11 @@ Rules for every item:
     `data/cat.log`, which grows without limit; the messages say "the
     cat", not its name, because the name can change.
   - Done: 555 tests pass (with item 13a). Decisions in walkthrough section 24.
+  - Correction 2026-11-29 (from item 11e): the sentence above about
+    Terminal's own setting holds only if the owner has changed it. As far
+    as is known, Terminal leaves the window open with "[Process
+    completed]" unless Settings > Profiles > Shell > "When the shell
+    exits" says otherwise. Not seen on a screen.
 
 - [ ] **11d. First look on a real screen** (the owner, by hand)
   - Why: nothing so far has opened a real window; every claim about how
@@ -577,6 +606,154 @@ Rules for every item:
     brings it back where it was.
   - Done when: the owner has seen it, and anything that looked wrong is
     written here as a new item.
+  - From item 11e (2026-11-29), three lines above put right:
+    - "napping": by day a fresh cat does not nap by itself for about the
+      first 10 minutes (run: 10.3 to 10.5 minutes at noon, 1 to 5 minutes
+      at 23:00). Choose Sleep in the menu to see the nap.
+    - "every Space": on every desktop Space, but not over an app in full
+      screen. That is what the spec asks for.
+    - What is left of the Terminal window: expect it to stay, with
+      "[Process completed]".
+  - From item 11e, what to look at first, in this order:
+    1. Put the cat over a web page or a folder and click just beside its
+       ears, inside its little square. The click should reach what is
+       behind. (The least certain line: nothing in the code asks for it;
+       it rests on macOS doing it by itself for a see-through window.)
+    2. Type in a text app, then click the cat and drag it. The typing
+       should carry on in the text app.
+    3. Right-click the cat, and click the cat face in the menu bar: the
+       same menu, Feed and Play grey. Choose Sleep, then click the cat to
+       wake it.
+    4. Choose Name...: can you type at once, without clicking the field?
+       After OK, does typing go back to the app you were in? Pasting is
+       expected not to work yet (item 13d).
+    5. Leave it alone for five minutes: is it still walking at the same
+       speed?
+    6. Quit from the menu and start again: is it where it was? The same
+       with Ctrl-C, and with closing the Terminal window (Terminal asks
+       first).
+    7. Double-click `run_cat.command`. Close the Terminal window (the cat
+       should stay), double-click again and press S.
+    8. Move the Dock to the left: the cat should not walk behind it.
+    9. In another app press Cmd-Option-H (Hide Others): does the cat
+       disappear? (Since item 10c the panel is told it cannot be hidden,
+       so it should stay.)
+    10. Make an app full screen: the cat is expected not to be there.
+        Watch the Dock at the start for an icon that flashes.
+  - From item 11e, the smallest fix if one of the lines that need a
+    screen fails: clicks do not pass through: switch the panel's
+    `setIgnoresMouseEvents_` by whether the pointer is over a cat pixel.
+    Slow after minutes: hold an activity from `NSProcessInfo` in `run()`.
+    Dock moved and the cat is behind it: call `driver.screen_changed`
+    once a second from the timer, as the Windows app does. Icon flashes
+    in the Dock: set `LSUIElement` before the app object is made. Name
+    field does not take typing: bring the alert's window to the front
+    after the app comes forward.
+  - 2026-11-29: the owner gave this item to an agent. The agents have no
+    screen (`NSScreen.screens()` is empty; the session is a background one
+    and another user is logged in at the Mac's own screen), so the look
+    itself stays here for the owner. What can be done without a screen is
+    item 11e, which is done first.
+
+- [x] **11e. Item 11d's list checked without a screen** (done 2026-11-29, by agent `logic`, read only; split off 11d on 2026-11-29)
+  - Why: every line of 11d's list is a claim nobody has seen. Many of them
+    can be judged from the code, and some tried against the real AppKit
+    with no screen, before the owner spends time looking. It is also the
+    review of `platform`'s items 12, 11b, 11c and 13b by the other agent.
+  - Files: none. Read only; findings come back in the agent's report and
+    are written into this file by the main agent.
+  - Steps: for each line of 11d's list, find the code that should make it
+    true and judge whether it will hold on a real screen. Try what can be
+    tried with the real AppKit and no screen, in a child process with a
+    time limit (never `NSScreen.screens()[0]`, no status item, no alert,
+    no deliberate crash). Mark each line: backed by the code, doubtful
+    (with file, line and reason), or cannot be told without a screen.
+  - Tests: none added by the agent; a finding that is a real fault becomes
+    its own item with its own test.
+  - Done when: every line of 11d's list has a mark, every finding has been
+    re-run by the main agent, and each real fault is a new item here.
+  - Done: 11d's list is 43 separate claims. 34 are backed by the code and
+    by what was run, 3 will not look the way the list said (written into
+    11d and 11c), 6 need a screen (clicks passing through, speed after
+    minutes, the Dock moved, the cat face in the menu bar, the name field
+    taking typing, typing going back). "Run" means the real AppKit with
+    no screen (the panel never shown or moved, no status item, no alert)
+    or the real logic: the real timer in three run-loop modes, Sleep and
+    Quit through the real menu, real mouse events for click, drag and
+    right click, the three end signals, save and restart. The table with
+    all 43 is in walkthrough section 29.
+  - Faults found, each re-run by the main agent where it could be run,
+    each a new item: 10c (Hide Others), 11f (two gaps in the launcher),
+    13c (a guard no test holds), 13d (no paste in the name window).
+  - Small things, left: the cat takes no mouse while the name window is
+    open; the name is shown nowhere but in the Name... field; walking and
+    falling are 10 steps a second by design, so they look stepped.
+  - Done: 621 tests pass (with item W2). Walkthrough section 29.
+
+- [x] **11f. A cat that will not go away: the launcher's path for it has no test** (done 2026-11-29, by agent `logic`, a test only; found by item 11e on 2026-11-29; its second gap split off as 11g on 2026-11-29, before the work)
+  - Why: when S is pressed and the cat is still there afterwards,
+    `run_cat.command` says "The cat did not go away. Start this again
+    and press S once more." No test reaches that line.
+  - Files: `tests/test_launcher.py`.
+  - Steps: one test, in the way of the launcher tests that run a copy of
+    `run_cat.command` in `tmp_path` with a fake `python3`: a fake cat
+    that ignores the plain `kill`; the launcher says the sentence and
+    ends with code 1. The test ends the fake cat itself afterwards, so
+    nothing is left running.
+  - Tests: that one; it fails when the launcher's check is taken out.
+  - Done when: tests pass and the break-and-undo shows the failure.
+  - Done: `test_a_cat_that_a_plain_kill_does_not_end_is_said_so_and_is_not_forgotten`
+    in `tests/test_launcher.py`. A fake cat that ignores the plain
+    `kill`: the launcher ends with code 1 and the sentence, after asking
+    50 times for a tenth of a second (its 5 seconds); the cat still runs,
+    `data/cat.pid` still holds its number, and a further start says the
+    cat is already there and starts no second one. The test ends the
+    fake cat itself. The fake `python3` gained a switch
+    (`FAKE_CAT_STAYS`), and this one test puts a fake `sleep` on its
+    path, so it takes half a second and not five. `run_cat.command` is
+    unchanged.
+  - With the launcher's check taken out it is the one test that fails
+    (1 failed, 27 passed; run by the agent and again by the main agent).
+    It also fails with the number file removed too early and with the
+    wait cut to half a second.
+  - Known and left: a cat that is only slow (it ends after the 5 seconds)
+    is told "did not go away"; the next start then finds no cat and
+    starts a new one, which is not what the sentence says will happen.
+  - Done: 627 tests pass (with item W2f).
+
+- [x] **11g. The launcher must find the cat with `PYTHONSAFEPATH=1`** (done 2026-11-29, by agent `platform`; found by item 11e on 2026-11-29; split off 11f)
+  - Why: with `PYTHONSAFEPATH=1` set in the owner's shell,
+    `python -m deskcat` does not find the cat ("No module named deskcat",
+    exit 1; run 2026-11-29), and the launcher would show only that line.
+  - Files: `run_cat.command`, `tests/test_launcher.py`.
+  - Steps: the launcher sets `PYTHONPATH` to its own folder before it
+    starts the cat (the tests' own child processes already do).
+  - Decided before the work (2026-11-29): the launcher's folder goes
+    first and whatever `PYTHONPATH` held already stays behind it, so an
+    owner who set one loses nothing.
+  - Tests: a copy of the launcher run with `PYTHONSAFEPATH=1` and a fake
+    `python3` that shows what it was given.
+  - Done when: tests pass, the new check fails with the line taken out,
+    and `PYTHONSAFEPATH=1 ./run_cat.command` here reaches "no screen is
+    attached" and not "No module named deskcat".
+  - For W2b: `run_cat.bat` needs the same line.
+  - Done: `export PYTHONPATH="$PWD${PYTHONPATH:+:$PYTHONPATH}"` in
+    `run_cat.command`, just before the cat is started. The setup (venv
+    and pip) does not see it: only `-m deskcat` needs it. Unset or empty
+    gives the folder alone, with no stray empty entry.
+  - Tests: `test_the_cat_is_given_the_launchers_folder_first_on_its_path_and_keeps_what_was_there`
+    (unset, empty, and an existing value kept behind the folder). The
+    fake `python3` writes down the path it was given as the cat. With
+    the line taken out all three cases fail (run by the agent and again
+    by the main agent); the agent also saw them fail with the folder
+    last, the old value dropped, no guard for an empty one, and no
+    `export`.
+  - Real run here (no screen): `PYTHONSAFEPATH=1 ./run_cat.command` now
+    reaches "no screen is attached" (run by both); the `data/` folder it
+    made was deleted.
+  - Known and left: no test holds that the setup does not see the path;
+    it is a choice, not a defence.
+  - Done: 631 tests pass.
 
 - [x] **12. Drag, drop and click** (done 2026-11-28, by agent `platform`; not tried on a real window)
   - Why: spec section 5, v1 part.
@@ -719,6 +896,66 @@ Rules for every item:
     window is open; Quit saving.
   - Done: 597 tests pass (with item W2a). Decisions in walkthrough section 27.
 
+- [x] **13c. No app in front must not end the cat** (done 2026-11-29, by agent `platform`; found by item 11e on 2026-11-29)
+  - Why: `ask_name` gives the keyboard back to the app that was in front
+    and guards against there being none (`if before is not None:` in
+    `deskcat/macos/menu.py`). No test holds that guard: with it removed,
+    all 31 tests of the menu and the app still pass (re-run by the main
+    agent). Without it a missing front app, which is what this session
+    has, would end the cat with code 1.
+  - Files: `tests/test_macos_menu.py`.
+  - Steps: one test where the fake `frontmostApplication` gives None.
+  - Tests: that one; it fails with the guard removed.
+  - Done when: tests pass and the break-and-undo shows the failure.
+  - Done: `test_with_no_app_in_front_the_name_window_still_answers_and_gives_the_keyboard_to_nobody`
+    in `tests/test_macos_menu.py`: with no app in front the name window
+    still gives back what was typed at OK and None at Cancel, and nothing
+    is given the keyboard afterwards. With the guard removed it is the
+    one test that fails (1 failed, 31 passed; run by the agent and again
+    by the main agent). `deskcat/macos/menu.py` is unchanged.
+  - Done: 622 tests pass.
+
+- [ ] **13d. Paste in the name window** (agent `platform`; found by item 11e on 2026-11-29, not seen on a screen)
+  - Why: the app has no main menu (`mainMenu()` is None, run 2026-11-29).
+    As far as is known, Cmd-V, Cmd-C, Cmd-X and Cmd-A then only beep in
+    the name field; typing works.
+  - Files: `deskcat/macos/menu.py`, `deskcat/macos/app.py`, their tests.
+  - Steps: a small main menu with an Edit submenu (Cut, Copy, Paste,
+    Select All, with their usual keys), set on the app in `run()`. An
+    app without a Dock icon shows no menu bar of its own, so nothing new
+    is seen.
+  - Tests: the fake app gets a main menu holding those four with their
+    keys; every AppKit name used exists in the real AppKit; a real
+    `NSMenu` built with no screen holds them.
+  - Done when: tests pass. Whether paste then works is a line for 11d.
+
+- [x] **13e. A name window that fails must still give the keyboard back** (done 2026-11-29, by agent `logic`: a test only, in a file of its own that round; noticed while doing 13c on 2026-11-29)
+  - Why: `ask_name` in `deskcat/macos/menu.py` resets its "a question is
+    open" mark and gives the keyboard back in a `finally`, so that an
+    error in the name window leaves neither stuck. No test makes the name
+    window fail: with the reset done only when there was no error, all 32
+    tests of the menu and the app still pass (run by the main agent). A
+    stuck mark would mean Name... never opens again until the cat is
+    restarted.
+  - Files: `tests/test_macos_menu.py`.
+  - Steps: one test where the fake name window raises: the error comes
+    out, a second `ask_name` opens a window again, and the app that was
+    in front got the keyboard back.
+  - Tests: that one; it fails when the `finally` is made to skip errors.
+  - Done when: tests pass and the break-and-undo shows the failure.
+  - Done: `test_a_name_window_that_fails_lets_the_error_out_gives_the_keyboard_back_and_can_be_asked_again`
+    in `tests/test_macos_menu.py`. The fake alert raises once: the error
+    comes out of `ask_name`, the app that was in front has the keyboard
+    again, and a second `ask_name` opens a window and answers. With the
+    reset and the give-back done only when there was no error, it is the
+    one test that fails (1 failed, 32 passed; run by the agent and again
+    by the main agent). `deskcat/macos/menu.py` is unchanged; its
+    `finally` is right.
+  - The break, for a re-run: in `ask_name`, `return text` in the loop
+    becomes `break`; `finally:` becomes `except BaseException: raise` and
+    `else:`; `return text` is added at the end.
+  - Done: 624 tests pass (with item W2e).
+
 ### Windows layer
 
 None of these can be tried by hand here: there is no Windows machine. Each is
@@ -797,13 +1034,25 @@ unchecked until then.
     screen" one; they cannot be told apart.
   - Done: 586 tests pass. Decisions in walkthrough section 26.
 
-- [ ] **W2. Windows app loop** (needs W2a)
+- [x] **W2. Windows app loop** (done 2026-11-29, by agent `platform`; never run on Windows; needs W2a; the launcher part split off as W2b on 2026-11-29)
   - Why: makes the cat move on Windows.
-  - Files: `deskcat/windows/app.py`, `deskcat/__main__.py`, `tests/test_windows_app.py`.
+  - Files: `deskcat/windows/app.py`, `deskcat/__main__.py`, `tests/test_windows_app.py`
+    (and `deskcat/windows/window.py` with its test only for the way to the
+    Tk root; a test of `__main__`'s wording where the new wording needs it).
   - Steps: drive `deskcat/loop.py` with `root.after`; read the work area (the
     screen minus the taskbar) through `ctypes` for the world bounds;
-    `__main__` starts this layer on Windows; make `run_cat.bat` start the cat
-    with `pythonw` so no console window stays open, and drop its closing pause.
+    `__main__` starts this layer on Windows. The launcher is W2b.
+  - Decided before the work (2026-11-29, reasons go into the walkthrough):
+    `run(path=None, clock=datetime.now)` as on macOS, built from the shared
+    `Loop`, `Hand`, `Menu` and `Driver`. The app reaches the Tk root
+    through a function of the module `deskcat/windows/window.py`, not a
+    new public method of `CatWindow` (the two windows keep the same public
+    methods). No menu and no mouse yet (W3): until then `ask_name` gives
+    None. Quit ends the main loop and does not save; the save is
+    `driver.quit()` after the main loop comes back. Tk tells nobody when
+    the taskbar moves, so the app reads the work area about once a second
+    and calls `driver.screen_changed()` when it changed. Ctrl-C and the
+    other end signals end the main loop, as on macOS.
   - Tests: with fakes, one timer tick moves the window and updates the frame;
     the sleep rate is used while asleep; the bounds come from the work area;
     quit saves.
@@ -817,13 +1066,399 @@ unchecked until then.
     `deskcat/driver.py`); `deskcat/macos/app.py` shows how little is left
     for a system to do: make the app, the window, the loop, the menu and
     the driver, and supply `set_timer`.
-  - Note from item 11c: `pythonw` has no console, so the Windows launcher
-    needs the same log file, process-number file and "is it really a
-    cat" check as `run_cat.command`, with Windows tools.
-  - Done when: tests pass and, on a Windows PC, double-clicking `run_cat.bat`
+  - Done when: tests pass and, on a Windows PC, `.venv\Scripts\python.exe -m deskcat`
     shows the cat wandering and napping above the taskbar, clicks pass through
     the clear parts, there is no taskbar button, and a restart brings the cat
     back where it was.
+  - Done: `deskcat/windows/app.py` with `run(path=None, clock=datetime.now)`,
+    the twin of the macOS one, and `tk_root(window)` in
+    `deskcat/windows/window.py`. `python -m deskcat` starts it on Windows.
+    One `after` brings the next tick and is set before the tick runs; a
+    change of rate takes it back and sets another, so there is always
+    exactly one. A second chain of `after` looks at the work area once a
+    second (`WATCH_MS`) and tells the driver only when `window.bounds()`
+    changed; a change the loop could not take is handed over again. Quit,
+    a request to close the window (`WM_DELETE_WINDOW`: Alt-F4, `taskkill`
+    without `/F`), Ctrl-C, SIGTERM and SIGBREAK all only end the main
+    loop; the one save comes after it, then the root is destroyed. An
+    error in the little that Tk calls here and that is not the driver's
+    is shown, the cat is saved and the exit code is 1. A start that fails
+    also destroys the root. `NO_WINDOW_HERE` now ends "It runs on macOS
+    and on Windows."
+  - Tests: 23 in `tests/test_windows_app.py` (a fake Tk main loop with its
+    own clock), one for `tk_root`; the wording test now uses `linux`. The
+    agent switched off 41 things, each caught by a test; six of them
+    were switched off again by the main agent, all caught.
+  - Not checked (no Windows PC, and this Mac's Python has no tkinter):
+    all of it. By hand on a Windows PC, with
+    `.venv\Scripts\python.exe -m deskcat`: the cat appears and walks at
+    normal speed; asleep it changes frame about once a second; dragging
+    the taskbar to another edge brings the cat back inside within about a
+    second; Ctrl-C, Ctrl-Break and closing the console window each end it
+    within a second with a fresh `saved_at` in `data\state.json`;
+    `taskkill /pid <number>` without `/F` ends it and saves; Alt-F4 after
+    a click on the cat ends it with no error text; a changed screen
+    resolution leaves the cat visible; afterwards no `python.exe` is left
+    in Task Manager; a second start brings the cat back where it was.
+  - Not looked at: what happens when Windows logs off or shuts down. The
+    save every minute is what is surely kept.
+  - Correction 2026-11-29 (from item W2c): in the list above, "closing
+    the console window" most likely does NOT save. As far as is known,
+    Windows ends the process as soon as the close has been noted, before
+    the next tick can act on it; `saved_at` is then up to a minute old.
+    Decided: no code for this. The launcher will start the cat with
+    `pythonw` (W2b), which has no console to close; only someone running
+    `python.exe -m deskcat` by hand meets it, and the save every minute
+    covers them.
+  - From item W2c, more to try by hand on a Windows PC:
+    1. Start with `python.exe -m deskcat`, wait a few seconds, close the
+       console window with its X. Is `saved_at` in `data\state.json` from
+       that moment, or up to a minute old? (Expected: old.)
+    2. Put the cat to sleep, then press Ctrl-C: does it end within about
+       a second?
+    3. `taskkill /pid <number>` without `/F`: does it say the signal was
+       sent, and is `saved_at` fresh? If it says the process "can only be
+       terminated forcefully", write that down: W2b needs to know.
+    4. End the cat from Task Manager ("End task"): saved or not?
+    5. Log off Windows with the cat running and log in again: how old is
+       `saved_at`?
+    6. Set display scaling to 125% or 150%: is the cat sharp or blurred,
+       is there a pink edge, does it stand exactly on the taskbar and
+       reach the right edge? (If blurred: the process has to say it is
+       scaling-aware before the Tk root is made, and the cat's scale then
+       has to follow the screen. A new item when seen.)
+    7. With a second monitor: the cat should stay on the main one.
+    8. Watch a long walk: even, or a small hitch about once a second?
+       (Windows timers move in steps of about 16 ms, so there may be 9
+       ticks a second, not 10. The speed stays right: the loop goes by
+       the clock.)
+    9. Start once with `pythonw.exe -m deskcat`: the cat should appear
+       with no console. (A failed start shows nothing at all until W2b.)
+  - Done: 621 tests pass (with item 11e). Decisions in walkthrough section 28.
+
+- [x] **W2c. Review of W2 by the other agent** (done 2026-11-29, by agent `logic`, read only; asked for by the owner on 2026-11-29)
+  - Why: W2 was written and tested against a fake Tk and has never run on
+    a PC. The agent that did not write it reads it before the launcher
+    (W2b) and the mouse and menu (W3) are built on top.
+  - Files: none. Read only: `deskcat/windows/app.py`, `tk_root` in
+    `deskcat/windows/window.py`, the `win32` branch of
+    `deskcat/__main__.py`, `tests/test_windows_app.py`.
+  - Steps: look for what would go wrong on a real Windows PC (Tk's timers
+    and main loop, the end signals, `pythonw`, the work area), for an
+    error that could get back into Tk, and for a test that still passes
+    with its defence switched off (break and undo at once).
+  - Tests: none added by the agent; a real fault becomes its own item.
+  - Done when: every finding has been run again by the main agent and
+    each real fault is a new item here.
+  - Done: 9 findings. Found sound, by running the real `Driver` and
+    `Loop` under the app against the tests' fake Tk: over 4000 random
+    steps (waits, Sleep, clicks, drags, falling asleep inside a tick, a
+    work area that changed or could not be read) there was always exactly
+    one tick timer and one watch; no path saves twice; a signal inside a
+    tick lets the tick finish, then one save; three seconds without a
+    work area stop nothing; each of the 23 tests checks what its name
+    says.
+  - Faults, each run again by the main agent, each a new item: the read
+    of the work area before the start is held by no test (W2d); an error
+    while an error is being shown gets out of `own`, and the save is then
+    skipped, and the order "quit first, then show" is held by no test
+    (W2e).
+  - From memory only, written under W2 as a correction and as lines to
+    try on a PC: closing the console window most likely does not save;
+    `taskkill` without `/F` and Alt-F4 are not sure to reach the save;
+    SIGTERM never arrives from outside on Windows (harmless); a blurred
+    cat with display scaling; about 9 ticks a second. Under `pythonw`
+    every message is lost but nothing breaks (run, with `sys.stderr` set
+    to None); W2b's log file is the answer.
+  - Done: 622 tests pass (with item 13c). Walkthrough section 30.
+
+- [x] **W2d. A taskbar that moves during the start must not be missed** (done 2026-11-29, by agent `logic`, a test only; found by item W2c on 2026-11-29)
+  - Why: `run()` in `deskcat/windows/app.py` reads the work area before
+    `loop.start`, so that a change in between is seen a second later. No
+    test holds that order: with the two lines swapped all 23 tests pass
+    (run by the main agent), and the cat then keeps the old bounds for
+    good.
+  - Files: `tests/test_windows_app.py`.
+  - Steps: one test where the fake work area changes during the start;
+    a second later the cat's bounds are the new ones.
+  - Tests: that one; it fails with the two lines swapped.
+  - Done when: tests pass and the break-and-undo shows the failure.
+  - Done: `test_a_taskbar_that_moves_while_the_cat_starts_is_seen_a_second_later_and_not_missed`
+    in `tests/test_windows_app.py`, with the real loop and cat. The
+    window's `show` is wrapped so that the fake work area becomes
+    800x600 just before it: `show()` is the last step of `Loop.start`, so
+    the loop has read the old area and the app does not read again
+    before the main loop. The test first checks that the cat stands at
+    the old centre (the change really fell after the loop's read), then,
+    one second later, that the cat can be dragged to (736, 536) and
+    (0, 0), the bounds of the new area. With the two lines swapped it is
+    the one test that fails (1 failed, 26 passed; run by the agent and
+    again by the main agent). `deskcat/windows/app.py` is unchanged.
+  - By reading, not run: no other moment was found at which a change is
+    missed; one that falls between two reads is handed over again by the
+    next look.
+  - Done: 628 tests pass (with item 10c).
+
+- [x] **W2e. An error while showing an error must not get out** (done 2026-11-29, by agent `platform`; found by item W2c on 2026-11-29; its second half split off as W2f on 2026-11-29, before the work: two changes are one too many for one go)
+  - Why: `own` in `deskcat/windows/app.py` promises that no error goes
+    back into Tk. If showing the error itself fails (a log that cannot
+    be written), that error does get out. Also, "ask to quit first, then
+    show" is held by no test: with the two lines swapped all 23 tests
+    pass (run by the main agent).
+  - Files: `deskcat/windows/app.py` (only `own`), `tests/test_windows_app.py`.
+  - Steps: nothing that fails while the error is shown may come out of
+    `own` (as `Driver._fail` already does it).
+  - Tests: with `traceback.print_exc` made to raise, quit is still asked,
+    nothing goes back into the fake Tk, the cat is saved once and the
+    exit code is 1. Each fails with its defence switched off, and one
+    fails with "show first, then quit".
+  - Done when: tests pass and each break-and-undo shows a failure.
+  - Done: in `own`, the traceback is shown inside
+    `contextlib.suppress(Exception)`, after the code is set and quit is
+    asked. Two lines, one import and the docstring; the end of `run()`
+    is untouched (that is W2f).
+  - Tests: `test_an_error_while_the_error_is_shown_stays_inside_and_the_end_was_asked_for_first`
+    makes `traceback.print_exc` raise what a closed stderr gives. It
+    holds the guard (nothing back into the fake Tk, quit asked, one
+    save, root destroyed after it, code 1) and the order (when the error
+    is shown, quit had already been asked). It fails with the showing
+    unguarded, with the guard narrowed to `OSError`, and with "show
+    first, then quit" (the first and the last run again by the main
+    agent).
+  - Known and left: only `Exception` is held; a Ctrl-C at the very
+    moment the error is shown would still get out. The signal handlers
+    make that unlikely.
+  - Done: 624 tests pass (with item 13e). Walkthrough section 31.
+
+- [x] **W2f. A main loop that fails must still save** (done 2026-11-29, by agent `platform`; found by item W2c on 2026-11-29; split off W2e)
+  - Why: `driver.quit()`, the one save on the way out, stands after
+    `root.mainloop()` in `run()` of `deskcat/windows/app.py`. If the main
+    loop itself raises (as far as is known, a real Tk can when an error
+    in a callback cannot even be reported), the save is skipped.
+  - Files: `deskcat/windows/app.py` (only the end of `run()`),
+    `tests/test_windows_app.py`.
+  - Steps: `driver.quit()` runs in a `finally` after `root.mainloop()`.
+  - Decided before the work (2026-11-29): the error of the main loop
+    goes on up out of `run()` after the save; Python then shows it and
+    ends with code 1 by itself, so nothing new has to report it. The
+    root is still destroyed if it can be, and a failure of that must
+    not hide the first error. `root.quit()` failing inside `own` is not
+    part of this item.
+  - Notes from item W2e: the new test's fake `print_exc` that raises is
+    a ready way to make the fake main loop raise (take the guard away in
+    the test, not in the code). `root.quit()` raising inside `own` is
+    still unguarded; decide here whether that belongs in this item or
+    is one more small one.
+  - Tests: a fake main loop that raises: the cat is saved once. It fails
+    with the `finally` taken out.
+  - Done when: tests pass and the break-and-undo shows the failure.
+  - Done: at the end of `run()`, `root.mainloop()` stands in a `try`
+    whose `finally` is `driver.quit()`. When the main loop raised, the
+    root is destroyed inside a guard and the same error goes on up;
+    nothing is printed or swallowed. The normal way out is as before.
+  - Tests: `test_a_main_loop_that_fails_still_saves_once_then_destroys_and_its_error_comes_out`
+    and `test_a_destroy_that_fails_too_does_not_hide_the_error_of_the_main_loop`.
+    They fail with the `finally` taken out, with the destroy unguarded
+    and with the error swallowed (all three run again by the main agent).
+  - Known and left: `root.quit()` failing inside `own` is not guarded.
+    It only sets a mark in Tk, so it can fail only when Tk is already
+    gone, and then there is no good second move; no item for it. The
+    handler takes every kind of error (`BaseException`); the tests raise
+    an ordinary one, so no test holds the difference.
+  - Done: 627 tests pass (with item 11f). Walkthrough section 32.
+
+- [x] **W2g. What the Windows launcher still needs, listed** (done 2026-11-29, by agent `logic`, read only; added 2026-11-29 so that W2b can be cut into small items)
+  - Why: W2b is too big for one go: `run_cat.bat` has to start the cat
+    without a console, keep a log, remember the process number, know
+    whether a cat is already there and put it away, all with Windows
+    tools that cannot be tried here. A list of what is missing, piece by
+    piece, comes first.
+  - Files: none. Read only: `run_cat.bat`, `run_cat.command`,
+    `tests/test_launcher.py`, items 11c, W2, W2b and W2c in this file.
+  - Steps: go through what `run_cat.command` does, step by step, and say
+    for each step whether `run_cat.bat` does it, and if not, what the
+    Windows way would be within the rules the `.bat` tests hold (no
+    `( )` blocks, every check is `"%errorlevel%"=="0"`, labels and
+    `goto`, CRLF). Say for each Windows way how sure it is, since none
+    can be run. Propose the pieces in the order they should be built,
+    each small enough for one go, with what a text-only test could hold.
+  - Tests: none.
+  - Done when: the main agent has read the list, decided, and written
+    the small items in place of W2b.
+  - Done: of the twelve steps of `run_cat.command`, `run_cat.bat` does
+    three today (its folder, the temp and pip settings, the first-run
+    setup). Missing: the `PYTHONPATH` line, the log, starting the cat on
+    its own, knowing that a cat is there, putting it away, the wait and
+    what is said at the end. Everything about Windows in the list is
+    from memory; none of it could be run.
+  - What the list showed, and what was decided from it (walkthrough
+    section 34): the macOS way (a process number and the command line)
+    does not carry over. `start` gives no number, a number taken from
+    outside is most likely that of the venv's small starter and not of
+    the Python that owns the window, `tasklist` shows no command line,
+    and a plain `taskkill` is only about 55% sure to reach the window.
+    So on Windows the cat itself says "I am here" with a file it keeps
+    open, and is asked to go with a file it looks for once a second.
+    Both are Python that can be tested here; the `.bat` stays simple.
+  - Written in place of W2b: W2h to W2p, below.
+
+- [ ] **W2b. Windows launcher without a console window** (split 2026-11-29 into W2h to W2p, after the list of item W2g: too big for one go. Needs W2; split off W2 on 2026-11-29: the launcher is its own piece of work, as 11c was on macOS. Ticked with W2p; the notes here hold for all the parts)
+  - Why: `run_cat.bat` still starts the cat with `python.exe` and waits, so
+    a console window stays open for as long as the cat lives.
+  - Files: `run_cat.bat`, `tests/test_launcher.py`.
+  - Steps: start the cat with `pythonw` so no console window stays open, and
+    drop the closing pause after a good start.
+  - Note from item 11c: `pythonw` has no console, so the Windows launcher
+    needs the same log file, process-number file and "is it really a
+    cat" check as `run_cat.command`, with Windows tools.
+  - Notes from items W2 and 11e: under `pythonw` there is no console and
+    `sys.stderr` is None, so "The cat could not start" and any traceback
+    are lost unless the launcher sends the cat's output to the log file.
+    With no console there is no Ctrl-C: `taskkill` without `/F` is the
+    way to put the cat away that saves (`/F` does not). A Python
+    installed without its "tcl/tk" option gives a raw `ImportError` from
+    `python -m deskcat`; say it in a plain sentence. Set `PYTHONPATH` to
+    the folder, as 11f does on macOS.
+  - Tests: the `.bat` is read as text only (no Windows here): it starts
+    `pythonw`, writes the log and the process number under `data\`, and
+    keeps every rule the launcher tests hold today (no `( )` blocks, every
+    check is `"%errorlevel%"=="0"`).
+  - Done when: tests pass and, on a Windows PC, double-clicking `run_cat.bat`
+    shows the cat and leaves no console window; a second double-click says
+    the cat is already there.
+  - Decided 2026-11-29 (from item W2g; reasons in walkthrough section
+    34), for all the parts below: no process number and no `taskkill` on
+    Windows. The cat keeps `data\cat.lock` open while it lives (Windows
+    does not let a file be deleted while a program holds it open, so
+    "can it be deleted?" answers "is a cat there?"), and it ends, with a
+    save, when it finds `data\cat.stop`. A cat with no console writes
+    its own log. The rules the `.bat` tests hold stay: CRLF, labels and
+    `goto`, no `( )` blocks, every check is `"%errorlevel%"=="0"`.
+  - Order: W2h, W2i, W2k need nothing else. W2j shares a file with W2i,
+    W2l with W2k, so each pair is done one after the other. The batch
+    parts W2m, W2n, W2o, W2p all change `run_cat.bat` and go one at a
+    time, in that order.
+
+- [ ] **W2h. The Windows launcher puts its folder on the cat's path** (agent `platform`; part of W2b)
+  - Why: as item 11g on macOS: with `PYTHONSAFEPATH=1` set, Python does
+    not find `deskcat` in the current folder.
+  - Files: `run_cat.bat`, `tests/test_launcher.py`.
+  - Steps: `set "PYTHONPATH=%CD%"` next to the other `set` lines, with
+    what was there kept behind it if that can be written within the
+    `.bat` rules (no `( )` blocks); if not, the folder alone, and say so.
+  - Tests: text only: the line is there, before the cat is started.
+  - Done when: tests pass. On a PC: `set PYTHONSAFEPATH=1`, then the
+    launcher still starts the cat.
+
+- [ ] **W2i. A cat with no console writes its own log** (agent `logic`; part of W2b)
+  - Why: started with `pythonw` there is no console and `sys.stderr` is
+    None, so "The cat could not start" and every traceback are lost. On
+    macOS the launcher sends the output to `data/cat.log`; a `.bat`
+    cannot do that surely for `pythonw`.
+  - Files: `deskcat/__main__.py`, `tests/test_main.py` (new).
+  - Steps: first thing in `main()`, before a window layer is loaded: if
+    `sys.stderr` is None, open `cat.log` next to the save file
+    (`store.DEFAULT_PATH`'s folder, made if missing) for appending, point
+    `sys.stdout` and `sys.stderr` at it, and write the same
+    "--- started <date and time> ---" line the macOS launcher writes.
+    With a console nothing changes and no file is made. A log that
+    cannot be opened must not stop the cat. The clock is passed in.
+  - Tests: real, in `tmp_path`: with `sys.stderr` set to None a print
+    and a traceback land in the file; with a console no file is made; a
+    folder that cannot be written stops nothing.
+  - Done when: tests pass, each defence fails when switched off. On a
+    PC: `pythonw.exe -m deskcat` with something broken leaves the reason
+    in `data\cat.log`.
+
+- [ ] **W2j. A plain sentence for a Python without tkinter** (agent `logic`; part of W2b; after W2i, same file)
+  - Why: a Python installed without its "tcl/tk" option gives a raw
+    `ImportError` traceback from `python -m deskcat` on Windows.
+  - Files: `deskcat/__main__.py`, `tests/test_main.py`.
+  - Steps: the `win32` branch catches the `ImportError` for `tkinter`,
+    prints one sentence that says what to install, and returns 1. Any
+    other import error still comes out as it is.
+  - Tests: a fake failing import gives the sentence and code 1; another
+    import error is not swallowed.
+  - Done when: tests pass, each defence fails when switched off.
+
+- [ ] **W2k. The Windows cat says "I am here" with a file it keeps open** (agent `platform`; part of W2b)
+  - Why: the launcher must know whether a cat is already there, and
+    Windows gives it no good way to ask (see W2g).
+  - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
+  - Steps: `run()` opens `cat.lock` next to the save file before the
+    window is shown and keeps it open until after the save, also when
+    the main loop fails. It holds the process number as text, for a
+    hint only. A lock that cannot be opened must not stop the cat.
+  - Tests: with the fakes: the file is open during the main loop and
+    closed after the save on every way out; a folder that cannot be
+    written stops nothing.
+  - Done when: tests pass, each defence fails when switched off. On a
+    PC: `del data\cat.lock` fails while the cat lives and works after.
+
+- [ ] **W2l. The Windows cat goes, with a save, when asked by a file** (agent `platform`; part of W2b; after W2k, same file)
+  - Why: with no console there is no Ctrl-C, and a plain `taskkill` is
+    not sure to reach the window (see W2g). The launcher needs a sure
+    way to put the cat away that saves.
+  - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
+  - Steps: the once-a-second look (`watch`) also looks for `cat.stop`
+    next to the save file; found, it is deleted and the main loop ends
+    (the save follows, as on every way out). A stale one is deleted at
+    the start and does not end the cat.
+  - Tests: with the fakes: the file ends the cat within a second, one
+    save, code 0, the file is gone; a stale file at the start does not.
+  - Done when: tests pass, each defence fails when switched off.
+
+- [ ] **W2m. The Windows launcher starts the cat on its own** (agent `platform`; part of W2b; needs W2i)
+  - Why: `run_cat.bat` starts the cat with `python.exe` and waits, so a
+    console window stays open for as long as the cat lives.
+  - Files: `run_cat.bat`, `tests/test_launcher.py`.
+  - Steps: check that `.venv\Scripts\pythonw.exe` exists (a plain
+    sentence if not), then `start "" ".venv\Scripts\pythonw.exe" -m deskcat`,
+    two lines saying the cat is on the desktop and the window closes by
+    itself, a short wait, `exit /b 0`. The rule "it never closes without
+    waiting for a key" becomes: every `exit /b 1` comes after `pause`.
+  - Tests: text only: the `start` line; no bare `python.exe -m deskcat`
+    left; every `exit /b 1` after a `pause`; the rules of today.
+  - Done when: tests pass. On a PC: no console window stays, and the cat
+    outlives it.
+
+- [ ] **W2n. The Windows launcher says why a cat did not start** (agent `platform`; part of W2b; needs W2k and W2m)
+  - Why: a cat that cannot start ends at once and without a word; the
+    launcher window is the one place to show why.
+  - Files: `run_cat.bat`, `tests/test_launcher.py`.
+  - Steps: after the start, wait a few seconds (`ping -n`), then ask
+    whether the cat is there (try to delete `data\cat.lock`; still
+    there means a cat holds it). If not: show the last lines of
+    `data\cat.log` with a one-line `python.exe -c`, say the cat could
+    not start, `pause`, `exit /b 1`.
+  - Tests: text for the order; the one-line Python is taken out of the
+    `.bat` by the test and run for real on a log in `tmp_path`.
+  - Done when: tests pass. On a PC: a broken cat shows its reason; a
+    slow PC does not get "could not start" for a cat that then appears.
+
+- [ ] **W2o. A second double-click on Windows starts no second cat** (agent `platform`; part of W2b; needs W2k)
+  - Why: two cats would share one save file.
+  - Files: `run_cat.bat`, `tests/test_launcher.py`.
+  - Steps: before the start: try to delete `data\cat.lock`; if it is
+    still there, say the cat is already on the desktop and go to the
+    question of W2p (until W2p exists: say so, `pause`, leave).
+  - Tests: text only: the delete and the `if exist` come before the
+    `start` line, and lead to a label that exists.
+  - Done when: tests pass. On a PC: a second double-click says the cat
+    is already there and starts none.
+
+- [ ] **W2p. "Press S to put the cat away" on Windows** (agent `platform`; part of W2b; needs W2l and W2o)
+  - Why: with no console and no tray icon yet, the launcher is the way
+    to put the cat away until W3 brings the menu's Quit.
+  - Files: `run_cat.bat`, `tests/test_launcher.py`.
+  - Steps: ask with `set /p` (S and Enter), the answer emptied first; on
+    S write `data\cat.stop`, then a `goto` loop that waits a second and
+    asks whether the cat is still there, a few times; then "The cat was
+    put away" or "The cat did not go away", as on macOS.
+  - Tests: text only: the answer is emptied before it is asked; the
+    loop's labels exist and its count ends; both sentences are there.
+  - Done when: tests pass, W2b is ticked. On a PC: S puts the cat away
+    within the wait, and the next start brings it back where it was.
 
 - [ ] **W3. Windows drag, click and menu**
   - Why: spec section 5, v1 part, on Windows.
@@ -847,6 +1482,13 @@ unchecked until then.
     and empty `WAITING_FOR_W3` (it lists both). The name window should
     use `store.clean_name` itself to ask again for a refused name, as
     the macOS one does.
+  - Notes from item W2: the `ask_name` in `run()` of
+    `deskcat/windows/app.py` gives None for now; hand in the real name
+    window there. Anything bound on the root that is not a driver method
+    needs the `own` wrapper of that file. Check on a PC whether the cat
+    keeps moving while the Tk menu is open (Tk's `after` may wait until
+    the menu closes; the loop plays a gap of over 2 seconds as one step,
+    so nothing breaks).
   - Tests: fake events call `pick_up`, `drop` and `poke`; the menu holds the
     expected items in order with Feed and Play disabled; Quit saves then stops.
   - Done when: tests pass and it works by hand on a Windows PC.

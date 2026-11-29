@@ -1,0 +1,647 @@
+import ast
+import contextlib
+import ctypes
+import importlib
+import json
+import os
+import random
+import signal
+import sys
+import types
+from datetime import datetime, timedelta
+
+import pytest
+
+import deskcat.macos
+import deskcat.windows
+from deskcat import store
+from deskcat.__main__ import main
+from deskcat.sprites import ORANGE_TABBY, SIZE, to_rgba
+
+from .conftest import PROJECT_ROOT
+from .test_windows_window import KEY, SIDE, User32, loaded_window, missing_from_real_tkinter, rows_of, said, shown
+
+SOURCE = PROJECT_ROOT / "deskcat" / "windows" / "app.py"
+MODULE = "deskcat.windows.app"
+REAL_SAVE = store.DEFAULT_PATH
+NOON = datetime(2026, 11, 28, 12, 0, 0)
+# Only a Windows Python has it; anywhere else the tests make one up.
+BREAK = getattr(signal, "SIGBREAK", 21)
+
+
+class Ended(BaseException):
+    """The main loop ending, where the real one would: after the call in
+    which quit() was asked for. It cuts the test's script short there; no
+    `except Exception` in the app or the driver catches it."""
+
+
+def add_main_loop(fake):
+    """Adds Tk's timers and main loop to the window's fake tkinter, on a clock
+    of its own: `fake.ms` is the time in milliseconds, and nothing waits.
+    mainloop() runs `fake.during`, the test's script, which lets time pass
+    with `fake.wait(ms)`; the calls that fall due are made as Tk makes them,
+    one at a time and in order."""
+    log = fake.log
+    fake.ms, fake.waiting, fake.made, fake.ended, fake.destroyed = 0, {}, 0, False, False
+    fake.during = lambda: None
+
+    def after(self, ms, callback):
+        assert type(ms) is int and ms > 0, "Tk takes whole milliseconds and nothing else"
+        fake.made += 1
+        fake.waiting[f"after#{fake.made}"] = (fake.ms + ms, fake.made, callback)
+        log.append(("Tk.after", (ms, callback), {}))
+        return f"after#{fake.made}"
+
+    def after_cancel(self, name):
+        # Stricter than Tk, which shrugs at a name it does not know: the app
+        # only ever takes back the one that is waiting.
+        del fake.waiting[name]
+        log.append(("Tk.after_cancel", (name,), {}))
+
+    def protocol(self, name, callback):
+        log.append(("Tk.protocol", (name, callback), {}))
+
+    def quit(self):
+        fake.ended = True
+        log.append(("Tk.quit", (), {}))
+
+    def mainloop(self):
+        log.append(("Tk.mainloop", (), {}))
+        with contextlib.suppress(Ended):
+            fake.during()
+
+    def destroy(self):
+        assert not fake.destroyed, "Tk raises when a destroyed root is destroyed again"
+        fake.destroyed = True
+        fake.waiting.clear()
+        log.append(("Tk.destroy", (), {}))
+
+    def wait(ms):
+        until = fake.ms + ms
+        while True:
+            if fake.ended:
+                raise Ended
+            due = sorted((when, order, name) for name, (when, order, _) in fake.waiting.items())
+            if not due or due[0][0] > until:
+                break
+            fake.ms, _, name = due[0]
+            try:
+                fake.waiting.pop(name)[2]()
+            except Exception as error:
+                raise AssertionError("an error went back into Tk") from error
+        fake.ms = until
+
+    for method in (after, after_cancel, protocol, quit, mainloop, destroy):
+        setattr(fake.Tk, method.__name__, method)
+    fake.wait = wait
+    return fake
+
+
+@contextlib.contextmanager
+def loaded_app():
+    """deskcat.windows.app and the window under it bound to a fake tkinter
+    with a main loop; all of it is gone afterwards."""
+    before = sys.modules.pop(MODULE, None)
+    with loaded_window() as window:
+        add_main_loop(window.tkinter)
+        try:
+            yield importlib.import_module(MODULE)
+        finally:
+            vars(deskcat.windows).pop("app", None)
+            sys.modules.pop(MODULE, None)
+            if before is not None:
+                sys.modules[MODULE] = before
+
+
+@pytest.fixture
+def win(monkeypatch, tmp_path):
+    """deskcat.windows.app bound to the fake tkinter and a fake Windows:
+    win.tkinter and win.user32. Under it no test can write the real save
+    file, end the test run or change the real signal handlers."""
+
+    def ended(code):
+        raise AssertionError(f"the driver ended the process with code {code}")
+
+    saved = REAL_SAVE.stat().st_mtime_ns if REAL_SAVE.exists() else None
+    user32 = User32()
+    monkeypatch.setattr(ctypes, "windll", types.SimpleNamespace(user32=user32), raising=False)
+    monkeypatch.setattr(signal, "SIGBREAK", BREAK, raising=False)
+    with loaded_app() as module:
+        # The app itself holds no tkinter: only the root the window hands it.
+        module.tkinter, module.user32, module.handlers = sys.modules["tkinter"], user32, {}
+        monkeypatch.setattr(store, "DEFAULT_PATH", tmp_path / "default" / "state.json")
+        monkeypatch.setattr(os, "_exit", ended)
+        monkeypatch.setattr(module.signal, "signal", module.handlers.__setitem__)
+        yield module
+    assert (REAL_SAVE.stat().st_mtime_ns if REAL_SAVE.exists() else None) == saved
+
+
+@pytest.fixture
+def loops(win, monkeypatch):
+    """Puts a loop that only writes down what it is told in place of the real
+    one. `wanted` is the rate it asks for, `fails` maps a call to the error
+    it raises and `does` maps a call to what happens during it."""
+
+    class FakeLoop:
+        made, fails, does, wanted, screen_error = [], {}, {}, 10, None
+
+        def __init__(self, window, path, rng):
+            self.window, self.path, self.rng, self.calls = window, path, rng, []
+            self.cat = object()
+            self.made.append(self)
+
+        @property
+        def rate(self):
+            self.calls.append(("rate",))
+            return self.wanted
+
+        def __getattr__(self, name):
+            def call(*args):
+                self.calls.append((name, *args))
+                self.does.get(name, lambda: None)()
+                if name in self.fails:
+                    raise self.fails[name]
+
+            return call
+
+    monkeypatch.setattr(win, "Loop", FakeLoop)
+    return FakeLoop
+
+
+@pytest.fixture
+def real(win, monkeypatch):
+    """The real loop and the real driver, kept where a test can reach them:
+    real.loop, real.driver, and real.ticks, the time of every tick so far."""
+    kept = types.SimpleNamespace(ticks=[])
+
+    class Loop(win.Loop):
+        def tick(self, now):
+            kept.ticks.append(now)
+            super().tick(now)
+
+    def keep(name, make):
+        def made(*args):
+            setattr(kept, name, make(*args))
+            return getattr(kept, name)
+
+        return made
+
+    monkeypatch.setattr(win, "Loop", keep("loop", Loop))
+    monkeypatch.setattr(win, "Driver", keep("driver", win.Driver))
+    return kept
+
+
+def at(ms):
+    """The clock's time when the fake Tk's is `ms`."""
+    return NOON + timedelta(milliseconds=ms)
+
+
+def run(win, during=lambda: None, ends=False, **options):
+    """Run the app with `during` as what happens while the main loop runs.
+    The clock is the fake Tk's, so time passes only where a test says so.
+    `ends` says whether the app is to end the main loop itself. Where it is
+    not, the script must have run to its last line: a main loop that never
+    ran or an end nobody expected would skip the checks in it unseen."""
+    finished = []
+
+    def script():
+        during()
+        finished.append(True)
+
+    win.tkinter.during = script
+    code = win.run(clock=lambda: at(win.tkinter.ms), **options)
+    assert win.tkinter.ended == ends and (ends or finished)
+    return code
+
+
+def due(win, name):
+    """When each `after` that is waiting for this callback falls due, in ms."""
+    return sorted(when for when, _, callback in win.tkinter.waiting.values() if callback.__name__ == name)
+
+
+def names_in(win):
+    return [name for name, _, _ in win.tkinter.log]
+
+
+def calls(loop, name):
+    return [call for call in loop.calls if call[0] == name]
+
+
+def place(win):
+    """Where the window was last put."""
+    return said(win, "Tk.geometry")[-1][0][0]
+
+
+def painted(frame):
+    """A frame as the window paints it: a colour for each pixel, row by row,
+    the clear ones in the key colour."""
+    rgba = to_rgba(frame, ORANGE_TABBY)
+    flat = ["#%02x%02x%02x" % tuple(rgba[i : i + 3]) if rgba[i + 3] else KEY for i in range(0, len(rgba), 4)]
+    return [flat[i : i + SIZE] for i in range(0, len(flat), SIZE)]
+
+
+def saved_at(path):
+    return json.loads(path.read_text())["saved_at"]
+
+
+def test_no_other_test_sees_the_fake_or_an_app_bound_to_it():
+    before = sys.modules.get("tkinter")
+    with loaded_app() as module:
+        assert sys.modules[MODULE] is module and sys.modules["tkinter"] is not before
+    assert sys.modules.get("tkinter") is before
+    assert not {MODULE, "deskcat.windows.window"} & set(sys.modules)
+    assert not hasattr(deskcat.windows, "app") and not hasattr(deskcat.windows, "window")
+
+
+def test_everything_is_ready_when_the_main_loop_starts_and_gone_when_it_ends(win, tmp_path):
+    seen = {}
+
+    def during():
+        seen["due"] = (due(win, "tick"), due(win, "watch"), len(win.tkinter.waiting))
+        seen["signals"] = set(win.handlers)
+
+    assert run(win, during, path=tmp_path / "state.json") == 0
+    assert seen["due"] == ([100], [win.WATCH_MS], 2) and win.WATCH_MS == 1000
+    assert seen["signals"] == {signal.SIGINT, signal.SIGTERM, BREAK}
+    names = names_in(win)
+    order = [names.index(name) for name in ("Tk", "Tk.withdraw", "Tk.deiconify", "Tk.mainloop", "Tk.destroy")]
+    assert order == sorted(order) and names[-1] == "Tk.destroy"
+    assert win.tkinter.waiting == {}
+
+
+def test_the_loop_gets_the_window_the_save_path_and_its_own_random_numbers(win, loops, tmp_path):
+    run(win)
+    win.tkinter.destroyed = False  # a second start, as in a new process
+    run(win, path=tmp_path / "elsewhere.json")
+    first, second = loops.made
+    assert first.path == store.DEFAULT_PATH != REAL_SAVE and second.path == tmp_path / "elsewhere.json"
+    assert isinstance(first.window, win.CatWindow) and type(first.rng) is random.Random
+    # Started with the clock's time, and saved when the main loop is over.
+    assert first.calls == [("start", NOON), ("rate",), ("quit", NOON)]
+    assert win.run.__defaults__ == (None, datetime.now)
+
+
+def test_one_timer_tick_moves_the_window_and_updates_the_frame(win, real):
+    def during():
+        cat = real.loop.cat
+        cat.pick_up()
+        cat.drop(cat.x, 300)  # in the air, so the very next tick moves it
+        before = (place(win), len(said(win, "Label.configure")), cat.frame)
+
+        win.tkinter.wait(100)
+        assert real.ticks == [at(100)] and 280 < cat.y < 300 and cat.frame != before[2]
+        assert place(win) == f"+{round(cat.x)}+{round(1040 - cat.y - SIDE)}" != before[0]
+        assert len(said(win, "Label.configure")) == before[1] + 1
+        assert rows_of(shown(win)) == painted(cat.frame)
+
+    run(win, during)
+
+
+def test_ten_ticks_a_second_awake_one_asleep_and_never_two_timers_or_none(win, real):
+    def during():
+        tk, cat = win.tkinter, real.loop.cat
+        tk.wait(1000)
+        assert real.ticks == [at(ms) for ms in range(100, 1001, 100)]
+
+        cat.nap()
+        tk.wait(100)  # the tick that finds the cat asleep asks for the slow timer itself
+        assert cat.asleep and due(win, "tick") == [2100]
+        tk.wait(3000)
+        assert real.ticks[10:] == [at(ms) for ms in (1100, 2100, 3100, 4100)]
+        assert cat.asleep and due(win, "tick") == [5100]
+
+        # Woken between two ticks, as a click will do it.
+        real.driver.press(cat.x, cat.y)
+        real.driver.release(cat.x, cat.y)
+        assert not cat.asleep and due(win, "tick") == [4200]
+        tk.wait(1000)
+        assert real.ticks[14:] == [at(ms) for ms in range(4200, 5101, 100)]
+        assert due(win, "tick") == [5200] and len(said(win, "Tk.after_cancel")) == 2
+
+    run(win, during)
+
+
+def test_the_next_tick_is_set_before_this_one_runs(win, loops):
+    seen = []
+    loops.does["tick"] = lambda: seen.append(due(win, "tick"))
+    run(win, lambda: win.tkinter.wait(300))
+    assert seen == [[200], [300], [400]]
+
+
+def test_the_bounds_come_from_the_work_area(win, real):
+    def during():
+        cat = real.loop.cat
+        assert (cat.x, cat.y) == ((62 + 1920 - SIDE) / 2, 0)
+        cat.pick_up()
+        cat.drag_to(1e9, 1e9)
+        assert (cat.x, cat.y) == (1920 - SIDE, 1040 - 30 - SIDE)
+        cat.drag_to(-1e9, -1e9)
+        assert (cat.x, cat.y) == (62, 0)
+
+    run(win, during)
+
+
+def test_a_changed_work_area_reaches_the_loop_within_a_second_and_an_unchanged_one_never(win, loops):
+    def during():
+        tk, loop = win.tkinter, loops.made[0]
+        tk.wait(5000)
+        assert calls(loop, "screen_changed") == []
+
+        win.user32.area = (0, 0, 800, 600)
+        tk.wait(999)
+        assert calls(loop, "screen_changed") == []
+        tk.wait(1)
+        assert calls(loop, "screen_changed") == [("screen_changed",)]
+
+        # The taskbar goes from the bottom to the top: the same room for the
+        # cat, so nothing to tell the loop. The next tick puts the window right.
+        win.user32.area = (0, 40, 800, 640)
+        tk.wait(5000)
+        assert len(calls(loop, "screen_changed")) == 1 and due(win, "watch") == [12000]
+
+    run(win, during)
+
+
+def test_a_taskbar_that_grows_brings_the_real_cat_back_inside(win, real):
+    def during():
+        cat = real.loop.cat
+        cat.pick_up()
+        cat.drop(1e9, 0)
+        assert cat.x == 1920 - SIDE
+        win.user32.area = (0, 0, 300, 200)
+        win.tkinter.wait(1000)
+        assert cat.x == 300 - SIDE and place(win) == f"+{300 - SIDE}+{200 - SIDE}"
+
+    run(win, during)
+
+
+def test_a_taskbar_that_moves_while_the_cat_starts_is_seen_a_second_later_and_not_missed(win, real, monkeypatch):
+    show = win.CatWindow.show
+
+    def show_while_the_taskbar_moves(self):
+        # The last step of the loop's start: the loop has read the work area
+        # by now, and the app does not read it again before the main loop.
+        win.user32.area = (0, 0, 800, 600)
+        show(self)
+
+    monkeypatch.setattr(win.CatWindow, "show", show_while_the_taskbar_moves)
+
+    def during():
+        cat = real.loop.cat
+        # The cat did start in the old work area, and the change is there.
+        assert cat.x == (62 + 1920 - SIDE) / 2 and win.user32.area == (0, 0, 800, 600)
+        win.tkinter.wait(1000)
+        cat.pick_up()
+        cat.drag_to(1e9, 1e9)
+        assert (cat.x, cat.y) == (800 - SIDE, 600 - SIDE)
+        cat.drag_to(-1e9, -1e9)
+        assert (cat.x, cat.y) == (0, 0)
+
+    run(win, during)
+
+
+def test_a_work_area_that_cannot_be_read_stops_nothing_and_is_asked_for_again(win, loops):
+    def during():
+        tk, loop = win.tkinter, loops.made[0]
+        win.user32.answer = 0
+        tk.wait(3000)
+        assert calls(loop, "screen_changed") == [] and len(calls(loop, "tick")) == 30
+
+        win.user32.answer, win.user32.area = 1, (0, 0, 800, 600)
+        tk.wait(1000)
+        assert len(calls(loop, "screen_changed")) == 1
+
+    assert run(win, during) == 0
+
+
+def test_a_change_the_loop_could_not_take_is_handed_over_until_it_does(win, loops):
+    def during():
+        tk, loop = win.tkinter, loops.made[0]
+        win.user32.area = (0, 0, 800, 600)
+        loops.screen_error = OSError("Windows did not say where the taskbar is")
+        tk.wait(3000)
+        assert len(calls(loop, "screen_changed")) == 3
+
+        loops.screen_error = None
+        tk.wait(3000)
+        assert len(calls(loop, "screen_changed")) == 4
+
+    run(win, during)
+
+
+@pytest.fixture
+def saves(win, monkeypatch):
+    """Writes each save into the fake Tk's list, so the order can be read off."""
+    save = store.save
+
+    def noted(*args):
+        win.tkinter.log.append(("store.save", (), {}))
+        save(*args)
+
+    monkeypatch.setattr(store, "save", noted)
+
+
+def test_quit_only_ends_the_main_loop_and_the_one_save_comes_after_it(win, real, saves, tmp_path):
+    path = tmp_path / "state.json"
+
+    def during():
+        win.tkinter.wait(5000)
+        real.driver.choose("quit")
+        assert names_in(win)[-1] == "Tk.quit" and not path.exists()
+        win.tkinter.wait(60000)
+        raise AssertionError("the main loop went on after quit")
+
+    assert run(win, during, path=path, ends=True) == 0
+    names = names_in(win)
+    assert names[-3:] == ["Tk.quit", "store.save", "Tk.destroy"] and names.count("store.save") == 1
+    assert names.index("Tk.mainloop") < names.index("Tk.quit")
+    assert saved_at(path) == "2026-11-28T12:00:05" and len(real.ticks) == 50
+
+
+def test_a_request_to_close_the_window_is_the_same_way_out_as_quit(win, real, saves, tmp_path):
+    path = tmp_path / "state.json"
+
+    def during():
+        ((name, close), _) = said(win, "Tk.protocol")[0]
+        assert name == "WM_DELETE_WINDOW" and len(said(win, "Tk.protocol")) == 1
+        win.tkinter.wait(2000)
+        close()
+        win.tkinter.wait(60000)
+
+    assert run(win, during, path=path, ends=True) == 0
+    assert names_in(win)[-3:] == ["Tk.quit", "store.save", "Tk.destroy"]
+    assert saved_at(path) == "2026-11-28T12:00:02"
+
+
+@pytest.mark.parametrize("number", [signal.SIGINT, signal.SIGTERM, BREAK])
+def test_ctrl_c_and_the_other_end_signals_end_the_main_loop_so_the_save_still_comes(win, real, saves, tmp_path, number):
+    path = tmp_path / "state.json"
+
+    def during():
+        win.tkinter.wait(5000)
+        win.handlers[number](number, None)
+        win.tkinter.wait(60000)
+
+    assert run(win, during, path=path, ends=True) == 0
+    assert names_in(win)[-3:] == ["Tk.quit", "store.save", "Tk.destroy"]
+    assert saved_at(path) == "2026-11-28T12:00:05" and len(real.ticks) == 50
+
+
+def test_no_work_area_at_the_start_says_so_and_returns_1_without_a_main_loop(win, capsys, tmp_path):
+    win.user32.answer = 0
+    assert win.run(path=tmp_path / "state.json", clock=lambda: NOON) == 1
+    said_so = capsys.readouterr()
+    assert said_so.err == "The cat could not start: Windows did not say where the taskbar is.\n"
+    assert said_so.out == ""
+    names = names_in(win)
+    assert not {"Tk.mainloop", "Tk.deiconify", "Tk.after", "Tk.protocol", "Tk.quit"} & set(names)
+    assert names[-1] == "Tk.destroy" and win.handlers == {} and not (tmp_path / "state.json").exists()
+
+
+def broken(*ignored):
+    raise RuntimeError("something of the app's own is broken")
+
+
+@pytest.mark.parametrize(
+    "owner, name, ends",
+    [
+        (lambda win: win.tkinter.Tk, "after", "2026-11-28T12:00:00.100000"),  # met by the first tick
+        (lambda win: win.CatWindow, "bounds", "2026-11-28T12:00:01"),  # met by the first look at the work area
+    ],
+)
+def test_an_error_in_what_tk_calls_here_is_shown_saves_and_ends_with_code_1(
+    win, real, saves, monkeypatch, capsys, tmp_path, owner, name, ends
+):
+    path = tmp_path / "state.json"
+
+    def during():
+        monkeypatch.setattr(owner(win), name, broken)
+        win.tkinter.wait(60000)
+
+    # Nothing went back into Tk: the fake's wait() would have said so.
+    assert run(win, during, path=path, ends=True) == 1
+    assert names_in(win)[-3:] == ["Tk.quit", "store.save", "Tk.destroy"] and saved_at(path) == ends
+    assert "RuntimeError: something of the app's own is broken" in capsys.readouterr().err
+
+
+def test_an_error_while_the_error_is_shown_stays_inside_and_the_end_was_asked_for_first(
+    win, real, saves, monkeypatch, tmp_path
+):
+    path = tmp_path / "state.json"
+    asked_to_end = []
+
+    def cannot_show():
+        asked_to_end.append(win.tkinter.ended)
+        raise ValueError("I/O operation on closed file.")  # what a closed stderr says
+
+    def during():
+        monkeypatch.setattr(win.traceback, "print_exc", cannot_show)
+        monkeypatch.setattr(win.CatWindow, "bounds", broken)
+        win.tkinter.wait(60000)
+
+    # Nothing went back into Tk: the fake's wait() would have said so.
+    assert run(win, during, path=path, ends=True) == 1
+    assert asked_to_end == [True]
+    names = names_in(win)
+    assert names[-3:] == ["Tk.quit", "store.save", "Tk.destroy"] and names.count("store.save") == 1
+    assert saved_at(path) == "2026-11-28T12:00:01"
+
+
+def test_a_main_loop_that_fails_still_saves_once_then_destroys_and_its_error_comes_out(win, real, saves, tmp_path):
+    path = tmp_path / "state.json"
+    error = RuntimeError("Tk's main loop gave up")
+
+    def during():
+        win.tkinter.wait(3000)
+        raise error  # out of the fake main loop, as out of a real one
+
+    with pytest.raises(RuntimeError) as raised:
+        run(win, during, path=path)
+    assert raised.value is error
+    names = names_in(win)
+    assert names[-2:] == ["store.save", "Tk.destroy"] and names.count("store.save") == 1
+    assert saved_at(path) == "2026-11-28T12:00:03"
+
+
+def test_a_destroy_that_fails_too_does_not_hide_the_error_of_the_main_loop(win, real, saves, monkeypatch, tmp_path):
+    path = tmp_path / "state.json"
+    error = RuntimeError("Tk's main loop gave up")
+    tried = []
+
+    def gone(self):
+        tried.append(names_in(win).count("store.save"))
+        raise RuntimeError("the application has been destroyed")
+
+    def during():
+        monkeypatch.setattr(win.tkinter.Tk, "destroy", gone)
+        raise error
+
+    with pytest.raises(RuntimeError) as raised:
+        run(win, during, path=path)
+    assert raised.value is error
+    assert tried == [1] and names_in(win).count("store.save") == 1  # tried once, after the one save
+
+
+def test_nothing_asks_for_a_name_yet_and_the_other_menu_choices_reach_the_cat(win, real, tmp_path):
+    path = tmp_path / "state.json"
+
+    def during():
+        assert [entry.title for entry in real.driver.entries] == ["Feed", "Play", "Sleep", "Name...", "Quit"]
+        real.driver.choose("settings")
+        assert real.loop.name == "Mochi" and not path.exists()  # a new name is saved at once
+        real.driver.choose("sleep")
+        assert real.loop.cat.asleep and due(win, "tick") == [1000]
+
+    assert run(win, during, path=path) == 0
+
+
+def test_main_starts_this_layer_on_windows_the_macos_one_on_a_mac_and_loads_neither_elsewhere(monkeypatch, capsys):
+    layers = ("deskcat.windows.app", "deskcat.windows.window", "deskcat.macos.app", "tkinter", "AppKit")
+    for name in layers:
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    for package in (deskcat.windows, deskcat.macos):
+        monkeypatch.delattr(package, "app", raising=False)
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert main() == 0
+    assert "no window for this system yet" in capsys.readouterr().out
+    assert not set(layers) & set(sys.modules)
+
+    monkeypatch.setitem(sys.modules, "deskcat.windows.app", types.SimpleNamespace(run=lambda: 7))
+    monkeypatch.setitem(sys.modules, "deskcat.macos.app", types.SimpleNamespace(run=lambda: 8))
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert main() == 7
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert main() == 8
+    assert capsys.readouterr().out == ""
+
+
+def test_main_names_the_windows_layer_only_inside_its_own_branch():
+    tree = ast.parse((PROJECT_ROOT / "deskcat" / "__main__.py").read_text())
+    (function,) = [node for node in tree.body if getattr(node, "name", "") == "main"]
+    ifs = [node for node in function.body if isinstance(node, ast.If)]
+    branches = {ast.unparse(node.test): [ast.unparse(part) for part in node.body] for node in ifs}
+    assert branches["sys.platform == 'win32'"] == ["from deskcat.windows import app", "return app.run()"]
+    assert branches["sys.platform == 'darwin'"] == ["from deskcat.macos import app", "return app.run()"]
+
+
+def tk_names_used():
+    """Every name app.py uses of the Tk root, whether it calls it or hands it
+    on, and every import the file has."""
+    tree = ast.parse(SOURCE.read_text())
+    nodes = list(ast.walk(tree))
+    of_root = {node.attr for node in nodes if isinstance(node, ast.Attribute) and ast.unparse(node.value) == "root"}
+    imports = [ast.unparse(node) for node in nodes if isinstance(node, (ast.Import, ast.ImportFrom))]
+    return sorted(of_root), imports
+
+
+# The fake has only the methods this file gave it, but under names typed here:
+# a misspelt one would be misspelt in both places. See the same check in
+# tests/test_windows_window.py for how the real tkinter is asked.
+def test_every_tk_name_used_exists_in_the_real_tkinter():
+    names, imports = tk_names_used()
+    assert names == ["after", "after_cancel", "destroy", "mainloop", "protocol", "quit"]
+    # The root is all of Tk the app holds: it comes from the window, once.
+    assert not [line for line in imports if "tkinter" in line or "ctypes" in line]
+    assert SOURCE.read_text().count("tk_root(") == 1 and "    root = tk_root(window)\n" in SOURCE.read_text()
+    assert missing_from_real_tkinter(["Tk"], names) == ""
+    assert missing_from_real_tkinter(["Tk"], [*names, "after_cancle", "mainlop"]) == "after_cancle,mainlop"

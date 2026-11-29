@@ -264,6 +264,7 @@ def test_panel_is_borderless_see_through_floating_and_takes_no_focus(mac):
         "setLevel_": 3,
         "setCollectionBehavior_": 1 | 16 | 64,
         "setHidesOnDeactivate_": False,
+        "setCanHide_": False,
         "setBecomesKeyOnlyIfNeeded_": True,
     }
     for name, value in settings.items():
@@ -282,7 +283,7 @@ def test_panel_is_as_large_as_the_sprite_times_the_scale(mac):
 
 def test_nothing_is_on_screen_until_show_and_the_app_is_never_activated(mac):
     window = mac.CatWindow()
-    settings = "Opaque BackgroundColor HasShadow Level CollectionBehavior HidesOnDeactivate BecomesKeyOnlyIfNeeded ContentView"
+    settings = "Opaque BackgroundColor HasShadow Level CollectionBehavior HidesOnDeactivate CanHide BecomesKeyOnlyIfNeeded ContentView"
     expected = ["alloc", "initWithContentRect_styleMask_backing_defer_", *(f"set{name}_" for name in settings.split())]
     assert sorted(calls(mac, "NSPanel.")) == sorted(f"NSPanel.{name}" for name in expected)
 
@@ -544,7 +545,7 @@ def missing_from_real_appkit(names, methods):
 def test_every_appkit_name_and_method_used_exists_in_the_real_appkit():
     names, methods, on_hand = used_in_source()
     assert {"NSPanel", "NSScreen", "NSEvent"} <= set(names)
-    assert {"orderFrontRegardless", "setHidesOnDeactivate_", "drawRect_", "isOpaque"} <= set(methods)
+    assert {"orderFrontRegardless", "setHidesOnDeactivate_", "setCanHide_", "drawRect_", "isOpaque"} <= set(methods)
     assert {"mouseLocation", "locationInWindow"} <= set(methods)
     assert {"mouseDown_", "mouseDragged_", "mouseUp_", "acceptsFirstMouse_"} <= set(methods)
     assert {"menuForEvent_", "setMenu_", "menu"} <= set(methods)

@@ -318,6 +318,16 @@ def test_the_app_comes_forward_for_the_name_window_and_gives_the_keyboard_back(m
     assert mac.AppKit.log[3][1] == (True,) and mac.AppKit.log[5][1] == (0,)
 
 
+def test_with_no_app_in_front_the_name_window_still_answers_and_gives_the_keyboard_to_nobody(mac):
+    # What a Mac says when no app is in front: None, not an app.
+    mac.AppKit.NSWorkspace = Recorder(mac.AppKit.log, "NSWorkspace", frontmostApplication=None)
+    mac.AppKit.user = [("Momo", "OK"), ("Tama", "Cancel")]
+    assert mac.ask_name("Mochi") == "Momo"
+    assert mac.ask_name("Mochi") is None
+    assert names_in(mac).count("NSWorkspace.frontmostApplication") == names_in(mac).count("NSAlert.runModal") == 2
+    assert "front.activateWithOptions_" not in names_in(mac)
+
+
 def test_a_name_that_would_be_refused_gets_a_beep_and_the_window_again(mac):
     too_long = "m" * (NAME_LIMIT + 1)
     mac.AppKit.user = [("   ", "OK"), (too_long, "OK"), (too_long[:-1], "OK")]
@@ -342,6 +352,22 @@ def test_a_second_name_window_is_not_opened_on_top_of_the_first(mac):
     assert mac.ask_name("Mochi") == "Momo"
     assert asked_again == [None] and len(mac.AppKit.alerts) == 1
     assert mac.ask_name("Momo") == "Tama"  # and it can be asked again afterwards
+
+
+def test_a_name_window_that_fails_lets_the_error_out_gives_the_keyboard_back_and_can_be_asked_again(mac):
+    def fails():
+        raise RuntimeError("the name window broke")
+
+    mac.AppKit.user = [(fails, "OK"), ("Tama", "OK")]
+    with pytest.raises(RuntimeError, match="the name window broke"):  # catching it is the driver's job
+        mac.ask_name("Mochi")
+    # The app that was in front has the keyboard again, error or not.
+    assert names_in(mac)[-2:] == ["NSAlert.runModal", "front.activateWithOptions_"]
+    assert mac.AppKit.log[-1][1] == (0,)
+
+    # The "a question is open" mark did not stay set: Name... opens again.
+    assert mac.ask_name("Mochi") == "Tama"
+    assert len(mac.AppKit.alerts) == 2 and names_in(mac).count("front.activateWithOptions_") == 2
 
 
 def test_sleep_name_and_quit_from_the_menu_with_the_real_driver_menu_and_loop(mac, tmp_path, monkeypatch):

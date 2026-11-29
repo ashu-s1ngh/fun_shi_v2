@@ -4,7 +4,7 @@ Every rule and preference the owner has given for this work, in one place.
 Anyone (person or agent) working in this repo follows them, in every project
 folder. When the owner
 gives a new one or changes one, this file is updated in the same turn.
-Last updated: 2026-11-28.
+Last updated: 2026-11-29.
 
 ## 1. Replies
 
@@ -20,8 +20,10 @@ Last updated: 2026-11-28.
 ## 2. Size of a turn
 
 - One checklist item per turn, and only when the owner says to continue.
-- A task that is too long is never done in one try: split it into small
-  items in `TODO_CHECKLIST.md` and do one per turn.
+- Whenever a task gets even a little too big, split it into several
+  small items in `TODO_CHECKLIST.md` and do only one at a time. Never try
+  to do everything in one run. (Said again and made stricter on
+  2026-11-29: "a little too big" is already enough to split.)
 - For creative or many-phase work: a full written plan first (every phase,
   in a Markdown file) and a maintained todo list, before building.
 - On a setup turn: edit no source code, and end the reply with a 3-bullet

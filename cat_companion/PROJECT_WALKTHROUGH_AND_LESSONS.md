@@ -63,9 +63,9 @@ animations), `deskcat/animation.py`, `deskcat/needs.py`, `deskcat/brain.py`,
 `deskcat/world.py`, `deskcat/cat.py`, `deskcat/store.py`,
 `deskcat/loop.py`, `deskcat/hand.py`, `deskcat/menu.py`,
 `deskcat/driver.py`, `deskcat/macos/window.py`, `deskcat/macos/app.py`,
-`deskcat/macos/menu.py`, `deskcat/windows/window.py` and
-`deskcat/__main__.py` exist so far; the Windows app and the Windows menu
-are planned in the checklist.
+`deskcat/macos/menu.py`, `deskcat/windows/window.py`,
+`deskcat/windows/app.py` and `deskcat/__main__.py` exist so far; the
+Windows menu is planned in the checklist (W3).
 
 Why this split: everything that decides behaviour can be tested without a
 screen, and each system layer stays thin enough to test with a fake `AppKit`
@@ -103,12 +103,16 @@ always opens one). A second double-click while the cat is there offers to
 put it away. What the cat prints goes to `data/cat.log`.
 
 From a Terminal, `.venv/bin/python -m deskcat` starts the cat in that
-window; Ctrl-C ends it, with a save. On any other system it only says that
-the cat has no window there yet.
+window; Ctrl-C ends it, with a save. On Windows
+`.venv\Scripts\python.exe -m deskcat` starts the Windows layer (written,
+never run on a PC). On any other system it only says that the cat has no
+window there.
 
 On Windows: double-click `run_cat.bat`. It does the same steps with Windows
 paths (`.venv\Scripts\python.exe`, temp files in `.venv\tmp`) and needs Python
-3.11 or newer from python.org. It has not been run yet: there is no Windows
+3.11 or newer from python.org. Until item W2b it starts the cat with
+`python.exe`, so a console window stays open while the cat lives. It has
+not been run yet: there is no Windows
 machine here, so the tests only read its text (Windows line endings, every
 `goto` has a label, it never closes without waiting for a key).
 `.gitattributes` fixes the line endings of both launchers, because a `.bat`
@@ -321,6 +325,12 @@ fail. Reviews of one agent's work can go to the other, which has not seen
 it. Lesson from the first round: giving each agent the design decisions in
 its brief, and asking it to list every place it departed from them, made
 the result quick to check.
+
+The agents belong to the chat that started them; a new chat cannot reach
+the old ones, so it starts its own two once, with the same names and
+roles, and reuses them (done again on 2026-11-29 in the checkout
+`fun-shi-work`). When no plain-Python item is open, `logic` reviews
+`platform`'s work read only (section 29).
 
 ## 14. World decisions (item 7, 2026-11-28)
 
@@ -549,7 +559,7 @@ Lessons:
 | The launcher waits up to 2 seconds for an early end | A cat that cannot start ends at once; that is the one moment the window is still there to show why. |
 | One cat only, found by its process number and its command line | Two cats would share one save file. A stale number may belong to another program by now, so the command line is read too, in full (`ps -ww`). |
 | A second double-click offers "Press S to put the cat away" | Until the menu's Quit exists (13b) there is no other way to stop a cat that has no Terminal. S is a plain `kill`, which saves. |
-| The launcher does not close its own Terminal window | It cannot be made certain to hit only this window. With exit code 0, Terminal's own setting closes it. |
+| The launcher does not close its own Terminal window | It cannot be made certain to hit only this window. With exit code 0, Terminal's own setting closes it, if the owner has set "close if the shell exited cleanly"; otherwise the window stays with "[Process completed]" (put right 2026-11-29, section 29). |
 | Messages say "the cat" | Its name can change (item 13). |
 
 ## 25. Menu and name decisions (item 13a, 2026-11-28)
@@ -618,3 +628,218 @@ Lessons from this round:
 - When a second caller appears, move the code, do not copy it. The driver
   was 60 lines in the macOS app; moved before the Windows app was begun,
   it cost one small item and took six tests with it.
+
+## 28. Windows app decisions (item W2, 2026-11-29)
+
+`deskcat/windows/app.py` is the twin of the macOS app (section 23): it
+makes the window, the loop, the hand, the menu and the driver, supplies
+`set_timer`, and runs Tk's main loop. Nothing here has run on a Windows
+PC, and this Mac's Python has no tkinter, so every test uses a fake Tk
+main loop with its own clock.
+
+| Decision | Why |
+|---|---|
+| The app gets the Tk root from `tk_root(window)`, a function of the window's module | Tk's timers and main loop hang on the root, but the two `CatWindow` classes must keep the same public methods (a test holds them to it). |
+| One `after` brings the next tick, and it is set before the tick runs | An `after` fires once. Set first, one bad tick never stops the cat for good. |
+| A change of rate takes back the `after` that is waiting and sets a new one | The tick itself can ask for another rate (the cat falls asleep); taking back exactly the one just set leaves one timer, never two and never none. |
+| The work area is read once a second by a second chain of `after` | Tk tells nobody when the taskbar moves. Counting ticks would need the rate to know what a second is, and the tick timer is re-made at every change of rate. |
+| What is compared is `window.bounds()`, read once before the start | It is what the loop uses. Read before the start, a change in between shows as one extra call, never a missed one. |
+| New bounds are remembered only once the loop has taken them | A change the loop could not read is handed over again a second later. |
+| Quit, a request to close, Ctrl-C, SIGTERM and SIGBREAK only end the main loop; the one save comes after it | One way out, so the save cannot be forgotten or done twice. |
+| `WM_DELETE_WINDOW` is answered with the same way out | Left alone, Tk destroys the window itself on Alt-F4 or a plain `taskkill`, before the save. With `pythonw` (W2b) there is no Ctrl-C, so this is the way to put the cat away. |
+| What Tk calls here that is not the driver's is wrapped by `own` | No error may go back into Tk. As in the driver, such an error means something is broken: it is shown, the cat is saved, the exit code is 1. |
+| No menu and no mouse yet; `ask_name` gives None | That is W3. The other menu choices already reach the cat through the driver. |
+| `app.py` imports neither tkinter nor ctypes | It only holds the root the window made. |
+
+Lesson from this round: a test helper that plays a script against a fake
+main loop must fail when the script is cut short. One switched-off line
+("the next `after` is not remembered") first passed every test, because
+an unexpected `quit()` ended the script early and the checks after it
+were skipped without a word. The helper now demands that the script
+reaches its last line unless the test says it ends early.
+
+## 29. Item 11d's list checked without a screen (item 11e, 2026-11-29)
+
+The owner's first look (11d) holds 43 separate claims about a real
+screen. The agent `logic`, which had not written that code, went through
+all of them read only. "Ran" means the real AppKit with no screen (the
+panel never shown or moved, no status item, no alert) or the real logic;
+"memory" means what is known of macOS, not something run here.
+
+How the real app was run with no screen: `deskcat.macos.app.AppKit`
+replaced by a stand-in whose app object has its own bounded `run()`,
+`CatWindow` by a subclass with its own `bounds`, `move_to` and `show`,
+and `add_to_menu_bar` doing nothing. That reaches the real timer in
+three run-loop modes, the real menu, real mouse events and the signals.
+
+| # | Claim | Mark | Basis |
+|---|---|---|---|
+| 1a | wanders | backed: first 5 minutes at noon are 120 s idle, 121 s walk, 59 s sit | ran |
+| 1b | naps | not as said: no nap by day before minute 10 (energy must fall to 80 first; a restart counts as rest) | ran |
+| 2 | clicks pass through the clear parts | needs a screen: nothing sets `ignoresMouseEvents`; the guard in the view only swallows the click | memory |
+| 3 | clicking the cat takes no typing | backed: the panel cannot become key, the app is an accessory | ran, memory |
+| 4 | on every Space | not as said: every desktop Space, not over a full-screen app (as the spec asks) | ran, memory |
+| 5 | restart brings it back | backed: quit at x 699, next start moves the window to (699, 0) | ran |
+| 6 | a click sits it down or stands it up | backed, with a real mouse event | ran |
+| 7 | a click wakes it | backed; the timer goes back to 10 a second | ran |
+| 8 | the first click already works | backed: the view accepts the first mouse | ran, memory |
+| 9 | press and small move picks it up | backed, with real events | ran |
+| 10 | follows smoothly | backed: one refresh for each mouse event costs 59 µs; the feel needs a screen | ran |
+| 11 | held by the spot it was taken by | backed: pointer minus corner stayed (35, 15) over 40 moves | ran |
+| 12 | let go in the air: falls and lands | backed: fall, land, idle; 195 points in 0.60 s | ran |
+| 13 | clear corners cannot be grabbed | backed | ran |
+| 14 | also on Retina | backed: drawn into a 2x bitmap, 0 wrong pixels | ran |
+| 15 | also with the Dock at the side | backed by the arithmetic; what `visibleFrame` gives is memory | memory |
+| 16 | normal speed | backed: 180.7 points in 3.02 s on the real timer | ran |
+| 17 | no Dock icon | backed; an icon may flash at the start | ran, memory |
+| 18 | keeps moving while held | backed: 10 ticks a second while the mouse is tracked | ran |
+| 19 | still normal speed after minutes | needs a screen (App Nap) | memory |
+| 20 | Ctrl-C ends it within a second | backed: saved, exit 0, 0.05 s; asleep 0.79 s | ran |
+| 21 | then back where it was | backed, as 5 | ran |
+| 22 | the same after closing the Terminal window | backed: saved, exit 0; Terminal asks first | ran, memory |
+| 23 | Dock moved: cat back on screen | needs a screen: whether the notice is posted for a Dock move | memory |
+| 24 | screen size changed: back on screen | backed: notice posted by hand, bounds read again | ran, memory |
+| 25 | double-click: the cat appears | backed by the fake tests | memory |
+| 26 | the cat stays when the window is closed | backed: its own session, no terminal | ran |
+| 27 | second double-click: already there | backed: the real Python keeps its number and "-m deskcat" in `ps` | ran |
+| 28 | S puts it away | backed: saved, exit 0 | ran |
+| 29 | next start back where it was | backed, as 5 | ran |
+| 30 | what is left of the Terminal window | not as said: it stays, with "[Process completed]" | memory |
+| 31 | right click on the cat opens the menu | backed: the real event gets the menu | ran, memory |
+| 32 | right click on a clear corner does not | backed | ran |
+| 33 | cat face in the menu bar, same menu | needs a screen | memory |
+| 34 | Feed and Play grey | backed, on the real menu | ran |
+| 35 | Sleep puts it to sleep | backed, through the real menu | ran |
+| 36 | the name field takes typing at once | needs a screen | memory |
+| 37 | a new name is kept after a restart | backed | ran |
+| 38 | an empty name beeps | backed by the fake tests | memory |
+| 39 | typing goes back afterwards | needs a screen | memory |
+| 40 | moves while the menu is open | backed: 10 ticks a second | ran |
+| 41 | moves while the name window is open | backed: 10 ticks a second | ran |
+| 42 | Quit ends it, restart brings it back | backed: through the real menu | ran |
+
+Faults found on the way, each now an open item: "Hide Others" may hide
+the cat (10c); one launcher path has no test and `PYTHONSAFEPATH=1` stops
+the start (11f); the guard for "no app in front" is held by no test
+(13c); no paste in the name window (13d). The main chat ran these again:
+the guard removed, 31 tests still pass; `canHide()` True and `mainMenu()`
+None on the real objects; "No module named deskcat" with
+`PYTHONSAFEPATH=1`; no test names "did not go away".
+
+Lessons from this round:
+- A list of things to look at by hand is worth checking before the look.
+  Three of its lines would have looked like faults and were only wrong
+  wording, and four real gaps were found without a screen.
+- Much of a real app can be run with no screen if the three calls that
+  need one are replaced and the rest is left real.
+- A venv made by hand has no `.venv/setup_done`, so the first
+  double-click would set everything up again. One real run of
+  `run_cat.command` here (no screen: it says so and ends) wrote the mark.
+
+## 30. Review of the Windows app, and a guard given its test (items W2c and 13c, 2026-11-29)
+
+Item 13c added the one test that holds the "no app in front" guard in
+the macOS name window (section 29). With the guard removed it is the only
+test that fails.
+
+Item W2c: the agent `logic` read the Windows app (section 28) without
+having written it, and ran the real `Driver` and `Loop` under it against
+the tests' fake Tk. Nothing in it has met a real Tk, so half of the
+findings are "from memory", with how sure the agent was.
+
+| Finding | Basis | What was done with it |
+|---|---|---|
+| Timers: over 4000 random steps always exactly one tick timer and one watch; no path saves twice; three seconds without a work area stop nothing | ran | Nothing to do. |
+| The read of the work area before the start is held by no test | ran, and again by the main chat | Item W2d. |
+| "Ask to quit first, then show the error" is held by no test; an error while the error is shown gets out of `own`, and on a real Tk the save may then be skipped | ran on the fake; the real Tk part is memory | Item W2e. |
+| Under `pythonw` every message is lost, nothing breaks | ran, with `sys.stderr` set to None | W2b's log file. |
+| Closing the console window most likely does not save | memory, about 75% | No code (below). The claim under W2 is put right. |
+| `taskkill` without `/F` and Alt-F4 are not sure to reach the save | memory, about 65% | Lines to try on a PC. W2b depends on the first. |
+| A blurred cat with display scaling; about 9 ticks a second | memory, about 60% | Lines to try on a PC. |
+| SIGTERM never arrives from outside on Windows | memory, about 90% | Harmless; left. |
+
+| Decision | Why |
+|---|---|
+| No code for "the console window was closed" | The launcher will start the cat with `pythonw` (W2b), which has no console to close. Only someone running `python.exe -m deskcat` by hand meets it, and the save every minute covers them. A console handler through `ctypes` would be code that can only be tried on a PC, for a case the owner's way of starting never reaches. |
+| W2d and W2e are two items, not one | W2d is one test. W2e changes code. The owner's rule (made stricter today): a task that is even a little too big is split, and one is done at a time. |
+
+Lessons from this round:
+- A review by the agent that did not write the code found two defences
+  that 41 switched-off lines by the writer had not: the writer switches
+  off what it thought of defending, and a reader swaps the lines the
+  writer took for granted.
+- While checking a suspicion ("is the `finally` in `ask_name` held by a
+  test?") the check script itself failed for its own reason. A check
+  that fails for a reason of its own proves nothing either way; what was
+  kept is only what was seen: no test makes the name window fail, and 32
+  tests pass with the reset limited to the path without an error (13e).
+
+## 31. Two small follow-ups from the reviews (items W2e and 13e, 2026-11-29)
+
+| Decision | Why |
+|---|---|
+| W2e was cut in two before it went out; the save after a failed main loop is W2f | The owner's rule: a task that is even a little too big is split and one part is done at a time. The two parts touch different ends of `run()`. |
+| In `own` (Windows app) the error is shown inside `contextlib.suppress(Exception)`, after quit is asked | Showing can itself fail (a log that cannot be written). The driver's `_fail` has the same rule: whatever goes wrong while reporting, the rest still happens. Quit first, so a failed showing cannot stop the way out. |
+| 13e is a test only; `ask_name` is unchanged | Its `finally` was right, it was only held by no test. |
+| 13e went to `logic`, though the file is `platform`'s | `platform` was busy in the Windows app. What matters is that the two never touch the same file in the same round. |
+
+Lesson: to show that a `finally` is needed, the break has to keep the
+path without an error the same (here: `return` in the loop becomes
+`break`, `finally` becomes `except ... raise` and `else`). A check added
+inside the `finally` instead tripped another test, the one that holds
+every name against the real AppKit, and so proved nothing about this one.
+
+## 32. The save after a failed main loop, and a launcher path given its test (items W2f and 11f, 2026-11-29)
+
+| Decision | Why |
+|---|---|
+| On Windows `driver.quit()` stands in a `finally` after the main loop | The save is the one thing that must happen on every way out, also when Tk's main loop itself fails. |
+| The main loop's error goes on up out of `run()`; nothing new reports it | Python shows it and ends with code 1 by itself. A second way of reporting would be more code that can only be tried on a PC. |
+| On that path the root is destroyed inside a guard | A window that cannot be closed any more must not take the place of the error that matters. On the normal way out nothing changed. |
+| No item for `root.quit()` failing inside `own` | It only sets a mark in Tk; it can fail only when Tk is already gone. |
+| 11f was cut in two before it went out; the `PYTHONPATH` line is 11g | The owner's rule on tasks that are a little too big. One half is a test only, the other changes the launcher. |
+| The test for "the cat did not go away" puts a fake `sleep` on its path | The launcher waits 50 times a tenth of a second. The fake returns at once and writes down what it was asked for, so the test takes half a second and still checks the 5 seconds. |
+
+Lesson: a fake for a wait should count the waiting, not just skip it.
+The count (50 times `0.1`) is what caught the launcher's wait cut down
+to half a second.
+
+## 33. "Hide Others", and the start on Windows given its test (items 10c and W2d, 2026-11-29)
+
+| Decision | Why |
+|---|---|
+| The macOS panel is told it cannot be hidden (`setCanHide_(False)`) | "Hide Others" in any app would, as far as is known, hide the cat too, and an app with no Dock icon has no plain way to bring it back. Done before the owner's first look because it is one line and can do no harm; whether it works is seen there. |
+| No new test for it; three existing ones were widened | The panel's settings are already held by a table of settings, by a list of every call made on the panel, and by the names checked against the real AppKit. |
+| W2d's test moves the taskbar inside `show()` | `show()` is the last step of `Loop.start`: the one moment at which the loop has read the old work area and the app has not yet looked again. The test first proves the change fell there (the cat stands at the old centre). |
+
+Lesson: a test that lists every call made on an object fails for any
+new call. That is what it is for, and it is the first place to look when
+a small change breaks a test that seems unrelated.
+
+## 34. The Windows launcher: a file held open and a file to ask with (items W2g and 11g, 2026-11-29)
+
+Item 11g: `run_cat.command` now puts its own folder first on the cat's
+`PYTHONPATH` and keeps what was there behind it, so a shell with
+`PYTHONSAFEPATH=1` still finds the cat. Only the cat gets it, not the
+setup.
+
+Item W2g: the agent `logic` went through what the macOS launcher does,
+step by step, and what the Windows way of each step would be. None of it
+can be run here; every Windows fact below is from memory, with how sure
+the agent was. From that list the launcher item W2b was cut into nine
+small ones (W2h to W2p).
+
+| Decision | Why |
+|---|---|
+| On Windows no process number and no `taskkill` | `start` gives no number. A number taken from outside is most likely (85%) that of the venv's small starter, not of the Python that owns the window. `tasklist` shows no command line, so "is it really a cat" cannot be asked the macOS way. A plain `taskkill` is only about 55% sure to reach a borderless Tk window. |
+| The cat says "I am here" by keeping `data\cat.lock` open | Windows does not let a file be deleted while a program holds it open (90%). So the launcher tries to delete it: still there means a cat lives. A cat that died leaves a file that can be deleted, so there is no stale mark to clean up. |
+| The cat is asked to go with `data\cat.stop`, which it looks for once a second | The once-a-second look exists already (section 28). Ending the main loop is the one way out, so the save follows. |
+| A cat with no console opens its own log | A `.bat` cannot surely send the output of `pythonw` to a file (60%). Opened by the cat itself, first thing in `main()`, it also catches a failed import. |
+| What can be Python is Python, the `.bat` stays simple | Python is tested for real here; batch is only read as text. Four of the nine parts are Python. |
+| S needs Enter on Windows (`set /p`) | `choice` needs no Enter but answers 1 or 2, never 0, and the `.bat` tests hold every check to `"%errorlevel%"=="0"`. |
+| Nine parts, the batch ones one at a time | The owner's rule on tasks that are a little too big. Four parts need nothing else; the four batch parts change the same file. |
+
+Lesson: before cutting a big item up, list what the finished thing on
+the other system does, step by step, and ask of each step whether the
+obvious way carries over. Here the obvious way (copy the macOS
+launcher's process number) would have failed on a PC in three places.
