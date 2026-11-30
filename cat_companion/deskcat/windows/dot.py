@@ -8,9 +8,14 @@ crash, and a window goes with the cat.
 
 Here the window is made, with nothing on screen, and can be shown, hidden,
 put at a place and sent once to where the pointer is, and a timer of its own
-that keeps it at the pointer can be started and stopped. Showing and hiding
-have nothing to do with that timer yet, and nothing makes a dot yet. None of
-this has run on a Windows PC yet.
+that keeps it at the pointer can be started and stopped. Showing and
+following are two things here, and neither does the other: a dot that is
+shown does not follow, and one that follows is not shown by it.
+
+The app, app.py, makes the one dot there is and does the two together: it
+starts the dot and then shows it while the cat chases, and hides it and then
+stops it when the chase is over or the cat is sent away. None of this has run
+on a Windows PC yet.
 """
 
 import tkinter
@@ -150,8 +155,11 @@ class Dot:
 
         The dot is moved first and the next step is set after it. The cat's
         own tick sets its next one first; here a fault in the moving would
-        then be told 30 times a second. This way it is told once, the dot
-        stands still and the cat lives on.
+        then be told 30 times a second. This way it is told once and the dot
+        stands still. After a step that the timer brought the cat lives on.
+        The first step is another thing: start() calls it, so its error goes
+        to whoever called start(). That is the app, inside the cat's own
+        tick, which shows it and ends the cat.
 
         When Tk cannot do it (a window that is gone), in the placing or in
         the setting of the next step, no next step is set and nothing is

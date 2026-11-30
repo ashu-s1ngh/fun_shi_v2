@@ -1,5 +1,6 @@
 import pytest
 
+from deskcat.animation import Player
 from deskcat.sprites import (
     ANIMATIONS,
     CLEAR,
@@ -8,6 +9,7 @@ from deskcat.sprites import (
     IDLE,
     LAND,
     ORANGE_TABBY,
+    RUN,
     SIT,
     SIZE,
     SLEEP,
@@ -22,6 +24,10 @@ from deskcat.sprites import (
 V1_FRAME_COUNTS = {"idle": 4, "walk": 6, "sit": 2, "sleep": 4, "dragged": 2, "fall": 2, "land": 2}
 # Frames a second, as chosen for the cat: idle, sit and dragged are slow on purpose.
 V1_SPEEDS = {"idle": 2, "walk": 10, "sit": 1, "sleep": 1, "dragged": 5, "fall": 10, "land": 10}
+# What came after v1, kept apart from the v1 lines above. Spec section 3 has
+# Run with 6 frames; its speed is the one chosen for the cat that chases.
+LATER_FRAME_COUNTS = {"run": 6}
+LATER_SPEEDS = {"run": 10}
 
 FRAMES = [
     (f"{name} {number}", frame)
@@ -71,8 +77,10 @@ def test_palette_colours_are_fully_opaque_or_fully_clear():
         assert colour[3] in (0, 255)
 
 
-def test_table_holds_exactly_the_v1_animations_with_the_frame_counts_from_the_spec():
-    assert {name: len(animation.frames) for name, animation in ANIMATIONS.items()} == V1_FRAME_COUNTS
+def test_table_holds_exactly_the_v1_animations_and_the_later_run_with_the_frame_counts_from_the_spec():
+    counts = {name: len(animation.frames) for name, animation in ANIMATIONS.items()}
+    assert counts == {**V1_FRAME_COUNTS, **LATER_FRAME_COUNTS}
+    assert len(V1_FRAME_COUNTS) == 7 and not set(V1_FRAME_COUNTS) & set(LATER_FRAME_COUNTS)
     assert ANIMATIONS["idle"].frames is IDLE and ANIMATIONS["walk"].frames is WALK
     for animation in ANIMATIONS.values():
         assert len(set(animation.frames)) == len(animation.frames)
@@ -81,8 +89,9 @@ def test_table_holds_exactly_the_v1_animations_with_the_frame_counts_from_the_sp
         assert 10 % animation.fps == 0
 
 
-def test_each_animation_plays_at_the_speed_chosen_for_it():
-    assert {name: animation.fps for name, animation in ANIMATIONS.items()} == V1_SPEEDS
+def test_each_animation_of_v1_and_the_later_run_plays_at_the_speed_chosen_for_it():
+    assert {name: animation.fps for name, animation in ANIMATIONS.items()} == {**V1_SPEEDS, **LATER_SPEEDS}
+    assert set(V1_SPEEDS) == set(V1_FRAME_COUNTS) and set(LATER_SPEEDS) == set(LATER_FRAME_COUNTS)
 
 
 def test_land_is_the_only_animation_that_plays_once():
@@ -100,6 +109,72 @@ def test_walk_moves_only_the_lower_legs():
     for frame in WALK:
         assert frame[:28] == IDLE[0][:28]
         assert frame[28:] != IDLE[0][28:]
+
+
+def test_the_run_is_six_frames_each_unlike_the_others_and_unlike_the_walk_and_the_standing_cat():
+    assert len(RUN) == 6 and len(set(RUN)) == 6
+    assert not set(RUN) & {*WALK, IDLE[0]}
+
+
+def test_the_run_moves_only_the_legs_below_the_bellys_line_and_draws_them_with_the_walks_letters():
+    for frame in RUN:
+        assert frame[:27] == IDLE[0][:27] and frame[27:] != IDLE[0][27:]
+        legs = "".join(frame[27:])
+        # Outline, fur and paws, and four paws of two as the walk has them: no new colour.
+        assert set(legs) <= set("kow" + CLEAR) and legs.count("w") == 8
+
+
+def test_the_run_has_no_foot_on_the_ground_while_it_is_stretched_out_and_one_in_every_other_frame():
+    assert [set(frame[-1]) != {CLEAR} for frame in RUN] == [True, True, False, True, True, True]
+
+
+def reach(frames):
+    """The leftmost and the rightmost column that the lower legs of these frames are drawn on."""
+    columns = [x for frame in frames for row in frame[28:] for x, char in enumerate(row) if char != CLEAR]
+    return min(columns), max(columns)
+
+
+def test_the_run_reaches_further_back_and_further_forward_in_one_frame_than_any_walk_frame_does():
+    (back, forward), (far_back, far_forward) = reach(WALK), reach([RUN[2]])
+    assert far_back < back and far_forward > forward
+    # By three columns each way, and the stretched frame is the one that reaches furthest.
+    assert (back, forward) == (4, 27) and (far_back, far_forward) == (1, 30) == reach(RUN)
+
+
+def test_every_leg_of_the_run_is_closed_by_its_outline_and_joins_the_belly():
+    def beside(x, y):
+        return [(a, b) for a, b in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)) if 0 <= a < SIZE and b < SIZE]
+
+    for frame in RUN:
+        drawn = {(x, y) for y in range(26, SIZE) for x in range(SIZE) if frame[y][x] != CLEAR}
+        for x, y in drawn:
+            # Below the belly's line fur and paw never lie next to nothing, nor at the frame's edge.
+            closed = len(beside(x, y)) == 4 and set(beside(x, y)) <= drawn
+            assert y == 26 or frame[y][x] == "k" or closed
+        # From the belly's line, row 26, every leg is reached: nothing hangs loose.
+        reached = todo = {(x, y) for x, y in drawn if y == 26}
+        while todo:
+            todo = {place for x, y in todo for place in beside(x, y)} & drawn - reached
+            reached = reached | todo
+        assert reached == drawn
+
+
+def test_the_run_stands_in_the_table_right_after_the_walk_with_its_own_six_frames_and_goes_round():
+    run = ANIMATIONS["run"]
+    assert run.frames is RUN and run.loops is True and run.fps == 10
+    assert list(ANIMATIONS)[:3] == ["idle", "walk", "run"]
+    # Under its own name and no other.
+    for name, animation in ANIMATIONS.items():
+        assert name == "run" or not set(animation.frames) & set(RUN)
+
+
+def test_a_player_shows_each_of_the_six_run_frames_for_one_tick_and_goes_round_to_the_first_again():
+    player, seen = Player("run"), []
+    for _ in range(13):
+        seen.append(player.frame)
+        player.advance(0.1)
+    assert seen == [*RUN, *RUN, RUN[0]] and len(set(seen)) == 6
+    assert player.name == "run" and not player.finished
 
 
 def test_sitting_cat_moves_only_its_tail_and_keeps_its_eyes_open():

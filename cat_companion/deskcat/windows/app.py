@@ -14,9 +14,11 @@ menu asks it each time it opens, and turns it when its entry is chosen.
 
 The loop is handed where the pointer is, as an x for the cat, from
 window.py: for a cat that chases the laser dot. The dot, from dot.py, is
-made here too, off the screen. Nothing here sends the cat chasing yet and
-nothing shows the dot or has it follow the pointer yet, so the pointer is
-not asked yet.
+made here too, off the screen, and is out while the cat chases: it follows
+the pointer and is shown from the tick that finds a chase to the tick that
+finds none. A cat that is sent away, by an app that has the whole screen or
+by a lock, takes its dot along, and the dot is out again when the cat is
+back and still chases. The cat is sent chasing from the menu's "Laser dot".
 
 The launcher starts the cat with no console and cannot ask Windows whether
 a cat is there. Windows deletes no file that a program holds open, so the
@@ -167,9 +169,11 @@ def _stay(path, clock, stop):
     # The laser dot the cat is to run after: a window of its own that hangs
     # on the cat's root, made off the screen. Here, before the loop: an error
     # out of making it comes out as one out of making the cat's window does,
-    # with nothing started and nothing to save. Nothing shows it, starts it
-    # or stops it yet. Nothing is done for it at the end either: destroying
-    # the root takes it along, also where a start that fails destroys it.
+    # with nothing started and nothing to save. tick() below brings it out
+    # while the cat chases and takes it back after, and watch() takes it
+    # back with a cat that is sent away. Nothing is done for it at the end,
+    # also when it is out then: destroying the root takes it along, also
+    # where a start that fails destroys it.
     dot = Dot(root)
     # The fourth thing is what the loop calls, with nothing, to learn where
     # the dot is as an x for the cat: this window's own pointer. A partial
@@ -191,6 +195,7 @@ def _stay(path, clock, stop):
     waiting = None  # Tk's name for the `after` that brings the next tick; None while the cat is hidden
     delay = None  # milliseconds between two ticks
     hidden = False  # the window is off the screen while an app has all of it or the screen is locked
+    dot_out = False  # the dot follows the pointer and is on the screen, as it is while the cat chases
 
     def own(act):
         """For what Tk calls here that is not the driver's: no error goes
@@ -229,17 +234,38 @@ def _stay(path, clock, stop):
 
     @own
     def tick():
-        nonlocal waiting
+        nonlocal waiting, dot_out
         # The next one first, so that one bad tick never stops the cat for
         # good. When this tick changes the rate (the cat falls asleep), the
         # driver calls set_timer, which takes back the one set here: there is
         # always exactly one waiting.
         waiting = root.after(delay, tick)
         driver.tick()
+        # The dot is out while the cat chases, and only then. The loop is
+        # asked, once, and nothing about the chase is kept here: a chase
+        # begins and ends between two ticks too, and by itself. After the
+        # driver's tick and not before it: a chase whose minute ends in this
+        # tick takes its dot along in this tick, and not in the next one.
+        chasing = loop.chasing
+        # Only on a change: the dot is asked nothing on the ticks in between.
+        # Nothing is caught: an error out of the dot is something broken in
+        # the cat, and `own` shows it and ends the cat.
+        if chasing and not dot_out:
+            # Started first: its first step puts the dot at the pointer, so
+            # it is not seen where the last chase left it before it jumps.
+            dot.start()
+            dot.show()
+            dot_out = True
+        elif dot_out and not chasing:
+            # Hidden first: nothing is seen of the dot from here on, whatever
+            # comes of the stopping.
+            dot.hide()
+            dot.stop()
+            dot_out = False
 
     @own
     def watch():
-        nonlocal bounds, hidden, waiting
+        nonlocal bounds, hidden, waiting, dot_out
         root.after(WATCH_MS, watch)
         if os.path.exists(stop):
             # Asked to go. Ending the main loop is enough, as for Quit: the
@@ -273,6 +299,18 @@ def _stay(path, clock, stop):
             if waiting is not None:
                 root.after_cancel(waiting)
                 waiting = None
+            # The dot goes with the cat. No tick comes now to take it back,
+            # and it has a timer of its own: left out, it would follow the
+            # pointer over the video, the game or the lock. Hidden and then
+            # stopped, as in tick(), and only a dot that is out: one that is
+            # not is asked nothing. Nothing is caught here either.
+            # The chase is the loop's and is not ended: with no ticks its
+            # minute stands still, and the tick that brings the cat back
+            # brings the dot out again if the cat still chases.
+            if dot_out:
+                dot.hide()
+                dot.stop()
+                dot_out = False
         elif hidden and not away:
             # Before the tick: the driver may set a new timer during it, and
             # that one is to wait. The tick sets the next one itself, so one

@@ -9,7 +9,7 @@ from deskcat.menu import ENTRIES, Entry, Menu
 from deskcat.sprites import ANIMATIONS
 from deskcat.store import State
 
-from .test_loop import NOON, TAMA, TICK, FakeWindow, facts, rgba, shown, started
+from .test_loop import NOON, TAMA, TICK, FakeWindow, Pointer, facts, pointed, rgba, run, shown, started
 
 
 MINUTE = timedelta(minutes=1)
@@ -408,3 +408,211 @@ def test_after_a_turn_the_next_read_asks_the_switch_again_and_shows_what_it_says
     assert menu.entries[-2].checked is ticked and sorted(switch.asked) == ["available", "starts"]
     menu.choose("login", Clock(NOON + TICK))
     assert switch.turned == turns
+
+
+# "Laser dot" as the menu holds it: a switch that is off, and one that is on.
+OFF, ON = Entry("laser", "Laser dot", True, False), Entry("laser", "Laser dot", True, True)
+NO_REGISTRY = "no registry"
+
+
+class Asked:
+    """In place of a loop: answers the two words about a chase as it is told
+    to, and keeps which of them it was asked."""
+
+    cat = None
+
+    def __init__(self, can, chases=False):
+        self.can, self.chases, self.asked = can, chases, []
+
+    @property
+    def can_chase(self):
+        self.asked.append("can_chase")
+        return self.can
+
+    @property
+    def chasing(self):
+        self.asked.append("chasing")
+        return self.chases
+
+
+def chaser(path, switch=None):
+    """A menu on a running Tama whose loop was handed a pointer, so it can chase."""
+    loop, window, _ = pointed(path, x=None)
+    layer = Layer("Momo")
+    return Menu(loop, layer.ask_name, layer.end, switch), loop, window, layer
+
+
+def test_a_loop_that_can_chase_has_laser_dot_right_after_sleep_ticked_while_the_cat_chases_read_anew_each_time(path):
+    menu, loop, _, _ = chaser(path)
+    assert menu.entries == (*ENTRIES[:3], OFF, *ENTRIES[3:]) and menu.entries[2] == Entry("sleep", "Sleep")
+    assert isinstance(menu.entries, tuple) and menu.entries[3].checked is False
+    loop.chase(True)
+    assert menu.entries[3] == ON and menu.entries[3].checked is True
+    loop.chase(False)
+    assert menu.entries[3].checked is False
+    loop.chase(True)
+    now = run(loop, NOON, 119, 5 * TICK)
+    assert menu.entries[3].checked is True
+    # Its minute is over, by itself, and nobody told the menu.
+    run(loop, now, 1, 5 * TICK)
+    assert menu.entries[3].checked is False and menu.entries[3].enabled is True
+    assert len(ENTRIES) == 5 and all(entry.key != "laser" for entry in ENTRIES)
+
+
+def test_a_loop_that_cannot_chase_has_the_menu_as_it_was_and_is_not_asked_whether_it_chases(path):
+    still, layer = Asked(False, chases=True), Layer()
+    assert Menu(still, layer.ask_name, layer.end).entries is ENTRIES
+    login = Entry("login", "Start at login", True, False)
+    assert Menu(still, layer.ask_name, layer.end, Switch()).entries == (*ENTRIES[:-1], login, ENTRIES[-1])
+    for switch in (None, Switch(OSError(NO_REGISTRY), OSError(NO_REGISTRY))):
+        with pytest.raises(ValueError, match="no entry 'laser'"):
+            Menu(still, layer.ask_name, layer.end, switch).choose("laser", Clock())
+    assert still.asked == ["can_chase"] * 4
+    # The real one too, whose cat can be in a chase all the same.
+    menu, loop, _, _ = opened(path)
+    loop.cat.chase()
+    assert loop.chasing and menu.entries is ENTRIES
+
+
+@pytest.mark.parametrize(("answer", "plain"), [(None, False), (0, False), ("", False), (1, True), ("yes", True)])
+def test_the_loop_is_asked_both_words_on_every_read_and_its_answer_comes_out_as_a_plain_tick(answer, plain):
+    loop, layer = Asked(False, answer), Layer()
+    menu = Menu(loop, layer.ask_name, layer.end)
+    assert menu.entries is ENTRIES and loop.asked == ["can_chase"]
+    loop.can = True
+    assert menu.entries[3].checked is plain and loop.asked == ["can_chase", "can_chase", "chasing"]
+    loop.chases = not plain
+    assert menu.entries[3].checked is (not plain) and loop.asked[3:] == ["can_chase", "chasing"]
+    loop.can = False
+    assert menu.entries is ENTRIES and loop.asked[5:] == ["can_chase"]
+
+
+def test_a_thing_in_place_of_the_loop_that_does_not_know_whether_it_can_chase_is_a_mistake_and_raises():
+    class Wordless:
+        cat = None
+
+    layer = Layer()
+    for switch in (None, Switch()):
+        menu = Menu(Wordless(), layer.ask_name, layer.end, switch)
+        with pytest.raises(AttributeError, match="can_chase"):
+            menu.entries
+
+
+def test_before_the_start_laser_dot_is_there_and_not_ticked(path):
+    window, pointer, layer = FakeWindow(), Pointer(900.0), Layer()
+    menu = Menu(Loop(window, path, random.Random(0), pointer), layer.ask_name, layer.end)
+    assert menu.entries == (*ENTRIES[:3], OFF, *ENTRIES[3:]) and menu.entries[3].checked is False
+    assert window.calls == [] and pointer.asked == 0 and not path.exists()
+
+
+@pytest.mark.parametrize("starts", [True, False])
+def test_with_a_switch_laser_dot_stands_after_sleep_and_start_at_login_before_quit_each_with_its_own_tick(path, starts):
+    switch = Switch(starts)
+    menu, loop, _, _ = chaser(path, switch)
+    login = Entry("login", "Start at login", True, starts)
+    assert menu.entries == (*ENTRIES[:3], OFF, ENTRIES[3], login, ENTRIES[4])
+    assert (menu.entries[3].checked, menu.entries[-2].checked) == (False, starts)
+    loop.chase(True)
+    assert menu.entries == (*ENTRIES[:3], ON, ENTRIES[3], login, ENTRIES[4])
+    assert (menu.entries[3].checked, menu.entries[-2].checked) == (True, starts)
+    # And the switch still turns, beside the new entry.
+    menu.choose("login", Clock(NOON + TICK))
+    assert switch.turned == [not starts] and menu.entries[3].checked is True
+
+
+@pytest.mark.parametrize("running", [True, False])
+@pytest.mark.parametrize("with_switch", [True, False])
+def test_choosing_laser_dot_tells_a_started_loop_the_other_way_once_and_the_menu_itself_shows_and_saves_nothing(
+    path, running, with_switch
+):
+    store.save(path, TAMA, NOON)
+    window, pointer, layer, clock = FakeWindow(), Pointer(900.0), Layer("Momo"), Clock(NOON + TICK)
+    switch = Switch(OSError(NO_REGISTRY), OSError(NO_REGISTRY)) if with_switch else None
+    loop = Loop(window, path, random.Random(0), pointer)
+    if running:
+        loop.start(NOON)
+    menu, sent = Menu(loop, layer.ask_name, layer.end, switch), []
+    loop.chase = sent.append
+    before = (path.read_bytes(), list(window.calls))
+    menu.choose("laser", clock)
+    # Before the start the loop is not asked at all, as for Sleep and the name.
+    assert sent == ([True] if running else []) and loop.chasing is False
+    if running:
+        # Asked at the choice how the cat stands: no read of the entries came in between.
+        loop.cat.chase()
+        menu.choose("laser", clock)
+        assert sent == [True, False] and all(type(on) is bool for on in sent)
+    # Showing the cat is the loop's own, which is not there: nothing came of the menu.
+    assert (path.read_bytes(), window.calls) == before and pointer.asked == 0
+    assert layer.calls == [] and clock.reads == 0 and (switch is None or switch.asked == [])
+
+
+def test_beside_laser_dot_no_entry_but_its_own_asks_the_switch_and_quit_does_not_wait_on_it(path):
+    switch = Switch(OSError(NO_REGISTRY), OSError(NO_REGISTRY))
+    menu, loop, _, layer = chaser(path, switch)
+    for key in ("feed", "play", "sleep", "laser", "settings", "quit"):
+        menu.choose(key, Clock(NOON + TICK))
+    assert layer.calls == [("ask", "Tama"), "end"] and switch.asked == []
+    # The cat that Sleep put to sleep is up and in a chase.
+    assert loop.chasing and not loop.cat.asleep and loop.name == "Momo"
+
+
+def test_choosing_laser_dot_sends_the_cat_chasing_shown_at_once_and_ticked_at_the_next_read_and_again_stops_it(path):
+    menu, loop, window, layer = chaser(path)
+    saved, clock = path.read_bytes(), Clock(NOON + TICK)
+    del window.calls[:]
+    menu.choose("laser", clock)
+    assert loop.chasing is True and menu.entries[3] == ON and menu.entries[3].checked is True
+    # At once and once: by the loop, with no tick in between and nothing drawn by the menu.
+    first = shown(loop)
+    assert window.calls == first
+    menu.choose("laser", clock)
+    assert loop.chasing is False and menu.entries[3].checked is False
+    assert window.calls == first + shown(loop)
+    # A chase is not in the file, so nothing is saved and no time is asked for.
+    assert path.read_bytes() == saved and clock.reads == 0 and layer.calls == []
+
+
+def test_a_choice_wakes_a_sleeping_cat_into_the_chase_and_the_rate_is_the_awake_one_at_once(path):
+    menu, loop, window, _ = chaser(path)
+    menu.choose("sleep", Clock(NOON + TICK))
+    assert loop.cat.asleep and loop.rate == 1
+    menu.choose("laser", Clock(NOON + TICK))
+    assert loop.chasing is True and not loop.cat.asleep and loop.rate == 10
+    assert window.calls[-2:] == shown(loop) and window.calls[-2] != ("frame", rgba(ANIMATIONS["sleep"].frames[0]))
+
+
+def test_after_a_chase_that_ended_by_itself_a_choice_starts_a_new_one_once_the_cat_has_landed(path):
+    menu, loop, _, _ = chaser(path)
+    menu.choose("laser", Clock(NOON + TICK))
+    now = run(loop, NOON, 120, 5 * TICK)
+    assert (loop.chasing, loop.cat.animation, menu.entries[3].checked) == (False, "land", False)
+    # A cat that lands is busy: it is told to chase and ignores it, and the entry says so.
+    menu.choose("laser", Clock(NOON + TICK))
+    assert loop.chasing is False and menu.entries[3].checked is False
+    run(loop, now, 2)
+    menu.choose("laser", Clock(NOON + TICK))
+    assert loop.chasing is True and menu.entries[3].checked is True
+
+
+def test_a_held_cat_is_not_sent_and_is_shown_all_the_same_and_the_entry_stays_without_a_tick(path):
+    menu, loop, window, _ = chaser(path)
+    menu.choose("laser", Clock(NOON + TICK))
+    loop.cat.pick_up()  # which ends the chase
+    assert menu.entries[3].checked is False
+    del window.calls[:]
+    menu.choose("laser", Clock(NOON + TICK))
+    assert loop.chasing is False and menu.entries[3].checked is False
+    assert loop.cat.animation == "dragged" and window.calls == shown(loop)
+
+
+def test_a_window_with_no_screen_raises_out_of_a_choice_of_laser_dot_and_the_chase_is_turned_over_all_the_same(path):
+    def no_screen(x, y):
+        raise OSError("no screen")
+
+    menu, loop, window, _ = chaser(path)
+    window.move_to = no_screen
+    for chases in (True, False):
+        with pytest.raises(OSError, match="^no screen$"):
+            menu.choose("laser", Clock(NOON + TICK))
+        assert loop.chasing is chases

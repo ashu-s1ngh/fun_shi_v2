@@ -6799,3 +6799,684 @@ before it goes out):
 - **LZP5c.** A cat that is sent away takes the dot with it.
 - **S1n.** The lines for W3k (the main agent, docs only).
 - Then LZA1 to LZA4, as in the plan.
+
+### Round 57 (2026-11-30, chat `fun-shi-v2-work`): LZP5b, LZ7a
+
+Asked by the owner: "LZ7A to logic and LZP5B to platform". One
+item each, two agents started once in this chat (`platform`,
+`logic`). Both were looked at for their size first and both go
+out whole, as they were cut in round 56.
+
+Not at the same time: LZ7a must change four places of
+`tests/test_windows_app.py` (see its try below), and that is the
+file LZP5b writes its tests into. No file is shared by two agents
+at one time, so LZP5b goes out first and LZ7a after it is checked.
+
+Decided for LZP5b before it went out:
+- One flag in `_stay`, down at the start: whether the dot is out
+  (started and shown).
+- Looked at in the app's `tick()`, right after `driver.tick()`:
+  `loop.chasing` is asked once. A cat that chases and no dot out:
+  `dot.start()` and then `dot.show()` (the first step puts the
+  dot at the pointer, so it is not seen at an old place first),
+  and the flag goes up after both. No chase and a dot out:
+  `dot.hide()` and then `dot.stop()`, and the flag goes down.
+  Otherwise nothing is asked of the dot: not on every tick.
+- So the dot comes and goes one tick after the chase begins or
+  ends, at most: nothing looks after a choice from the menu or
+  after the mouse. A later item if the eye wants it.
+- Nothing is caught here: `tick` is wrapped by `own`, so an error
+  out of the dot is shown and ends the cat with code 1, like any
+  other. `Dot.start()` and `Dot.stop()` bear Tk's own error
+  themselves.
+- `watch()` is not changed: a cat that is sent away while it
+  chases leaves its dot out until LZP5c. At the end nothing is
+  asked of the dot either: destroying the root takes it along
+  (LZP5a's rule), also when it is out.
+- `FakeLoop` in `tests/test_windows_app.py` gets
+  `chasing = False`: it answers any other name with something to
+  call, which is true.
+- Tried on a copy by the main agent right before it went out
+  (the flag and the lines after `driver.tick()`, then put back):
+  all 1653 pass, so no test that exists has to change.
+
+Decided for LZ7a before it went out:
+- The entry: `Entry("laser", "Laser dot", checked=...)`, right
+  after Sleep and before Name..., only when `loop.can_chase` is
+  true; its tick is `bool(loop.chasing)`. Both are asked on every
+  read and nothing is kept. Always enabled: what a busy cat
+  ignores is the cat's own rule.
+- The menu asks `loop.can_chase` as it is, with no "if the loop
+  knows the word": every loop has it, and a guard for the sake of
+  a test's stand-in would hide a wrong thing handed in. So
+  `NoLoop` in `tests/test_windows_startup.py` learns the word:
+  `can_chase = False`.
+- With "Start at login" the switch still stands before Quit, and
+  "Laser dot" stands where it stands without one.
+- `choose`: the key "laser" is found, with a login switch and
+  without one, and the switch is still asked only for "login".
+  So the entries without the switch (the fixed ones and "Laser
+  dot") are one thing that `entries` and `choose` both use.
+  Choosing "laser" does nothing yet (LZ7b): no chase, no refresh,
+  no save, before a start and after it.
+- Tried on a copy by the main agent (the entry and the look-up,
+  then put back): 10 cases fail and they are all it moves. 2 in
+  `tests/test_windows_startup.py` (`NoLoop` has no `can_chase`).
+  8 in `tests/test_windows_app.py`, all with the real loop, which
+  can chase, so the app's menu holds seven entries: the constant
+  `WITH_SWITCH`, the list `held` and the list of ticks in
+  `test_the_opened_menu_holds_start_at_login_before_quit_...`,
+  and the name of
+  `test_a_right_click_on_the_real_cat_opens_the_menu_there_with_the_six_entries_...`.
+  No test of `tests/test_menu.py` moves. The try is run again
+  after LZP5b.
+
+- [x] **LZP5b. Windows: the dot is out while the cat chases** (done 2026-11-30, by agent `platform`; round 57; phase B; second part of LZP5; needs LZP5a)
+  - Why: the app makes a dot and never shows it, so a cat that
+    chases would run after nothing that is seen.
+  - Files: `deskcat/windows/app.py`,
+    `tests/test_windows_app.py`.
+  - Steps: the flag and the lines in `tick()` as decided above,
+    with words that say why there. The file's first lines say
+    what is true now. `FakeLoop` gets `chasing = False`.
+  - Tests: with the real loop, a chase begun between two ticks
+    brings, on the next tick and after the driver's tick, the
+    dot's start (one step: the pointer asked, the place, the
+    next step set) and then its showing, once; the ticks after
+    it ask nothing more of the dot; a chase stopped brings the
+    hiding and then the stopping, once; a chase that ends by
+    itself after its minute does the same; a second chase starts
+    and shows it again; with the fake loop the same on its word
+    alone; an error out of the dot is shown, stays out of Tk and
+    ends the cat with code 1; a whole run with no chase asks
+    nothing of the dot (LZP5a's test, unchanged). No test that
+    exists changes besides `FakeLoop`. A mutation check for each
+    rule.
+  - Done when: the full suite passes; only the two files changed.
+  - Done: the flag `dot_out` in `_stay`, next to `hidden`; in
+    `tick()`, after `driver.tick()`, `loop.chasing` is asked once
+    and the dot is started and then shown, or hidden and then
+    stopped, on a change only; nothing caught. The file's first
+    lines and the words at `dot = Dot(root)` say it. 5 new test
+    cases in 4 functions (the real loop: a chase begun, stopped
+    and begun again; the minute that ends by itself, in that very
+    tick; the fake loop on its word alone, asked once a tick
+    after the loop's tick; an error out of showing or hiding ends
+    the cat with code 1 and one save), with `DOT_OUT`, `DOT_BACK`
+    and `dot_since_made`. Of the tests that existed only
+    `FakeLoop` changed (`chasing = False`). 16 mutation checks by
+    the agent (the two orders; out or back on every tick; the
+    word read before the driver's tick; the loop asked twice; the
+    cat asked and not the loop; the flag never up or never down;
+    an error caught; each of the four calls dropped), each seen
+    to fail and put back. Checked by the main agent: the change
+    read, the suite run (1658), one mutation run again (shown
+    before started: 3 failed, put back).
+  - Known and left: "the flag goes up after both" has no test,
+    since an error there ends the cat anyway.
+  - For the owner's look (W3k): that the dot comes out at the
+    pointer with no flash at an old place, and goes cleanly; that
+    it comes within a tick of the chase's start, also for a cat
+    that was asleep.
+  - For LZP5c, from the agent: a hidden cat gets no ticks, so
+    nothing asks `loop.chasing`, the chase's minute stands still
+    and the dot stays out on its own timer; if `watch()` takes
+    the dot back it must put `dot_out` down; the way back calls
+    `tick()` before `window.show()`, which brings the dot out
+    again by itself. The first lines of `windows/dot.py` are
+    stale ("nothing makes a dot yet").
+
+- [x] **LZ7a. Laser dot: the menu holds "Laser dot"** (done 2026-11-30, by agent `logic`; round 57; phase A; first part of LZ7; needs LZ5)
+  - Why: nothing starts a chase: the menu has no entry for it.
+  - Files: `deskcat/menu.py`, `tests/test_menu.py`; and the
+    places named in the try above, in
+    `tests/test_windows_startup.py` and
+    `tests/test_windows_app.py`, which move with it.
+  - Steps: the entry and the look-up as decided above. The
+    words of the file, of the class, of `entries` and of `choose`
+    say it.
+  - Tests: a loop that can chase has "Laser dot" right after
+    Sleep, with no tick while the cat does not chase and a tick
+    while it does, read anew each time (a chase begun, stopped,
+    and one that ended by itself); a loop that cannot chase has
+    the menu as it was; before the start the entry is there and
+    not ticked; with a login switch both entries stand at their
+    places; choosing "laser" does nothing yet, with and without
+    a switch, before and after the start, and never asks the
+    switch; Quit still does not ask the switch. Only the named
+    tests change. A mutation check for each rule.
+  - Done when: the full suite passes; only the four files
+    changed, the two outside ones only at the named places.
+  - Tried again by the main agent after LZP5b, right before it
+    went out: 11 cases fail, one more than before. The new one is
+    LZP5b's own
+    `test_the_dot_goes_by_the_loops_word_alone_asked_once_a_tick_after_the_drivers_tick`:
+    the fake loop answers `can_chase` with something to call,
+    which is true, so the menu asks it for `chasing` as it is
+    made. Decided: `FakeLoop` in `tests/test_windows_app.py` gets
+    `can_chase = False` next to its `chasing` (a fifth named
+    place), and that test stays as it is. Tried with it: the 10
+    cases named above fail and no other.
+  - Done: `_AFTER_SLEEP` and the private `Menu._without_switch()`
+    in `menu.py` (`ENTRIES` itself for a loop that cannot chase,
+    else with `Entry("laser", "Laser dot", checked=bool(loop.chasing))`
+    after Sleep); `entries` builds on it and `choose` looks keys
+    up in it when there is a login switch (without one still
+    `self.entries`); no branch for "laser". The words of the
+    file, the class, `entries` and `choose` say it. 16 new test
+    cases in 8 functions in `tests/test_menu.py`; no test there
+    changed. Outside, only the named places: `NoLoop` gets
+    `can_chase = False`; in `tests/test_windows_app.py`
+    `FakeLoop.can_chase = False`, `WITH_SWITCH`, `held` and the
+    ticks in the one test, and "seven" in the one name. 26
+    mutation checks by the agent (the place, two ways; shown for
+    a loop that cannot chase; never shown; greyed out; the key or
+    the title wrong; the tick always off, always on, not plain,
+    kept; `can_chase` kept or asked with a default; `chasing`
+    asked of a loop that cannot chase; beside a switch: the entry
+    dropped, the switch not before Quit, the switch asked for
+    "laser", "laser" not found, every key asking the switch, the
+    look-up without a switch not `self.entries`; choosing it
+    chases, shows anew or saves), each seen to fail and put back.
+    Checked by the main agent: the change read, the suite run
+    (1674), one mutation run again (every key asks the switch:
+    18 failed, put back).
+  - Beyond the brief, kept: one test that a stand-in without
+    `can_chase` raises AttributeError (it holds the "asked as it
+    is" rule).
+  - For LZ7b, from the agent:
+    `test_choosing_laser_dot_does_nothing_yet...` puts a recorder
+    in place of `loop.chase` and is rewritten then; the branch
+    comes before `elif self._loop.cat is None`, or leans on
+    `loop.chase` doing nothing before a start; `loop.chase`
+    shows the cat itself, so an OSError from the window comes
+    out of `choose` as with Sleep.
+
+Round 57 ended 2026-11-30 with LZP5b and LZ7a done (1674 tests).
+The app brings its dot out while the cat chases, and the menu
+holds "Laser dot" for a loop that can chase, with its tick. The
+two are not joined yet: choosing the entry does nothing, so on a
+PC the entry is seen and nothing happens.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZ7b.** Choosing "Laser dot" turns the chase over:
+  `loop.chase(not loop.chasing)` (`logic`; `menu.py`,
+  `tests/test_menu.py`; needs LZ7a). With it the laser dot works
+  from end to end. A try first: the "does nothing yet" test is
+  rewritten, and the app's tests with the real loop may move.
+  The first lines of `windows/app.py` say "nothing here sends the
+  cat chasing yet" and are stale from then on (for `platform`,
+  with LZP5c).
+- **LZP5c.** A cat that is sent away takes the dot with it
+  (`platform`; `windows/app.py`, `tests/test_windows_app.py`;
+  needs LZP5b). To be sized first; with it the stale first lines
+  of `windows/dot.py`.
+- **S1n.** The lines for W3k (the main agent, docs only).
+- Then LZA1 to LZA4, as in the plan.
+
+### Round 58 (2026-11-30, chat `fun-shi-v2-work`): LZ7b, LZP5c
+
+Asked by the owner: "LZ7B to logic and LZP5C to platform". One
+item each, the same two agents. Both were looked at for their
+size first and both go out whole. Side by side this time: the
+tries below show that neither moves a test in the other's files.
+
+Decided for LZ7b before it went out:
+- One branch in `choose`, beside Sleep and after the look
+  whether the cat has started: `self._loop.chase(not entry.checked)`.
+  The entry is the one just looked up, so the loop is asked once
+  whether its cat chases, at the choice, and told the other way.
+- Before the start nothing is asked of the loop for it, like
+  Sleep and Name... .
+- No refresh, no save and no time read here: `Loop.chase` shows
+  the cat itself, a chase is not kept in the save file, and the
+  clock is read only when a save needs it. An OSError from a
+  window with no screen comes out of `choose`, as with Sleep.
+- What the cat ignores stays ignored: a cat that is held, falls
+  or lands is not sent, and the entry shows no tick at the next
+  read. The login switch is still never asked for it.
+- Tried on a copy by the main agent right before it went out
+  (the branch, then put back): 3 cases fail, in two functions of
+  `tests/test_menu.py`, and no other:
+  `test_choosing_laser_dot_does_nothing_yet_no_chase_nothing_shown_or_saved_and_the_switch_not_asked`
+  (its two cases after the start) and
+  `test_beside_laser_dot_no_entry_but_its_own_asks_the_switch_and_quit_does_not_wait_on_it`.
+  No test of the app moves.
+
+Decided for LZP5c before it went out:
+- In `watch()`, in the branch that sends the cat away (an app
+  has the whole screen, or the screen is locked), after the cat's
+  window is hidden and its tick taken back: a dot that is out is
+  hidden and then stopped, and `dot_out` goes down. A dot that is
+  not out is asked nothing.
+- The way back needs nothing new: it calls `tick()` before the
+  cat's window is shown, and that tick brings the dot out again
+  when the cat still chases.
+- The chase itself is left to the loop. A hidden cat is not
+  ticked, so its minute stands still while it is away; whether
+  being sent away should end the chase is a later pick, not this
+  item.
+- A cat that is held is not sent away (the rule that is there),
+  so its dot stays too.
+- Nothing is caught: `watch` is wrapped by `own`.
+- The file's first lines say what is true at the end of this
+  round: the dot is out while the cat chases and goes away with
+  the cat; the cat is sent chasing from the menu's "Laser dot"
+  (LZ7b, this round).
+- Tried on a copy by the main agent right before it went out
+  (the lines in the away branch, then put back): all 1674 pass,
+  so no test that exists has to change.
+
+- [x] **LZ7b. Laser dot: choosing "Laser dot" turns the chase over** (done 2026-11-30, by agent `logic`; round 58; phase A; second part of LZ7; needs LZ7a)
+  - Why: the entry is in the menu and choosing it does nothing,
+    so nothing starts a chase.
+  - Files: `deskcat/menu.py`, `tests/test_menu.py`.
+  - Steps: the branch as decided above. The words of the file,
+    the class and `choose` say it; "does nothing yet" goes.
+  - Tests: choosing it on a cat that does not chase starts a
+    chase (the cat chases, the next read shows the tick, the cat
+    is shown at once); choosing it again stops it; after a chase
+    that ended by itself a choice starts a new one; before the
+    start nothing happens and the loop is not asked; a held cat
+    is not sent and the entry stays without a tick; nothing is
+    saved and the clock is not read; the login switch is never
+    asked, with one and without; an OSError from the window
+    comes out. The two named tests change, and no other. A
+    mutation check for each rule.
+  - Done when: the full suite passes; only the two files
+    changed.
+  - Done: one branch in `Menu.choose`, after the look whether the
+    cat has started and beside Sleep:
+    `elif key == "laser": self._loop.chase(not entry.checked)`.
+    The words of the file, the class and `choose` say it. In
+    `tests/test_menu.py` the two named tests changed (the first
+    is now
+    `test_choosing_laser_dot_tells_a_started_loop_the_other_way_once_and_the_menu_itself_shows_and_saves_nothing`;
+    the second changed its last line only) and 5 new functions
+    came (a choice starts the chase, shown once at once and
+    ticked at the next read, and a second choice stops it; a
+    sleeping cat is woken into the chase; a landing cat ignores
+    the choice and a landed one starts a new chase; a held cat is
+    not sent; an OSError from the window comes out, both ways).
+    15 mutation checks by the agent (told the same way; always
+    on; always off; no branch; the cat told and not the loop; a
+    word that is not plain; a refresh of the menu's own; a save;
+    the clock read; the name asked; the branch before the look
+    whether the cat started; the switch asked; the window's error
+    caught; told twice; a held-cat guard of the menu's own), each
+    seen to fail and put back. Checked by the main agent: the
+    change read, the suite run (1685), one mutation run again
+    (told the same way: 7 failed, put back).
+  - Beyond the brief, kept: the test for a sleeping cat.
+  - For the owner's look (W3k): a choice made in the moment the
+    cat lands after a won chase is ignored, so the tick stays
+    off; it may feel like a click that was missed.
+
+- [x] **LZP5c. Windows: a cat that is sent away takes the dot with it** (done 2026-11-30, by agent `platform`; round 58; phase B; third part of LZP5; needs LZP5b)
+  - Why: a hidden cat is not ticked, so nothing takes its dot
+    back: it would stay out over the video, the game or the lock.
+  - Files: `deskcat/windows/app.py`,
+    `tests/test_windows_app.py`.
+  - Steps: the lines in `watch()` as decided above, with words
+    that say why there; the file's first lines.
+  - Tests: a cat that chases and is sent away (a full screen,
+    and a lock) has its dot hidden and then stopped, once, with
+    the cat's own hiding; nothing more is asked of the dot while
+    it is away; on the way back the dot comes out again, started
+    and then shown, when the cat still chases, and stays away
+    when it does not; a cat that does not chase is sent away
+    with nothing asked of the dot; a held cat keeps its dot; an
+    error out of the dot there is shown and ends the cat with
+    code 1. No test that exists changes. A mutation check for
+    each rule.
+  - Done when: the full suite passes; only the two files
+    changed.
+  - Done: in `watch()`, in the branch that sends the cat away,
+    after the window is hidden and the tick taken back:
+    `if dot_out:` the dot is hidden, then stopped, and `dot_out`
+    goes down; `dot_out` joined the `nonlocal` line. The file's
+    first lines and the words at `dot = Dot(root)` say what is
+    true now. 6 new test cases in 4 functions (sent away while
+    chasing, by a full screen and by a lock, then back, then
+    away again; no chase, and a chase that ended while away; a
+    held cat keeps its dot, on the fake loop's word; an error
+    out of hiding or stopping the dot). No test that existed
+    changed. 12 mutation checks by the agent (the dot left out;
+    never hidden; never stopped; stopped before hidden; the dot
+    before the cat's own window; `dot_out` left up; asked when
+    not out; taken back for a held cat; taken back on every look;
+    each of the two errors caught; the chase ended by the app),
+    each seen to fail and put back. Checked by the main agent:
+    the change read, the suite run (1685), one mutation run again
+    (`dot_out` left up: 3 failed, put back).
+  - Seen by the agent: a chase lives through a long time away.
+    After ten minutes behind a video the cat still chases: the
+    loop counts the gap as rest and one ordinary tick, so the
+    minute loses a tenth of a second.
+  - Known and left: a real held cat never chases (picking it up
+    ends the chase), so the held-cat test stands on the fake
+    loop's word.
+  - For the owner's look (W3k): on the way back the dot is shown
+    just before the cat's window; that this is not seen as a
+    flash.
+
+Round 58 ended 2026-11-30 with LZ7b and LZP5c done (1685 tests).
+LZ7 and LZP5 are whole, and with them phases A and B of the
+laser dot: on Windows "Laser dot" in the cat's menu sends the cat
+after a red dot at the pointer, a second choice or the end of the
+minute stops it, and a cat sent away takes its dot along. It runs
+with the walk's frames; nothing of it has run on a PC.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZA1.** Run frames (`logic`; phase C; `sprites.py`,
+  `tests/test_sprites.py`). To be sized first: the plan says
+  three named tests of `test_sprites.py` move.
+- **LZP6.** A test only: "Laser dot" chosen from the opened
+  menu of the real app brings the dot out with the next tick,
+  shows its tick at the next opening, and a second choice takes
+  it back (`platform`; `tests/test_windows_app.py`). The two
+  halves are each held by tests; nothing yet holds them joined
+  in the app.
+- **LZP7.** The first lines of `windows/dot.py` say nothing
+  makes a dot; made true (`platform`; words only).
+- **LZD.** Phase D, the main agent, docs only: the lines for W3k
+  (with S1n: from "For the owner's look" in the S1 items and in
+  LZP1 to LZP5c, LZ7b) and the spec's section 5 in full.
+- A pick to make, not an item yet: whether a cat that is sent
+  away should end its chase (now the minute stands still).
+- Then LZA2 to LZA4, as in the plan.
+
+### Round 59 (2026-11-30, chat `fun-shi-v2-work`): LZA1a, LZP6
+
+Asked by the owner: "LZ A1 to logic and LZ P6 to platform". One
+item each, the same two agents, side by side (no file shared:
+`sprites.py` and its tests for one, `tests/test_windows_app.py`
+for the other).
+
+Set right first: round 58's list named "whether a cat that is
+sent away should end its chase" as a pick still to make. It was
+made in round 46 (pick 10: a hidden cat's chase waits; only
+ticked time counts), and LZP5c does just that. Nothing is open.
+
+Both were looked at for their size first. LZP6 is one thing and
+goes out whole. LZA1 is two things and is cut:
+- LZA1a (goes out): the six run frames are drawn, as `RUN` in
+  `sprites.py`. Nothing shows them and they are not in the table.
+- LZA1b (not sent): "run" stands in `ANIMATIONS` with its speed.
+  This is the part that moves the named tests of
+  `tests/test_sprites.py` (the table's counts and speeds).
+
+Decided for LZA1a before it went out:
+- Six frames, as the spec's section 3 says for Run. Facing right,
+  like all the art.
+- Each is `_STAND` with rows 27 to 31 replaced (the belly's line
+  with the tops of the legs, and the lower legs). Rows 0 to 26
+  stay as they are: the head and the back do not move, as in the
+  walk, so the cat does not jump about in its 32 pixels and one
+  frame is five rows of drawing and not thirty-two. The tail
+  stays too; a tail that streams behind is a later item if the
+  eye wants it.
+- What makes it a run and not a fast walk: the legs go in pairs,
+  the two front ones together and the two hind ones together (the
+  walk's go crosswise); they reach further forward and back than
+  in any walk frame; and in at least one frame no foot is on the
+  ground, in at least one a foot is. The six go round as one
+  bound: gathered under the belly, pushing off, stretched in the
+  air, coming down on the front feet, gathering again.
+- The same letters as the walk's legs: `k` outline, `o` fur, `w`
+  paws. No new colour.
+- `RUN` stands after `WALK`, with words that say what moves. It
+  is not put into `ANIMATIONS` and nothing uses it.
+- In `tests/test_sprites.py` the list `FRAMES`, which is made
+  from the table, gets the six run frames added by hand until
+  they are in the table, so that the tests for every frame (32
+  by 32, the palette, the mirror, the bytes) hold them too.
+- Tried on a copy by the main agent (a `RUN` made of four walk
+  frames added to `sprites.py`, then put back): all 1685 pass, so
+  a new name in the file moves nothing.
+
+Decided for LZP6 before it went out:
+- A test only, in `tests/test_windows_app.py`, with the real
+  loop, the real driver and the real menu: "Laser dot" chosen
+  from the opened menu, as Tk makes the choice. No line of the
+  app changes. If the joined thing does not do what the tests
+  below say, nothing is mended in this item: it is reported.
+
+- [x] **LZA1a. Laser dot: the six run frames are drawn** (done 2026-11-30, by agent `logic`; round 59; phase C; first part of LZA1)
+  - Why: a cat that chases runs with the walk's frames, three
+    times as fast: sliding legs. The spec has Run with 6 frames.
+  - Files: `deskcat/sprites.py`, `tests/test_sprites.py`.
+  - Steps: `RUN` as decided above. `FRAMES` in the tests gets its
+    six frames.
+  - Tests: six frames, each unlike the others, unlike every walk
+    frame and unlike the standing one; rows 0 to 26 are the
+    standing cat's; only `k`, `o`, `w` and clear in rows 28 to
+    31; at least one frame with no foot on the bottom row and at
+    least one with one; in at least one frame the legs reach
+    further left and further right than in any walk frame; `RUN`
+    is not in the table yet; the tests for every frame hold the
+    six too. No test that exists changes besides `FRAMES`. A
+    mutation check for each rule.
+  - Done when: the full suite passes; only the two files
+    changed.
+  - Done: `RUN` in `sprites.py` after `WALK`, six frames, each
+    `_with_rows(_STAND, ...)`, with words above it. The belly's
+    line is row 26 and not 27 (the main agent's slip above), so
+    rows 0 to 26 stay and rows 27 to 31 are the legs. The six:
+    0 the hind feet down under the belly, the front legs tucked
+    back and lifted; 1 the push, hind legs slanting back on the
+    ground, front legs reaching in the air; 2 stretched out, no
+    foot down, the legs reach columns 1 and 30 (the walk's: 4
+    and 27); 3 down on the front feet, far forward, the hind
+    legs trailing in the air; 4 the body over the front feet,
+    the hind legs drawn up short; 5 the front legs left behind
+    on the ground, the hind ones swinging forward to come down.
+    In `tests/test_sprites.py`: `FRAMES` gets "run 0" to "run 5"
+    (24 more cases of the tests for every frame) and 7 new tests
+    with a helper `reach` (six unlike frames; only the legs move,
+    in the walk's letters; which frames touch the ground; the
+    reach; every leg closed and joined to the belly; `RUN` not in
+    the table). No test that existed changed. 22 mutation checks
+    by the agent (the eight named; five and seven frames; a paw
+    of two colours; a leg cut off; an outline left out; a foot
+    with no line under it; a row of 31; one run frame in the
+    table), each seen to fail and put back. Checked by the main
+    agent: the change read, the six frames looked at as text, the
+    suite run (1717), one mutation run again (a walk frame
+    slipped in: 2 failed, put back).
+  - Known and left: the ground test holds the exact pattern
+    (only frame 2 in the air), stricter than "at least one";
+    frames 1 and 3 share their rows 27 and 28 with `FALL[0]`.
+  - For the owner's look (W3k): nobody has seen the run move.
+    Whether it reads as a run, and whether the one frame in the
+    air makes the cat hop.
+
+- [x] **LZP6. Windows: a test that the choice brings the dot out** (done 2026-11-30, by agent `platform`; round 59; phase B; a test only)
+  - Why: the menu's half and the app's half are each held by
+    tests, and nothing holds them joined: no test chooses "Laser
+    dot" in the real app and sees the dot.
+  - Files: `tests/test_windows_app.py`.
+  - Tests: "Laser dot" chosen from the opened menu of the real
+    app: the cat chases at once and nothing is asked of the dot
+    yet; the next tick starts the dot and then shows it; the
+    menu opened again shows the entry's tick; a second choice
+    stops the chase, the next tick hides and then stops the dot,
+    and the tick is off at the next opening; a chase left to
+    itself ends after its minute with the dot taken back and the
+    tick off. No test that exists changes. Each new test is seen
+    to fail once with a line of the app or the menu broken, and
+    that line put back.
+  - Done when: the full suite passes; only the one file changed.
+  - Done: 2 new tests and a helper `laser_tick` in
+    `tests/test_windows_app.py`:
+    `test_laser_dot_from_the_opened_menu_sends_the_real_cat_chasing_and_the_next_tick_brings_the_dot_out`
+    (the choice, the next tick, the tick on, the second choice,
+    the dot taken back, the tick off) and
+    `test_a_chase_chosen_from_the_menu_and_left_to_itself_ends_after_its_minute_with_the_dot_back_and_no_tick`.
+    The joined thing does what the item says; nothing needed
+    mending. Six breaks by the agent, each put back, both tests
+    failing under every one (in `menu.py`: the branch doing
+    nothing, the entry never ticked, always ticked; in `app.py`:
+    the dot never out, never taken back by a tick, shown before
+    started); the two files have the checksums they had. Checked
+    by the main agent: the suite run (1717), one break run again
+    (the branch doing nothing: 2 failed, put back).
+  - Seen by the agent, by reading and a try that was not kept:
+    "Laser dot" chosen on a sleeping cat brings the dot out a
+    tenth of a second later, not up to a second: the choice wakes
+    the cat and the driver's `follow_rate()` right after it sets
+    the fast timer.
+  - For the owner's look (W3k): whether the right-click menu
+    still opens on a cat that is running after the dot (the
+    tests click exactly on the cat, which a hand may not).
+
+Round 59 ended 2026-11-30 with LZA1a and LZP6 done (1717 tests).
+The six run frames are drawn and nothing shows them yet. The
+joined laser dot is held by tests in the real app.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZA1b.** "run" stands in `ANIMATIONS` with its speed
+  (`logic`; `sprites.py`, `tests/test_sprites.py`). A try first:
+  the table's counts and speeds in `test_sprites.py` move, and
+  whatever else holds the list of animations. The line that adds
+  the run frames to `FRAMES` by hand goes.
+- **LZP7.** The first lines of `windows/dot.py` say nothing
+  makes a dot; made true (`platform`; words only).
+- **LZA2.** A chasing cat that ran in a tick shows "run" (`logic`;
+  `cat.py`, `tests/test_cat.py`; needs LZA1b).
+- **LZD.** Phase D, the main agent, docs only: the lines for W3k
+  (with S1n) and the spec's section 5 in full.
+- Then LZA3 and LZA4 (the pounce), as in the plan.
+
+### Round 60 (2026-11-30, chat `fun-shi-v2-work`): LZA1b, LZP7
+
+Asked by the owner: "LZ A1B to Logic, LZ P7 to Platform". One
+item each, the same two agents, side by side (no file shared).
+Both were looked at for their size first; each is one small
+thing and goes out whole.
+
+Decided for LZA1b before it went out:
+- `"run": Animation(RUN, fps=10, loops=True)` in `ANIMATIONS`,
+  right after "walk". Ten frames a second: the speed has to
+  divide the app's ten ticks a second, and the next one down,
+  five, would hold each frame for two ticks while the cat covers
+  36 points in them. One bound of six frames then takes 0.6
+  seconds. A guess until it is seen on a PC.
+- It loops, like the walk. Nothing plays it yet (LZA2).
+- In `tests/test_sprites.py` the v1 numbers stay as they are,
+  under their names (`V1_FRAME_COUNTS`, `V1_SPEEDS`): they are
+  what the spec's v1 lines say. What came after v1 gets its own
+  pair next to them, and the two table tests hold both together,
+  with names that say so.
+- The line that adds the run frames to `FRAMES` by hand goes:
+  the table brings them now.
+- Tried on a copy by the main agent right before it went out
+  (the one line in the table, then put back): 3 tests fail, all
+  in `tests/test_sprites.py`, and no other:
+  `test_table_holds_exactly_the_v1_animations_with_the_frame_counts_from_the_spec`,
+  `test_each_animation_plays_at_the_speed_chosen_for_it` and
+  `test_the_run_is_not_in_the_table_yet`. No test of the cat,
+  the loop, the player or a window moves.
+
+Decided for LZP7 before it went out:
+- Words only, in `deskcat/windows/dot.py`: the first lines say
+  "Showing and hiding have nothing to do with that timer yet, and
+  nothing makes a dot yet". True now: `app.py` makes one dot,
+  starts it and then shows it while the cat chases, and hides it
+  and then stops it after, and when the cat is sent away. The
+  whole file is read for other words that are no longer true.
+- No line of code changes and no test changes. The main agent
+  checks that the file's code is what it was.
+
+- [x] **LZA1b. Laser dot: "run" stands in the table** (done 2026-11-30, by agent `logic`; round 60; phase C; second part of LZA1; needs LZA1a)
+  - Why: the six run frames are drawn and in no table, so nothing
+    could play them.
+  - Files: `deskcat/sprites.py`, `tests/test_sprites.py`.
+  - Steps: the line in the table as decided above; the words
+    above `RUN` and above the table say what is true.
+  - Tests: the table holds the seven of v1 with their counts and
+    speeds and "run" with six frames at ten a second; its frames
+    are `RUN`; it loops; land is still the only one that plays
+    once; every speed still divides ten; a player can play "run"
+    through all six and round again. The three named tests
+    change, the by-hand line of `FRAMES` goes, and no other test
+    changes. A mutation check for each rule.
+  - Done when: the full suite passes; only the two files
+    changed.
+  - Done: `"run": Animation(RUN, fps=10, loops=True)` right after
+    "walk", with words above it (nothing plays it yet; ten a
+    second is a guess); the words above `RUN` say it stands in
+    the table. In `tests/test_sprites.py`: `LATER_FRAME_COUNTS`
+    and `LATER_SPEEDS` next to the v1 pair, which is untouched;
+    the by-hand line of `FRAMES` is gone; the three named tests
+    changed (the two table tests hold v1 and later together and
+    are named so; the third is turned over: the frames are
+    `RUN`, it loops at ten, it comes right after "walk", its
+    frames stand under no other name); 1 new test (a `Player`
+    shows each of the six for one tick and goes round). 13
+    mutation checks by the agent (not in the table; speed 5;
+    speed 3; plays once; the walk's frames; five of six; after
+    "sit"; at the end; another name; the run frames under "walk"
+    too; a v1 speed, count and entry changed), each seen to fail
+    and put back. Checked by the main agent: the change read,
+    the suite run (1718), one mutation run again (speed 5: 3
+    failed, put back).
+  - For LZA2, from the agent: in `Cat._show` (`deskcat/cat.py`,
+    about line 218) the branch for a chasing cat that ran plays
+    "walk", and its words say "until the run has frames of its
+    own". That one name is the change; tests that expect walk
+    frames from a chasing cat will move.
+
+- [x] **LZP7. Windows: the dot's own words made true** (done 2026-11-30, by agent `platform`; round 60; phase B; words only)
+  - Why: the first lines of `windows/dot.py` say nothing makes a
+    dot and that showing has nothing to do with the timer. Both
+    were true when written and are not now.
+  - Files: `deskcat/windows/dot.py`.
+  - Steps: as decided above.
+  - Tests: none new. The full suite passes as it is.
+  - Done when: the full suite passes; only the one file changed,
+    and in it only words.
+  - Done: the file's first lines (showing and following are two
+    things and neither does the other; `app.py` makes the one dot
+    and does the two together, started then shown while the cat
+    chases, hidden then stopped when the chase is over or the cat
+    is sent away), and the words of `_step` ("the cat lives on"
+    holds for a step the timer brought; the first step's error
+    goes to whoever called `start()`, the app's tick, which ends
+    the cat). Looked at and left as still true: the class's
+    words, `show`, `hide`, `move_to`, `follow`, `start`, `stop`,
+    the words at the constants. No test added. Checked by the
+    main agent: the two changes read; the file's code without its
+    docstrings has the checksum it had before the item went out;
+    the suite run (1718).
+  - Known and left, from the agent: an error out of a later step
+    of the dot's timer goes into Tk, since that timer is not
+    wrapped by the app's `own`. That the cat lives on after it is
+    believed, not seen.
+
+Round 60 ended 2026-11-30 with LZA1b and LZP7 done (1718 tests).
+LZA1 is whole: "run" is in the table, six frames at ten a
+second, and nothing plays it yet. The dot's file says what is
+true.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZA2.** A chasing cat that ran in a tick shows "run" and not
+  "walk" (`logic`; `cat.py`, `tests/test_cat.py`; needs LZA1b). A
+  try first: the tests that expect the walk's frames from a
+  chasing cat move, maybe in `test_loop.py` and the app's tests
+  too.
+- **LZA3.** The pounce frames (the spec has Pounce with 5). For
+  `platform`, which has nothing left of its own in the laser
+  dot: the open work is spread over both. `sprites.py`,
+  `tests/test_sprites.py`. To be cut first, as LZA1 was: drawn,
+  then into the table.
+- **LZA4.** The win plays the pounce (`logic`; `cat.py`).
+- **LZD.** Phase D, the main agent, docs only: the lines for W3k
+  (with S1n) and the spec's section 5 in full.
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk.
+

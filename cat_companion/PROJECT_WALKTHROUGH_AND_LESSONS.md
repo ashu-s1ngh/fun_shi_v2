@@ -34,17 +34,17 @@ shared logic were preferred because the logic is where the work is.
 
 ```
 deskcat/            plain Python, no system imports, fully tested
-  sprites.py        frames as text grids + palettes
+  sprites.py        frames as text grids + palettes; the table of animations (v1's seven, and "run", which nothing plays yet)
   animation.py      which frame shows at a given time
   needs.py          energy
   personality.py    three traits (lazy, playful, shy), rolled once and kept
-  brain.py          idle / wander / sleep state machine; a chase for a minute when asked (nothing asks yet)
+  brain.py          idle / wander / sleep state machine; a chase for a minute when asked (the menu's "Laser dot" asks)
   world.py          screen bounds, walking, falling
   cat.py            ties the above together: Cat.tick(seconds, now, pointer_x=None); a chasing cat runs to the pointer it is handed and shows the walk while it runs
   store.py          save and restore as JSON
   loop.py           restore, tick, push to "a window", save (no system code); takes a pointer for the laser dot, starts and stops a chase and asks the pointer on each tick of one
   hand.py           drag or click, worked out from pointer positions (no system code)
-  menu.py           what the menu holds and what each entry does; an entry can carry a tick, and "Start at login" is one, shown and turned, when a switch is handed in (no system code)
+  menu.py           what the menu holds and what each entry does; an entry can carry a tick, and "Start at login" is one, shown and turned, when a switch is handed in; "Laser dot" is one too, shown for a loop that can chase; choosing it starts and stops the chase (no system code)
   driver.py         what the system calls: timer tick, mouse, menu choice, quit (no system code)
   __main__.py       launcher: python -m deskcat, picks the layer by system
   macos/            the only place that imports AppKit
@@ -55,11 +55,11 @@ deskcat/            plain Python, no system imports, fully tested
   windows/          the only place that imports tkinter or ctypes
     __init__.py
     window.py       borderless topmost window with a see-through key colour; says where the pointer is on the screen, and as an x for the cat (app.py hands that to the loop)
-    app.py          the Tk main loop; makes the timer for driver.py, wires in mouse, menu and name window; hands the loop the pointer and makes the laser dot (never shown yet)
+    app.py          the Tk main loop; makes the timer for driver.py, wires in mouse, menu and name window; hands the loop the pointer, makes the laser dot, brings it out while the cat chases and takes it along when the cat is sent away
     menu.py         right-click menu (a switch is drawn with its tick), the name window
     fullscreen.py   asks Windows whether an app has the whole screen or the screen is locked; app.py sends the cat away on a yes
     startup.py      asks Windows whether it starts the cat at login, switches that on and off (the user's Run key), and builds the command for it; `LoginSwitch` is those as the one switch the menu takes; app.py makes one and hands it to the menu
-    dot.py          the laser dot: a small window with a red disc; made, shown, hidden, put at a place, sent once to the pointer, and a timer of its own that follows the pointer can be started and stopped (nothing makes one yet)
+    dot.py          the laser dot: a small window with a red disc; made, shown, hidden, put at a place, sent once to the pointer, and a timer of its own that follows the pointer can be started and stopped (app.py makes one)
 ```
 
 Only `deskcat/__init__.py`, `deskcat/sprites.py` (all v1 art: 22 frames in 7
@@ -2457,3 +2457,180 @@ Known and left: the menu has no entry (LZ7), so nothing starts a
 chase. The dot is never shown (LZP5b) and does not go away with
 a hidden cat (LZP5c). On a PC: that the unseen dot takes no click
 and has no entry in the taskbar.
+
+## 78. The dot comes out with the chase; the menu holds "Laser dot" (items LZP5b and LZ7a, 2026-11-30)
+
+Round 57, one item for each agent, the two the owner named. Both
+went out whole, one after the other and not side by side.
+
+| Item | What it holds | Where |
+|---|---|---|
+| LZP5b | In the app's `tick()`, after the driver's: `loop.chasing` asked once; on a change the dot is started and then shown, or hidden and then stopped; the flag `dot_out` | `deskcat/windows/app.py`, `tests/test_windows_app.py` |
+| LZ7a | `Menu._without_switch()`: the fixed entries and, for a loop that can chase, `Entry("laser", "Laser dot", checked=...)` after Sleep; `entries` and `choose` both use it | `deskcat/menu.py`, `tests/test_menu.py`, named places in `tests/test_windows_app.py` and `tests/test_windows_startup.py` |
+
+Decisions and why:
+
+- The app asks the loop on each tick and keeps only "is the dot
+  out". A chase begins from the menu and ends by a hand or by
+  itself after its minute, so there is no one place that could
+  tell the app; asking is the one path for all of them.
+- After the driver's tick: a chase whose minute ends in a tick
+  takes its dot along in that tick.
+- Started, then shown: the first step puts the dot at the
+  pointer, so it is never seen where the last chase left it.
+  Hidden, then stopped: from the hiding on nothing is seen,
+  whatever comes of the stopping.
+- The menu asks `loop.can_chase` as it is. A stand-in in a test
+  that does not know the word learns it; the code gets no guard
+  for the sake of a test.
+- One private thing gives the entries that need no login switch.
+  What is shown and what can be chosen come from the same place,
+  and Quit still never waits on the registry.
+- Choosing "Laser dot" does nothing yet, on purpose: the entry
+  and the choosing are two items.
+
+Lessons:
+
+- An item whose change is in one file can still move tests in
+  another agent's file. The try on a copy shows it, and then the
+  two items go out one after the other: no file is in two hands
+  at one time.
+- The try is run again right before the second item goes out.
+  Here the first item's new test was an eleventh that moved; one
+  line in a fake (`can_chase = False`) kept it as it was.
+- A fake that answers every name with something to call says
+  "yes" to every question asked as a word. Each new word the
+  code asks must be given to it as a plain value.
+
+Known and left: choosing "Laser dot" does nothing (LZ7b). A cat
+sent away while it chases leaves its dot out (LZP5c). The first
+lines of `windows/dot.py` still say nothing makes a dot. No run
+or pounce frames (LZA1 to LZA4). On a PC: the entry is seen with
+no tick, and nothing happens when it is chosen.
+
+## 79. The laser dot is joined: the choice, and the dot of a cat sent away (items LZ7b and LZP5c, 2026-11-30)
+
+Round 58, one item for each agent, the two the owner named. Both
+went out whole and side by side: the tries showed that neither
+moves a test in the other's files.
+
+| Item | What it holds | Where |
+|---|---|---|
+| LZ7b | `Menu.choose`: `elif key == "laser": self._loop.chase(not entry.checked)`, after the look whether the cat has started | `deskcat/menu.py`, `tests/test_menu.py` |
+| LZP5c | `watch()`: a cat that is sent away has a dot that is out hidden, then stopped, and `dot_out` put down | `deskcat/windows/app.py`, `tests/test_windows_app.py` |
+
+How the laser dot goes now, from end to end (Windows): a right
+click, "Laser dot"; the menu tells the loop to chase; the cat
+chases and is shown at once; the app's next tick finds the chase,
+starts the dot at the pointer and shows it; on each tick of the
+chase the loop asks the window where the pointer is and the cat
+runs there; after a minute the cat lands and sits, and the tick
+that finds no chase takes the dot back. A second choice stops it
+the same way.
+
+Decisions and why:
+
+- The menu tells the loop the other way than the entry it just
+  looked up shows. One question to the loop, at the choice, not
+  when the menu opened: a chase may have ended in between.
+- The menu draws and saves nothing for it: the loop shows the
+  cat itself, and a chase is not in the save file.
+- A cat sent away has no ticks, so nothing would take its dot
+  back, and the dot has a timer of its own. So `watch()` takes
+  it back where it hides the cat. The way back needs nothing: its
+  tick finds the chase and brings the dot out.
+- The chase is not ended by being sent away. The loop counts the
+  time away as rest, and the chase's minute goes on where it
+  stood. Whether that is wanted is a pick to make later.
+
+Lessons:
+
+- Two tries before a round say whether the items can go side by
+  side. Round 57 they could not; here they could.
+- An agent that runs the suite while the other one is in the
+  middle of an edit sees failures that are not its own. Told
+  beforehand, both ran it again and went on.
+- Each half of a joining can be held by tests while nothing
+  holds the two together: no test yet chooses "Laser dot" in the
+  real app and sees the dot. It is on the list (LZP6).
+
+Known and left: no run or pounce frames (LZA1 to LZA4); no test
+of the joined thing in the app (LZP6); the first lines of
+`windows/dot.py` are stale (LZP7); the lines for the owner's look
+and the spec's section 5 in full (phase D). On a PC: all of it.
+
+## 80. Six run frames; the joined laser dot held by a test (items LZA1a and LZP6, 2026-11-30)
+
+Round 59, one item for each agent, the two the owner named, side
+by side. LZA1 was cut first (LZA1a went out: the frames; putting
+them into the table is LZA1b); LZP6 went out whole.
+
+| Item | What it holds | Where |
+|---|---|---|
+| LZA1a | `RUN`: six frames, each the standing cat with rows 27 to 31 redrawn; in no table, used by nothing | `deskcat/sprites.py`, `tests/test_sprites.py` |
+| LZP6 | Two tests: "Laser dot" chosen in the real app's opened menu starts the chase, the next tick brings the dot out, the tick shows; a second choice or the minute's end takes it all back | `tests/test_windows_app.py` |
+
+Decisions and why:
+
+- Only the legs move in the run, as in the walk. The head and the
+  back stay, so the cat does not jump about in its 32 pixels and
+  a frame is five rows of drawing.
+- A run and not a fast walk by three things a test can hold: the
+  legs go in pairs, they reach further than any walk frame, and
+  in one frame no foot is on the ground.
+- Drawing and showing are two items. A new name in `sprites.py`
+  moves no test; a new entry in the table will.
+- LZP6 is a test only. Had the joined thing not worked, the item
+  was to report it and mend nothing.
+
+Lessons:
+
+- Art cannot be tested for looking right. What can be held is
+  what would be a plain fault: a row of the wrong length, a new
+  letter, a leg cut off from the body, a foot with no outline.
+  The rest is looked at as text by the agent and by the main
+  agent, and waits for the owner's eye.
+- A count from memory in an item can be one off (the belly's line
+  is row 26). The agent said so and went by the file.
+- A question asked with an item ("how long until the dot comes
+  for a sleeping cat?") got its answer from the code: a tenth of
+  a second. Nothing had to be built for it.
+
+Known and left: `RUN` is in no table and is shown by nothing
+(LZA1b, LZA2); no pounce (LZA3, LZA4); the first lines of
+`windows/dot.py` (LZP7); phase D's lines. On a PC: whether the
+run reads as a run.
+
+## 81. "run" in the table; the dot's own words (items LZA1b and LZP7, 2026-11-30)
+
+Round 60, one item for each agent, the two the owner named, side
+by side, both whole.
+
+| Item | What it holds | Where |
+|---|---|---|
+| LZA1b | `"run": Animation(RUN, fps=10, loops=True)` right after "walk" | `deskcat/sprites.py`, `tests/test_sprites.py` |
+| LZP7 | Words only: the file's first lines and `_step`'s say what is true since the app uses the dot | `deskcat/windows/dot.py` |
+
+Decisions and why:
+
+- Ten frames a second. A speed has to divide the app's ten ticks
+  a second; five would hold a frame for two ticks while the cat
+  covers 36 points. A guess until it is seen.
+- The tests keep v1's numbers under v1's names and put what came
+  later next to them. The spec's v1 lines stay checkable as they
+  were written.
+- A words-only item is checked by a checksum of the file's code
+  without its docstrings, taken before the item goes out.
+
+Lessons:
+
+- Stale words are an item of their own, small and named, not a
+  thing slipped into the next change of that file.
+- Reading for stale words finds more than the line that was
+  named: `_step` said "the cat lives on", which is not so for the
+  first step.
+
+Known and left: nothing plays "run" (LZA2); no pounce (LZA3,
+LZA4); an error in a later step of the dot's timer goes into Tk;
+phase D's lines.
+

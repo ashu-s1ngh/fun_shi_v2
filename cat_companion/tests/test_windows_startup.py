@@ -626,9 +626,10 @@ def test_no_winreg_at_all_is_a_switch_that_stands_at_off_and_cannot_be_set(monke
 
 class NoLoop:
     """In place of the loop, which Start at login never asks: a cat that has
-    not started."""
+    not started, and that cannot chase, so the menu holds no "Laser dot"."""
 
     cat = None
+    can_chase = False
 
 
 def unused(*asked):

@@ -138,6 +138,59 @@ WALK = (
     }),
 )
 
+# A bound and not a fast walk: the two hind legs go together and the two front
+# legs go together, and they reach further back and forward than a walking
+# leg does. Rows 27 to 31 are the legs, from where they leave the belly's
+# line; the head, the back and the tail stay as they stand, as in the walk.
+# One bound in six: the hind feet down under the belly and the front ones
+# tucked back; the push, with the front legs reaching; stretched out, no foot
+# on the ground; down on the front feet; the body over them and the hind legs
+# drawn up; the front legs left behind while the hind ones swing forward to
+# come down again. It stands in the table below as "run".
+RUN = (
+    _with_rows(_STAND, {
+        27: ".....kook.kook...kook.kook......",
+        28: "......kook.kook.kook.kook.......",
+        29: ".......kook.kookkwwk.kwwk.......",
+        30: ".......kwwk.kwwkkkkk.kkkk.......",
+        31: ".......kkkk.kkkk................",
+    }),
+    _with_rows(_STAND, {
+        27: "....kook.kook......kook.kook....",
+        28: "...kook.kook........kook.kook...",
+        29: "..kook.kook.........kwwk.kwwk...",
+        30: "..kwwk.kwwk.........kkkk.kkkk...",
+        31: "..kkkk.kkkk.....................",
+    }),
+    _with_rows(_STAND, {
+        27: "...kkookkkook......kookkkookk...",
+        28: "..kookkkookk........kkookkkook..",
+        29: ".kwwk.kwwk............kwwk.kwwk.",
+        30: ".kkkk.kkkk............kkkk.kkkk.",
+        31: "................................",
+    }),
+    _with_rows(_STAND, {
+        27: "....kook.kook......kook.kook....",
+        28: "...kook.kook........kook.kook...",
+        29: "...kwwk.kwwk.........kook.kook..",
+        30: "...kkkk.kkkk.........kwwk.kwwk..",
+        31: ".....................kkkk.kkkk..",
+    }),
+    _with_rows(_STAND, {
+        28: "......kwwk.kwwk...kook.kook.....",
+        29: "......kkkk.kkkk...kook.kook.....",
+        30: "..................kwwk.kwwk.....",
+        31: "..................kkkk.kkkk.....",
+    }),
+    _with_rows(_STAND, {
+        27: "......kook.kook..kook.kook......",
+        28: ".......kook.kookkook.kook.......",
+        29: ".......kwwk.kwwkkook.kook.......",
+        30: ".......kkkk.kkkkkwwk.kwwk.......",
+        31: "................kkkk.kkkk.......",
+    }),
+)
+
 _SIT = (
     "................................",
     "................................",
@@ -350,6 +403,11 @@ class Animation(NamedTuple):
 ANIMATIONS = {
     "idle": Animation(IDLE, fps=2, loops=True),
     "walk": Animation(WALK, fps=10, loops=True),
+    # For the cat that chases the dot; nothing plays it yet. Ten a second is a
+    # guess until it is seen on a PC: one bound takes 0.6 seconds. Five, the
+    # next speed down that divides 10, would hold each frame for two ticks,
+    # and a running cat covers 36 points in them.
+    "run": Animation(RUN, fps=10, loops=True),
     "sit": Animation(SIT, fps=1, loops=True),
     "sleep": Animation(SLEEP, fps=1, loops=True),
     "dragged": Animation(DRAGGED, fps=5, loops=True),

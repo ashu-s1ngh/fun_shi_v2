@@ -2742,3 +2742,216 @@ Append only. Newest entry at the bottom.
   each, so that rule was not changed. A fresh checkout needs its
   `.venv` made and `chmod +x run_cat.command` before the suite is
   green.
+
+## 2026-11-30: chat `fun-shi-v2-work` set up
+
+- A new checkout at commit 7d88cd6, which holds rounds 51 to 56
+  (committed by the owner's sync). The owner first asked for the
+  share of the project that is done, then for
+  `../PREFERENCES.md` to be read and followed as a habit and the
+  environment made from it. All 11 sections were read and are
+  followed from this turn. The file was not changed: no rule is
+  new.
+- Made, inside `cat_companion/` only: `.venv` (Python 3.15.2,
+  pytest 9.2.0 from `requirements-dev.txt`, pip with
+  `--no-cache-dir` and `PIP_CONFIG_FILE=/dev/null`), and
+  `.venv/tmp` as `TMPDIR`. Both are ignored by Git.
+- `chmod +x run_cat.command` was done before the first run (the
+  checkout brings it without its "can be run" mark, and
+  `test_launcher_can_be_double_clicked` fails without it). Git
+  shows that file as changed, the mark only; no line of it or of
+  any source file was edited. The suite: 1653 passed.
+- How much is done, as told to the owner. v1: 88 of 96 boxes,
+  92%; the 8 open ones all need a look by hand (W3, W3i, W3j,
+  W3k on a Windows PC; 11, 11d, 14, 14d parked for macOS). Phase
+  2: of the 41 features in its list, 3 are whole (personality,
+  hiding on full screen and lock, start at login) and the laser
+  dot is about two thirds built and not joined (LZ1 to LZ6,
+  LZP1 to LZP4 and LZP5a done; LZ7, LZP5b, LZP5c and the art
+  LZA1 to LZA4 open), so about 9%. All boxes together: 138 of
+  146 ticked.
+- The two agents are not started in this chat yet. Next, not
+  started: LZ7a for `logic` (two things to decide first, see the
+  wrap-up entry above), LZP5b for `platform` (a try first), S1n
+  for the main agent.
+
+## 2026-11-30: round 57 (LZP5b, LZ7a)
+
+- Asked by the owner: "LZ7A to logic and LZP5B to platform". The
+  two agents of this chat were started (`platform`, `logic`), one
+  item each, both whole as cut in round 56.
+- One after the other and not side by side: a try on a copy
+  showed that LZ7a moves tests in `tests/test_windows_app.py`,
+  the file LZP5b writes into. LZP5b went first.
+- LZP5b (`platform`): in the app's `tick()`, after the driver's
+  tick, `loop.chasing` is asked once; when a chase is found the
+  dot is started and then shown, when none is found any more it
+  is hidden and then stopped; the flag `dot_out`. The fake loop
+  got `chasing = False`. 5 new test cases, 16 mutation checks.
+  1658 passed.
+- LZ7a (`logic`): the menu holds "Laser dot" right after Sleep
+  for a loop that can chase, ticked while the cat chases, asked
+  on every read; `choose` finds the key without asking the login
+  switch and does nothing for it yet. The try was run again
+  before it went out and found one more test that would move
+  (LZP5b's new one); the fake loop got `can_chase = False` and
+  that test stayed. Moved with it, as named: `NoLoop`, and four
+  places in `tests/test_windows_app.py` (the app's menu holds
+  seven entries now). 16 new test cases, 26 mutation checks.
+  1674 passed.
+- Checked by the main agent for each: the change read, the suite
+  run, one mutation run again and put back.
+- Docs: the checklist's round 57 (decisions, both items, what is
+  not sent), the walkthrough's file map and section 78. The spec
+  was not changed: the laser dot is not joined yet.
+- Nothing is committed (the last commit is 7d88cd6). Changed:
+  the three docs, `run_cat.command` (its "can be run" mark only);
+  `deskcat/menu.py`, `deskcat/windows/app.py`;
+  `tests/test_menu.py`, `tests/test_windows_app.py`,
+  `tests/test_windows_startup.py`. No new file, no scratch file.
+- Next, not sent: LZ7b for `logic` (choosing the entry turns the
+  chase over; a try first), LZP5c for `platform` (a cat sent away
+  takes the dot along; to be sized first), S1n for the main
+  agent.
+
+## 2026-11-30: round 58 (LZ7b, LZP5c)
+
+- Asked by the owner: "LZ7B to logic and LZP5C to platform". The
+  same two agents, one item each, both whole, side by side (the
+  tries on a copy showed no shared test).
+- LZ7b (`logic`): choosing "Laser dot" tells the loop the other
+  way than the entry shows, `loop.chase(not entry.checked)`,
+  after the look whether the cat has started; nothing drawn or
+  saved by the menu. The two named tests changed, 5 new
+  functions, 15 mutation checks.
+- LZP5c (`platform`): in `watch()` a cat that is sent away has
+  its dot hidden, then stopped, and `dot_out` put down; the tick
+  on the way back brings it out again when the cat still chases.
+  6 new test cases, no test changed, 12 mutation checks. Seen: a
+  chase lives through a long time away.
+- 1685 passed. Checked by the main agent for each: the change
+  read, the suite run, one mutation run again and put back.
+- The laser dot's phases A and B are whole: on Windows the menu
+  starts and stops the chase and the dot comes and goes with it.
+  It runs with the walk's frames; never run on a PC.
+- Docs: the checklist's round 58, the walkthrough's file map and
+  section 79, and five lines in the spec's section 5 that say
+  what is built.
+- Nothing is committed (the last commit is 7d88cd6). Changed
+  since then: the four docs, `run_cat.command` (its "can be run"
+  mark only); `deskcat/menu.py`, `deskcat/windows/app.py`;
+  `tests/test_menu.py`, `tests/test_windows_app.py`,
+  `tests/test_windows_startup.py`. No new file, no scratch file.
+- Next, not sent: LZA1 run frames for `logic` (to be sized
+  first), LZP6 for `platform` (a test only: the choice in the
+  real app brings the dot out), then LZP7 (the words of
+  `dot.py`); phase D's lines are the main agent's.
+
+## 2026-11-30: round 59 (LZA1a, LZP6)
+
+- Asked by the owner: "LZ A1 to logic and LZ P6 to platform".
+  The same two agents, one item each, side by side. LZA1 was cut
+  first: LZA1a (the frames drawn) went out, LZA1b (into the
+  table) did not. LZP6 went out whole.
+- LZA1a (`logic`): `RUN` in `deskcat/sprites.py`, six frames of
+  one bound, only rows 27 to 31 redrawn, one frame with no foot
+  on the ground. In no table and used by nothing. 31 new test
+  cases (24 of them the tests for every frame), no test changed,
+  22 mutation checks.
+- LZP6 (`platform`): two tests in `tests/test_windows_app.py`
+  that choose "Laser dot" in the real app and see the chase, the
+  dot and the tick, and all of it taken back. No line of the app
+  changed; six breaks seen to fail and put back.
+- 1717 passed. Checked by the main agent for each: the change
+  read (the frames as text), the suite run, one mutation run
+  again and put back.
+- Set right in the checklist: "should a cat sent away end its
+  chase" was named as open in round 58; it was decided in round
+  46 (the chase waits) and is built that way.
+- Docs: the checklist's round 59 and the walkthrough's section
+  80. The spec was not changed: its table still has Run as
+  "later", which is true until the frames are shown.
+- Nothing is committed (the last commit is 7d88cd6). Changed
+  since then: the four docs, `run_cat.command` (its "can be run"
+  mark only); `deskcat/menu.py`, `deskcat/sprites.py`,
+  `deskcat/windows/app.py`; `tests/test_menu.py`,
+  `tests/test_sprites.py`, `tests/test_windows_app.py`,
+  `tests/test_windows_startup.py`. No new file, no scratch file.
+- Next, not sent: LZA1b for `logic` ("run" into the table; a try
+  first), LZP7 for `platform` (the words of `dot.py`); then LZA2.
+
+## 2026-11-30: round 60 (LZA1b, LZP7)
+
+- Asked by the owner: "LZ A1B to Logic, LZ P7 to Platform". The
+  same two agents, one item each, side by side, both whole.
+- LZA1b (`logic`): "run" stands in `ANIMATIONS` right after
+  "walk", six frames at ten a second, looping; nothing plays it
+  yet. The three named tests of `tests/test_sprites.py` changed,
+  one new test, 13 mutation checks.
+- LZP7 (`platform`): words only in `deskcat/windows/dot.py` (the
+  first lines and `_step`'s). The file's code has the checksum it
+  had.
+- 1718 passed. Checked by the main agent for each: the change
+  read, the suite run; for LZA1b one mutation run again and put
+  back.
+- Docs: the checklist's round 60, the walkthrough's file map and
+  section 81, the spec's table (Run: drawn, not shown yet).
+- Nothing is committed (the last commit is 7d88cd6). Changed
+  since then: the four docs, `run_cat.command` (its "can be run"
+  mark only); `deskcat/menu.py`, `deskcat/sprites.py`,
+  `deskcat/windows/app.py`, `deskcat/windows/dot.py`;
+  `tests/test_menu.py`, `tests/test_sprites.py`,
+  `tests/test_windows_app.py`, `tests/test_windows_startup.py`.
+  No new file, no scratch file.
+- Next, not sent: LZA2 for `logic` (a chasing cat that ran shows
+  "run"; a try first), LZA3 for `platform` (the pounce frames,
+  to be cut first; outside its role, since nothing of its own is
+  left in the laser dot).
+
+## 2026-11-30: chat `fun-shi-v2-work` wrapped up
+
+- Asked by the owner: to wrap the chat up and to fulfil any
+  promise that is still open. None is open: every round's "next"
+  was a list for the owner, not a promise, and nothing of it was
+  started.
+- Nothing runs: no background command, no monitor, no routine
+  (none was made in this chat), and both agents have finished.
+- The suite once more: 1718 passed.
+- The docs against the code: one line of the spec was behind
+  (section 5 said the run frames are not drawn); it now says
+  they are drawn and not shown yet. The rest holds.
+- What this chat did, rounds 57 to 60, on top of commit 7d88cd6:
+  the menu holds "Laser dot" and choosing it starts and stops
+  the chase (LZ7a, LZ7b); the app brings the dot out while the
+  cat chases and a cat that is sent away takes it along (LZP5b,
+  LZP5c); a test holds the joined thing in the real app (LZP6);
+  the six run frames are drawn and stand in the table as "run"
+  (LZA1a, LZA1b); the dot's own words are true (LZP7). The laser
+  dot's phases A and B are whole. 146 boxes ticked, 8 open (all
+  eight wait for the owner's look: W3, W3i, W3j, W3k on a PC;
+  11, 11d, 14, 14d parked for macOS).
+- Nothing is committed. Git shows 13 files changed and none new:
+  the four docs; `run_cat.command` (its "can be run" mark only,
+  from the setup); in `deskcat/`: `menu.py`, `sprites.py`,
+  `windows/app.py`, `windows/dot.py`; in `tests/`:
+  `test_menu.py`, `test_sprites.py`, `test_windows_app.py`,
+  `test_windows_startup.py`. `../PREFERENCES.md` was not changed.
+  No scratch files, no `data/` folder.
+- For whoever goes on, in the checklist's order: LZA2 for
+  `logic` (in `Cat._show` a chasing cat that ran shows "run" and
+  not "walk"; a try first, since the tests that expect the
+  walk's frames in a chase move, maybe in `test_loop.py` and the
+  app's tests too). LZA3 for `platform`, outside its role (the
+  pounce frames, 5 in the spec; cut first as LZA1 was: drawn,
+  then into the table). Then LZA4 (the win plays the pounce).
+  LZD is the main agent's, docs only: the lines for W3k, with
+  S1n, collected from "For the owner's look" in the S1 and LZ
+  items, and the spec's section 5 in full. Known and not an item
+  yet: an error in a later step of the dot's timer goes into Tk.
+- The two agents live only in this chat; another chat starts its
+  own two once. `../PREFERENCES.md` says two items for each agent
+  in a round; in every round of this chat the owner named one
+  each, so that rule was not changed. A fresh checkout needs its
+  `.venv` made and `chmod +x run_cat.command` before the suite is
+  green.
+

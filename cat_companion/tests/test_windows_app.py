@@ -43,9 +43,10 @@ REAL_SAVE = store.DEFAULT_PATH
 NOON = datetime(2026, 11, 28, 12, 0, 0)
 # Only a Windows Python has it; anywhere else the tests make one up.
 BREAK = getattr(signal, "SIGBREAK", 21)
-# What the app's menu holds: the five as made and, before Quit, the switch,
+# What the app's menu holds, seven entries: the five as made; after Sleep
+# "Laser dot", since the real loop can chase; and, before Quit, the switch,
 # which can be turned unless a test says otherwise.
-WITH_SWITCH = [*AS_MADE[:-1], ("Start at login", "normal"), AS_MADE[-1]]
+WITH_SWITCH = [*AS_MADE[:3], ("Laser dot", "normal"), AS_MADE[3], ("Start at login", "normal"), AS_MADE[-1]]
 
 
 class Ended(BaseException):
@@ -204,6 +205,8 @@ def loops(win, monkeypatch):
 
     class FakeLoop:
         made, fails, does, wanted, screen_error = [], {}, {}, 10, None
+        chasing = False  # a word and nothing to call: __getattr__ below would answer with a function, which is true
+        can_chase = False  # the same; so the menu round it holds no "Laser dot" and never asks `chasing`
 
         # Four things, each by its place and none by a name: what the real loop is made with.
         def __init__(self, window, path, rng, pointer, /):
@@ -1467,6 +1470,240 @@ def test_the_dot_the_app_makes_is_the_real_one_and_no_other_test_sees_it_afterwa
     assert DOT_MODULE not in sys.modules and not hasattr(deskcat.windows, "dot")
 
 
+# What is asked of Tk for a dot that comes out: its start, which is one step of following (where the
+# pointer is, the place, the next step), and then its showing.
+DOT_OUT = ["Toplevel.winfo_pointerxy", "Toplevel.geometry", "Toplevel.after", "Toplevel.deiconify"]
+# And for one that is taken back: hidden, and then stopped.
+DOT_BACK = ["Toplevel.withdraw", "Toplevel.after_cancel"]
+
+
+def dot_since_made(win):
+    """What was asked of Tk for the dot after it was made, in order."""
+    names = of_the_dot(names_in(win))
+    assert names[: len(DOT_AS_MADE)] == DOT_AS_MADE
+    return names[len(DOT_AS_MADE) :]
+
+
+def test_a_chase_brings_the_dot_out_with_the_next_tick_and_its_stop_takes_it_back_each_once(win, real):
+    def during():
+        tk = win.tkinter
+        tk.toplevel.pointer = (700, 400)
+        tk.wait(250)
+        real.loop.chase(True)  # between two ticks
+        assert real.loop.chasing and dot_since_made(win) == []  # nothing at once: the next tick's
+        before = len(tk.log)
+        tk.wait(50)
+        # After the driver's tick, which has put the cat's window, and last of all: started, and then shown.
+        tick = [name for name, _, _ in tk.log[before:]]
+        assert tick[0] == "Tk.after" and "Tk.geometry" in tick[:-4] and tick[-4:] == DOT_OUT == dot_since_made(win)
+        assert said(win, "Toplevel.geometry")[-1] == (("+686+386",), {})  # at the pointer before it is seen
+        tk.wait(5000)
+        assert real.loop.chasing and dot_since_made(win) == DOT_OUT  # 50 more ticks ask nothing of it
+
+        real.loop.chase(False)
+        assert dot_since_made(win) == DOT_OUT  # nothing at once here either
+        tk.wait(100)
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK  # hidden, and then stopped
+        assert said(win, "Toplevel.after_cancel") == [(("after#1",), {})]  # the step that was waiting
+        tk.wait(2000)
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK
+
+        tk.toplevel.pointer = (90, 80)
+        real.loop.chase(True)  # a second chase: out again, at where the pointer is now
+        tk.wait(100)
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK + DOT_OUT
+        assert said(win, "Toplevel.geometry")[-1] == (("+76+66",), {})
+
+    assert run(win, during) == 0
+
+
+def test_a_chase_that_ends_by_itself_takes_the_dot_back_in_the_very_tick_that_ends_it(win, real):
+    def during():
+        tk = win.tkinter
+        tk.wait(250)
+        real.loop.chase(True)
+        tk.wait(59000)
+        assert real.loop.chasing and dot_since_made(win) == DOT_OUT
+        while real.loop.chasing:
+            assert dot_since_made(win) == DOT_OUT and tk.ms < 62000
+            tk.wait(50)
+        assert abs(tk.ms - 250 - 60000) <= 100  # its minute, which is the brain's, to a tick
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK
+        tk.wait(2000)
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK
+
+    assert run(win, during) == 0
+
+
+def test_the_dot_goes_by_the_loops_word_alone_asked_once_a_tick_after_the_drivers_tick(win, loops, monkeypatch):
+    word = [False]
+
+    def chasing(self):
+        self.calls.append(("chasing",))
+        return word[0]
+
+    monkeypatch.setattr(loops, "chasing", property(chasing))
+
+    def during():
+        tk, loop = win.tkinter, loops.made[0]
+        tk.wait(300)
+        assert [call[0] for call in loop.calls] == ["start", "rate", *["tick", "rate", "chasing"] * 3]
+        assert dot_since_made(win) == []
+        word[0] = True
+        tk.wait(100)
+        assert dot_since_made(win) == DOT_OUT
+        tk.wait(1000)
+        assert dot_since_made(win) == DOT_OUT
+        word[0] = False
+        tk.wait(100)
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK
+        tk.wait(1000)
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK
+        # A word that changes during the loop's tick counts in that very tick.
+        loops.does["tick"] = lambda: word.__setitem__(0, True)
+        tk.wait(100)
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK + DOT_OUT
+        assert [call[0] for call in loop.calls[2:]] == ["tick", "rate", "chasing"] * 26
+
+    assert run(win, during) == 0
+
+
+@pytest.mark.parametrize("refuses, ends", [("deiconify", "12:00:01.100000"), ("withdraw", "12:00:02.100000")])
+def test_an_error_out_of_the_dot_is_shown_stays_out_of_tk_saves_once_and_ends_with_code_1(
+    win, real, saves, monkeypatch, capsys, tmp_path, refuses, ends
+):
+    path = tmp_path / "state.json"
+
+    def during():
+        tk = win.tkinter
+        # The dot's window, when it is shown or when it is hidden. The fake has neither by name.
+        monkeypatch.setattr(tk.Toplevel, refuses, broken, raising=False)
+        tk.wait(1000)
+        real.loop.chase(True)
+        tk.wait(1000)
+        real.loop.chase(False)
+        tk.wait(60000)
+        raise AssertionError("the main loop went on after the error")
+
+    # Nothing went back into Tk: the fake's wait() would have said so.
+    assert run(win, during, path=path, ends=True) == 1
+    names = names_in(win)
+    assert names[-3:] == ["Tk.quit", "store.save", "Tk.destroy"] and names.count("store.save") == 1
+    assert saved_at(path) == f"2026-11-28T{ends}"
+    shown_error = capsys.readouterr().err
+    assert shown_error.startswith("Traceback")
+    assert shown_error.count("RuntimeError: something of the app's own is broken") == 1
+
+
+@pytest.mark.parametrize("away", ["full", "locked"])
+def test_a_chasing_cat_that_is_sent_away_takes_its_dot_along_once_and_the_dot_is_out_again_as_it_comes_back(
+    win, real, screen, lock_screen, away
+):
+    def say(yes):
+        setattr(*{"locked": (lock_screen, "on"), "full": (screen, "full")}[away], yes)
+
+    def during():
+        tk = win.tkinter
+        tk.wait(250)
+        real.loop.chase(True)
+        tk.wait(1250)
+        assert dot_since_made(win) == DOT_OUT and hidden_and_shown(win) == (0, 1)
+        say(True)
+        tk.wait(499)
+        assert dot_since_made(win) == DOT_OUT
+        tk.wait(1)
+        # With the look that hides the cat, after the cat's own window and tick: hidden, and then stopped.
+        assert names_in(win)[-4:] == ["Tk.withdraw", "Tk.after_cancel", *DOT_BACK] and hidden_and_shown(win) == (1, 1)
+        assert said(win, "Toplevel.after_cancel") == [(("after#1",), {})]  # the step that was waiting
+        tk.wait(600000)  # however long it lasts: nothing more is asked of the dot
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK and hidden_and_shown(win) == (1, 1)
+        assert real.loop.chasing and len(real.ticks) == 19  # the chase is the loop's: no tick, and its minute stands still
+
+        tk.toplevel.pointer = (90, 80)
+        say(False)
+        tk.wait(1000)
+        # The one tick that brings the cat back finds the chase: started, then shown, and then the cat is seen.
+        assert names_in(win)[-5:] == [*DOT_OUT, "Tk.deiconify"] and hidden_and_shown(win) == (1, 2)
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK + DOT_OUT
+        assert said(win, "Toplevel.geometry")[-1] == (("+76+66",), {})  # at where the pointer is now
+        tk.wait(1000)
+        assert real.loop.chasing and dot_since_made(win) == DOT_OUT + DOT_BACK + DOT_OUT
+
+        say(True)  # and again: a dot that came back out goes along too
+        tk.wait(1000)
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK + DOT_OUT + DOT_BACK and hidden_and_shown(win) == (2, 2)
+
+    assert run(win, during) == 0
+
+
+def test_a_cat_that_does_not_chase_goes_and_comes_back_with_nothing_asked_of_the_dot(win, real, screen):
+    def during():
+        tk = win.tkinter
+        screen.full = True
+        tk.wait(1000)
+        screen.full = False
+        tk.wait(1000)
+        assert hidden_and_shown(win) == (1, 2) and dot_since_made(win) == []  # never chased
+
+        real.loop.chase(True)
+        tk.wait(500)
+        screen.full = True
+        tk.wait(1000)
+        assert hidden_and_shown(win) == (2, 2) and dot_since_made(win) == DOT_OUT + DOT_BACK
+        real.loop.chase(False)  # over while the cat is away: the dot stays away as the cat comes back
+        screen.full = False
+        tk.wait(3000)
+        assert hidden_and_shown(win) == (2, 3) and dot_since_made(win) == DOT_OUT + DOT_BACK
+
+    assert run(win, during) == 0
+
+
+def test_a_held_cat_that_is_not_sent_away_keeps_its_dot_until_it_is_put_down(win, loops, screen, monkeypatch):
+    # The loop's word alone: a real cat's chase ends as it is picked up, and its dot goes with the next tick.
+    monkeypatch.setattr(loops, "chasing", True)
+
+    def during():
+        tk, loop = win.tkinter, loops.made[0]
+        loop.cat = types.SimpleNamespace(held=True)
+        screen.full = True
+        tk.wait(3500)
+        assert hidden_and_shown(win)[0] == 0 and len(calls(loop, "tick")) == 35
+        assert screen.asked == 3 and dot_since_made(win) == DOT_OUT  # out, and left out by three looks
+        loop.cat.held = False
+        tk.wait(500)  # the first look after it was put down
+        assert hidden_and_shown(win)[0] == 1 and dot_since_made(win) == DOT_OUT + DOT_BACK
+
+    assert run(win, during) == 0
+
+
+@pytest.mark.parametrize("refuses", ["withdraw", "after_cancel"])
+def test_an_error_out_of_the_dot_as_the_cat_is_sent_away_is_shown_stays_out_of_tk_and_ends_with_code_1(
+    win, real, screen, saves, monkeypatch, capsys, tmp_path, refuses
+):
+    path = tmp_path / "state.json"
+
+    def during():
+        tk = win.tkinter
+        tk.wait(250)
+        real.loop.chase(True)
+        tk.wait(250)
+        assert dot_since_made(win) == DOT_OUT
+        # The dot's window, when it is hidden or when its step is taken back.
+        monkeypatch.setattr(tk.Toplevel, refuses, broken, raising=False)
+        screen.full = True
+        tk.wait(60000)
+        raise AssertionError("the main loop went on after the error")
+
+    # Nothing went back into Tk: the fake's wait() would have said so.
+    assert run(win, during, path=path, ends=True) == 1
+    names = names_in(win)
+    assert names[-3:] == ["Tk.quit", "store.save", "Tk.destroy"] and names.count("store.save") == 1
+    assert saved_at(path) == "2026-11-28T12:00:01"  # the look that hides the cat
+    shown_error = capsys.readouterr().err
+    assert shown_error.startswith("Traceback")
+    assert shown_error.count("RuntimeError: something of the app's own is broken") == 1
+
+
 def asked(win):
     """For each name window so far: (the text it opened with, what it was over)."""
     return [(text, parent) for _, _, text, parent in win.tkinter.simpledialog.log]
@@ -1529,7 +1766,7 @@ def test_the_cat_ticks_on_under_an_open_name_window_and_the_name_is_saved_once_w
     assert run(win, during, path=path) == 0
 
 
-def test_a_right_click_on_the_real_cat_opens_the_menu_there_with_the_six_entries_and_lets_the_mouse_go(win, real):
+def test_a_right_click_on_the_real_cat_opens_the_menu_there_with_the_seven_entries_and_lets_the_mouse_go(win, real):
     def during():
         tk_menu = real.menu.menu
         assert tk_menu.parent is win.tkinter.tk and tk_menu.shown == []  # on the root, and shut until asked for
@@ -1553,6 +1790,52 @@ def test_sleep_from_the_opened_menu_puts_the_real_cat_to_sleep_and_the_tick_goes
         assert rows_of(shown(win)) == painted(cat.frame) and real.ticks == [at(100)]
 
     run(win, during)
+
+
+def laser_tick(win, real):
+    """The user right-clicks the cat: the tick that "Laser dot", fourth in the menu, shows as it opens."""
+    mouse(win, "<Button-3>", *on_the_cat(win))
+    assert real.menu.menu.shown[-2][2][3] == ("Laser dot", "normal")
+    return ticks(real.menu)[3]
+
+
+def test_laser_dot_from_the_opened_menu_sends_the_real_cat_chasing_and_the_next_tick_brings_the_dot_out(win, real):
+    def during():
+        tk = win.tkinter
+        tk.wait(250)
+        assert laser_tick(win, real) is False
+        pick(win, real, "Laser dot")  # the click and the choice, as Tk makes them
+        assert real.loop.chasing and dot_since_made(win) == []  # at once, and nothing of the dot yet: the next tick's
+        tk.wait(50)
+        assert dot_since_made(win) == DOT_OUT  # started, and then shown
+        tk.wait(2000)
+        assert laser_tick(win, real) is True and real.loop.chasing  # opened again: the tick, and the chase goes on
+
+        pick(win, real, "Laser dot")  # chosen again: the other way
+        assert not real.loop.chasing and dot_since_made(win) == DOT_OUT
+        tk.wait(100)
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK  # hidden, and then stopped
+        assert laser_tick(win, real) is False
+        tk.wait(1000)
+        assert not real.loop.chasing and dot_since_made(win) == DOT_OUT + DOT_BACK
+
+    assert run(win, during) == 0
+
+
+def test_a_chase_chosen_from_the_menu_and_left_to_itself_ends_after_its_minute_with_the_dot_back_and_no_tick(win, real):
+    def during():
+        tk = win.tkinter
+        tk.wait(250)
+        pick(win, real, "Laser dot")
+        tk.wait(59000)
+        assert real.loop.chasing and dot_since_made(win) == DOT_OUT and laser_tick(win, real) is True
+        while real.loop.chasing:
+            assert dot_since_made(win) == DOT_OUT and tk.ms < 62000
+            tk.wait(50)
+        assert abs(tk.ms - 250 - 60000) <= 100  # its minute, to a tick
+        assert dot_since_made(win) == DOT_OUT + DOT_BACK and laser_tick(win, real) is False
+
+    assert run(win, during) == 0
 
 
 def test_quit_from_the_opened_menu_ends_the_main_loop_and_the_one_save_comes_after_it(win, real, saves, tmp_path):
@@ -1589,9 +1872,10 @@ def test_the_opened_menu_holds_start_at_login_before_quit_with_the_tick_and_the_
     def during():
         x, y = on_the_cat(win)
         mouse(win, "<Button-3>", x, y)
-        held = [*AS_MADE[:-1], ("Start at login", state), AS_MADE[-1]]
+        held = [*AS_MADE[:3], ("Laser dot", "normal"), AS_MADE[3], ("Start at login", state), AS_MADE[-1]]
         assert real.menu.menu.shown == [(x, y, held), "let go"]
-        assert ticks(real.menu) == [None, None, None, None, starts, None]  # greyed out it still shows it
+        # "Laser dot" is a switch that is off; greyed out, Start at login still shows its tick.
+        assert ticks(real.menu) == [None, None, None, False, None, starts, None]
 
     run(win, during)
 
