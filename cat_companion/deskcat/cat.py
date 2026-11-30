@@ -20,6 +20,13 @@ class Cat:
     toward the pointer that tick() is handed, and stands when it is there:
     it shows the walk on a tick in which it ran and idle on one in which it
     stood.
+
+    When the chase's minute is over the cat has won: it lands once, where it
+    stands, busy for it as after a fall, and then sits, as any sitting cat
+    does: until a click, a walk, sleep or a new chase has it up. Only the
+    minute's end is a win: a chase that was stopped, or ended by a hand or
+    by the menu's Sleep, shows no land and sits no cat. Nor does the land of
+    a fall, and a cat taken in the land of its win is put down standing.
     """
 
     # How often a walk ends with the cat sitting down, since idle is "stand or sit".
@@ -47,6 +54,9 @@ class Cat:
         self._player = Player()
         self._held = False
         self._landing = False
+        # Whether the land that shows is the one of a win: that one ends with
+        # the cat sitting, the one of a fall does not.
+        self._won = False
         self._sitting = False
         # Whether the cat ran in the tick just gone: what a chasing cat shows.
         self._ran = False
@@ -133,6 +143,12 @@ class Cat:
         self._energy.tick(seconds, self.asleep)
         if self._landing and self._player.finished:
             self._landing = False
+            # Here and not in _think, which is reached only when the land is
+            # over: a cat that won sits down, and not before, so it is never
+            # called sitting while it shows the land.
+            if self._won:
+                self._sitting = True
+                self._won = False
         if self._held:
             pass
         elif not self._world.on_ground:
@@ -144,6 +160,7 @@ class Cat:
     def _think(self, seconds, hour, pointer_x):
         brain = self._brain
         walked = brain.state == WANDER
+        chased = brain.state == CHASE
         # Asked anew on every tick: a cat that ran and now stands at the dot
         # shows that it stands on this very tick.
         self._ran = False
@@ -156,6 +173,12 @@ class Cat:
         # chasing and does not run.
         elif brain.state == CHASE and pointer_x is not None:
             self._run_toward(pointer_x, seconds)
+        # The win: in a chase before the brain's tick and idle after it is the
+        # end of the chase's minute and nothing else here. The cat lands where
+        # it stands, and nothing is drawn for it.
+        if chased and brain.state == IDLE:
+            self._landing = True
+            self._won = True
         if brain.state != IDLE:
             self._sitting = False
         elif walked:
@@ -214,6 +237,9 @@ class Cat:
             return
         self._held = True
         self._landing = False
+        # A cat taken in the land of its win does not sit when it is put down,
+        # nor after a fall later on.
+        self._won = False
         self._sitting = False
         # Each one is ignored by the brain in any state but its own, so a cat
         # that was only standing is picked up with nothing drawn.

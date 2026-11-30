@@ -742,6 +742,105 @@ def test_the_pointer_is_asked_through_a_function_of_the_module_not_a_method(win)
     assert not hasattr(win.CatWindow, "pointer") and not hasattr(win.CatWindow(), "pointer")
 
 
+def x_asked_where(win, window, x, y):
+    """What pointer_x() says with the mouse pointer there on the screen, as Tk
+    counts: from the top-left corner, y downward."""
+    win.tkinter.tk.pointer = (x, y)
+    return win.pointer_x(window)
+
+
+@pytest.mark.parametrize(
+    "across, x",
+    [
+        (300, 268),
+        (32, 0),  # the cat's left corner at the screen's edge: its middle is half a cat in
+        (1919, 1887),  # the cat would stand half out of the screen: not brought inside
+        (0, -32),
+        (-200, -232),  # on a second screen, left of this one: below zero, as it is
+        (-1, -33),  # one pixel left of the screen, with a y that is not -1: a place
+    ],
+)
+def test_the_dots_x_for_the_cat_is_the_pointers_less_half_the_side_of_the_cats_window(win, across, x):
+    window = win.CatWindow()
+    assert SIDE / 2 == 32
+    assert x_asked_where(win, window, across, 500) == x
+    # A cat put there has its middle under the pointer.
+    window.move_to(x, 0)
+    left = int(re.findall(r"-?\d+", said(win, "Tk.geometry")[-1][0][0])[0])
+    assert left + SIDE / 2 == across
+
+
+@pytest.mark.parametrize("size, scale, x", [(4, 3, 294), (3, 3, 295.5), (32, 1, 284), (5, 1, 297.5), (1, 1, 299.5)])
+def test_the_dots_x_follows_the_windows_own_side_and_is_not_rounded(win, size, scale, x):
+    window = win.CatWindow(size=size, scale=scale)
+    assert x_asked_where(win, window, 300, 500) == x == 300 - size * scale / 2
+    # Not the last window's side either: a second one of another size is asked for its own.
+    assert x_asked_where(win, win.CatWindow(), 300, 500) == 268
+
+
+@pytest.mark.parametrize("down", [0, 500, 1040, 1079, 1300, -1, -700])
+def test_how_high_the_pointer_is_makes_no_difference_to_the_dots_x_and_is_not_given(win, down):
+    window = win.CatWindow()
+    x = x_asked_where(win, window, 300, down)
+    assert x == 268 and type(x) in (int, float)  # one number, not a place
+
+
+def test_the_dots_x_is_nowhere_whenever_the_pointer_is_and_nothing_is_raised_or_remembered(win):
+    window = win.CatWindow()
+    win.user32.answer = 0  # Windows gives no work area
+    assert x_asked_where(win, window, 300, 500) is None
+    win.user32.answer = 1
+    assert x_asked_where(win, window, 300, 500) == 268
+    win.tkinter.tk.pointer = win.tkinter.TclError('can\'t invoke "winfo" command: application has been destroyed')
+    assert win.pointer_x(window) is None
+    assert x_asked_where(win, window, 300, 500) == 268
+    assert x_asked_where(win, window, -1, -1) is None  # not on this screen
+    assert x_asked_where(win, window, -1, 5) == -33
+    assert x_asked_where(win, window, 32, -1) == 0  # at the edge, and a nought is a place, not nowhere
+    assert x_asked_where(win, window, 300, 500) == 268
+
+
+def test_the_dots_x_is_what_pointer_says_asked_once_with_the_window(win, monkeypatch):
+    window, asked = win.CatWindow(), []
+
+    def pointer(*args, **options):
+        asked.append((args, options))
+        return answers.pop(0)
+
+    monkeypatch.setattr(win, "pointer", pointer)
+    # The second number is never looked at: something that cannot be counted with does no harm.
+    answers = [(700, 123), None, (0, None), (40.5, "high")]
+    assert [win.pointer_x(window) for _ in range(4)] == [668, None, -32, 8.5]
+    assert asked == [((window,), {})] * 4
+
+
+@pytest.mark.parametrize("where, answer", [((300, 500), 1), ((-1, -1), 1), ((300, 500), 0), ("an error", 1)])
+def test_asking_for_the_dots_x_asks_tk_one_thing_at_most_and_does_nothing_to_the_window(win, where, answer):
+    window = win.CatWindow()
+    window.show()
+    win.tkinter.tk.pointer = win.tkinter.TclError("no") if where == "an error" else where
+    win.user32.answer = answer
+    before, areas = len(win.tkinter.log), len(win.user32.asked)
+    win.pointer_x(window)
+    assert win.tkinter.log[before:] == [("Tk.winfo_pointerxy", (), {})] * answer
+    assert len(win.user32.asked) == areas + 1  # and Windows once, for the ground
+
+
+@pytest.mark.parametrize("error", [RuntimeError, ValueError])
+def test_an_error_that_pointer_lets_through_comes_out_of_the_dots_x_too(win, error):
+    window = win.CatWindow()
+    win.tkinter.tk.pointer = error("not Tk's")
+    with pytest.raises(error, match="not Tk's"):
+        win.pointer(window)
+    with pytest.raises(error, match="not Tk's"):
+        win.pointer_x(window)
+
+
+def test_the_dots_x_is_asked_through_a_function_of_the_module_not_a_method(win):
+    assert callable(win.pointer_x) and win.pointer_x.__module__ == MODULE
+    assert not hasattr(win.CatWindow, "pointer_x") and not hasattr(win.CatWindow(), "pointer_x")
+
+
 def public_methods(source):
     """{name: arguments} of CatWindow, read from the source without importing it."""
     (cat_window,) = [node for node in ast.parse(source.read_text()).body if getattr(node, "name", "") == "CatWindow"]

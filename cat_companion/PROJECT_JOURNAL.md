@@ -2452,3 +2452,293 @@ Append only. Newest entry at the bottom.
   green. A test that holds the exact list of Tk's names a file
   uses stands in the window's and in the dot's tests: an item
   that adds a call on Tk is told it may add its name there.
+
+## 2026-11-30: chat `fun-shi-v2-main` set up
+
+- A new checkout at commit 8c66395, which holds rounds 45 to 50
+  (committed by the owner's sync). The owner asked for
+  `../PREFERENCES.md` to be read and followed as a habit, the
+  environment made from it, and the share of the project that is
+  done. All 11 sections were read and are followed from this
+  turn. The file was not changed: no rule is new.
+- Made, inside `cat_companion/` only: `.venv` (Python 3.15.2,
+  pytest 9.2.0 from `requirements-dev.txt`, pip with
+  `--no-cache-dir` and `PIP_CONFIG_FILE=/dev/null`), and
+  `.venv/tmp` as `TMPDIR`. Both are ignored by Git.
+- `chmod +x run_cat.command` was done before the first run (the
+  checkout brings it without its "can be run" mark, and
+  `test_launcher_can_be_double_clicked` fails without it). Git
+  shows that file as changed, the mark only; no line of it or of
+  any source file was edited. The suite: 1441 passed.
+- How much is done, as told to the owner. v1: 88 of 96 boxes,
+  92%; the 8 open ones all need a look by hand (W3, W3i, W3j,
+  W3k on a Windows PC; 11, 11d, 14, 14d parked for macOS). Phase
+  2: of the 41 features in its list, 3 are whole (personality,
+  hiding on full screen and lock, start at login) and the laser
+  dot is about a third built and not joined, so about 8%; "a
+  tired cat walks slower" is also done and is not one of the 41.
+  By boxes alone it is 126 of 134 (94%), which says too much:
+  most of phase 2 is not split into boxes yet.
+- Nothing runs in the background; no routine was made; the two
+  agents (`logic`, `platform`) are not started yet in this chat.
+- Next, not started: LZ4 for `logic` (the win; to be made exact
+  and sized first), LZP3 for `platform` (the dot follows the
+  pointer; to be sized first); S1n is the main agent's.
+
+## 2026-11-30: round 51 (LZ4a, LZP3a)
+
+- Asked by the owner: "LZ4 to logic and LZP3 to platform", and
+  one-line replies (already the rule in `../PREFERENCES.md`
+  section 1; the file was not changed). One item each. The two
+  agents (`logic`, `platform`) were started in this chat, once,
+  both in the foreground.
+- Before they went out: both looked at for their size and both
+  cut. LZ4 in two (LZ4a the land, LZ4b the sit after it), LZP3
+  in three (LZP3a one step, LZP3b the timer, LZP3c joined to
+  show and hide). Only LZ4a and LZP3a went out. Decided and
+  written into the checklist first: the win is the minute's end
+  and nothing else, the cat lands where it stands and is busy for
+  it; `follow()` asks the dot's own window and stays put for
+  (-1, -1) and a `TclError`. A try of LZ4a on a copy named the
+  five functions of `tests/test_cat.py` that would move.
+- `logic`, LZ4a: two lines in `Cat._think`. 16 new test cases;
+  the five named tests changed for the land, three renamed.
+- `platform`, LZP3a: `Dot.follow()`. 21 new test cases; the list
+  of Tk's names got `winfo_pointerxy`. Never run on Windows.
+- Changed by me after the read: the agent had gone round the
+  test of Tk's names with `place = self.move_to; place(x, y)`.
+  Now the source says `self.move_to(x, y)` and the test counts a
+  call on `self` as the dot's own.
+- Both read and the suite run here: 1441 to 1478. One mutation
+  of each run again by me, each seen to fail and put back.
+- Docs: both items ticked with their notes (128 ticked, 8 open);
+  walkthrough section 72 and its file map. The spec is unchanged:
+  nothing the user can see is different yet, because nothing
+  starts a chase or makes a dot.
+- Nothing committed (the last commit is 8c66395). Git shows 8
+  files changed, none new: the three docs, `run_cat.command` (its
+  mark only), `deskcat/cat.py`, `deskcat/windows/dot.py`,
+  `tests/test_cat.py`, `tests/test_windows_dot.py`. Both agents
+  are idle, nothing is running, no routine exists, no scratch
+  files.
+- Next, named and not sent: LZ4b for `logic` (the sit after the
+  land), LZP3b for `platform` (the timer); both need a decision
+  first. S1n, the lines for W3k, is the main agent's.
+
+## 2026-11-30: round 52 (LZ4b, LZP3b)
+
+- Asked by the owner: "LZ4B for logic and LZP3B for platform".
+  One item each; the same two agents, sent to again and not
+  started anew.
+- Before they went out: both looked at for their size. LZ4b is
+  one thing and went out whole; LZP3b was cut in two (starting
+  the timer went out, stopping it is LZP3d). Decided and written
+  into the checklist first: the win is remembered in `_won` and
+  the cat is sat down where the land is cleared; the dot's step
+  moves first and sets the next after it, 33 ms later, and a
+  `TclError` ends the timer quietly. A try of LZ4b on a copy
+  named the nine functions of `tests/test_cat.py` that would
+  move.
+- `logic`, LZ4b: the flag `_won`, four places in `cat.py`. 8 new
+  test cases; the nine named tests changed for the sit, four
+  renamed. One mutation cannot be seen and is written down.
+- `platform`, LZP3b: `FOLLOW_MS`, `Dot.start()`, `Dot._step()`.
+  25 new test cases; the list of Tk's names got `after`. Never
+  run on Windows.
+- Both read and the suite run here: 1478 to 1511. One mutation
+  of each run again by me, each seen to fail and put back; my
+  first one for the cat had not applied and was done again.
+- Docs: both items ticked with their notes (130 ticked, 8 open);
+  walkthrough section 73 and its file map. The spec is unchanged:
+  nothing the user can see is different yet.
+- Nothing committed (the last commit is 8c66395). Git shows the
+  same 8 files changed, none new. Both agents are idle, nothing
+  is running, no routine exists, no scratch files.
+- Next, named and not sent: LZ5 for `logic` (the loop takes a
+  pointer; to be looked at for its size first), LZP3d for
+  `platform` (`Dot.stop()`). S1n, the lines for W3k, is the main
+  agent's.
+
+## 2026-11-30: round 53 (LZ5a, LZP3d)
+
+- Asked by the owner: "LZ5 to logic and LCP3D to platform"; the
+  second read as LZP3d, the item named last for `platform`, and
+  said so in the reply. One item each; the same two agents.
+- Before they went out: both looked at for their size. LZ5 names
+  four things and was cut in two (LZ5a the pointer and the two
+  things to ask went out; LZ5b is `chase(on)`). LZP3d is one
+  thing and went out whole. Decided and written into the
+  checklist first: what a pointer is, that a wrong one is refused
+  when the loop is made, `can_chase` true before the start too,
+  `chasing` false for a loop that is not running; `stop()` puts
+  `_waiting` down before it asks Tk.
+- `logic`, LZ5a: `Loop(window, path, rng, pointer=None)`,
+  `can_chase`, `chasing`. 17 new test cases; no test that existed
+  changed.
+- `platform`, LZP3d: `Dot.stop()`. 15 new test cases; the list of
+  Tk's names got `after_cancel`. It also made one sentence of
+  `start()`'s words true and said so. Never run on Windows.
+- Both read and the suite run here: 1511 to 1543. One mutation
+  of each run again by me, each seen to fail and put back.
+- Decided after the round: LZP3c (showing starts the timer,
+  hiding stops it) is not built as an item; the app does both
+  pairs in LZP5.
+- Docs: both items ticked with their notes (132 ticked, 8 open);
+  walkthrough section 74 and its file map. The spec is unchanged:
+  nothing the user can see is different yet.
+- Nothing committed (the last commit is 8c66395). Git shows 10
+  files changed, none new: the 8 of before, `deskcat/loop.py`
+  and `tests/test_loop.py`. Both agents are idle, nothing is
+  running, no routine exists, no scratch files.
+- Next, named and not sent: LZ5b for `logic` (`Loop.chase(on)`),
+  LZP4 for `platform` (the app hands the pointer to the loop; to
+  be cut first). S1n, the lines for W3k, is the main agent's.
+
+## 2026-11-30: round 54 (LZ5b, LZP4a)
+
+- Asked by the owner: "LZ5B to logic and LZP4 to platform". One
+  item each; the same two agents.
+- Before they went out: both looked at for their size. LZ5b is
+  one thing and went out whole. LZP4 was cut in two (LZP4a the
+  pointer as an x for the cat went out; LZP4b is the app handing
+  it to the loop). Decided and written into the checklist first:
+  `chase(on)` does nothing for a loop that is not running or has
+  no pointer and draws the cat anew at once; the dot's x for the
+  cat is the pointer's x less half the side of the cat's window.
+- `logic`, LZ5b: `Loop.chase(on)`. 35 new test cases; no test
+  that existed changed.
+- `platform`, LZP4a: `pointer_x(window)` in `windows/window.py`.
+  27 new test cases; no test that existed changed. It also made
+  one sentence of `pointer()`'s words true and said so. Never
+  run on Windows.
+- Both read and the suite run here: 1543 to 1605. One mutation
+  of each run again by me, each seen to fail and put back.
+- Docs: both items ticked with their notes (134 ticked, 8 open);
+  walkthrough section 75 and its file map. The spec is unchanged:
+  nothing the user can see is different yet.
+- Nothing committed (the last commit is 8c66395). Git shows 12
+  files changed, none new: the 10 of before,
+  `deskcat/windows/window.py` and `tests/test_windows_window.py`.
+  Both agents are idle, nothing is running, no routine exists,
+  no scratch files.
+- Next, named and not sent: LZ6 for `logic` (the loop asks the
+  pointer while chasing; to be looked at for its size first),
+  LZP4b for `platform` (the app hands the pointer to the loop).
+  S1n, the lines for W3k, is the main agent's.
+
+## 2026-11-30: round 55 (LZ6a, LZP4b)
+
+- Asked by the owner: "LZ6 to logic and LZP4B to platform". One
+  item each; the same two agents.
+- Before they went out: both tried on a copy by me and put back.
+  LZ6 was cut in two (LZ6a the asking went out; LZ6b is "a bad
+  answer counts as none"); the try named three functions of
+  `tests/test_loop.py` that would move. LZP4b is one thing and
+  went out whole; the try showed 13 functions of
+  `tests/test_windows_app.py` failing, twelve of them only for
+  the fake loop's three arguments. All written into the
+  checklist first.
+- `logic`, LZ6a: one line in `Loop.tick`. 7 new test cases; of
+  the three named tests one was replaced and two changed a
+  count.
+- `platform`, LZP4b: the import and the one line in `_stay`. 2
+  new test functions; the fake loop takes a fourth thing and the
+  loop's test holds the partial. Never run on Windows.
+- Both read and the suite run here: 1605 to 1614. One mutation
+  of each run again by me, each seen to fail and put back.
+- Docs: both items ticked with their notes (136 ticked, 8 open);
+  walkthrough section 76 and its file map. The spec is unchanged:
+  nothing the user can see is different yet.
+- Nothing committed (the last commit is 8c66395). Git shows 14
+  files changed, none new: the 12 of before,
+  `deskcat/windows/app.py` and `tests/test_windows_app.py`. Both
+  agents are idle, nothing is running, no routine exists, no
+  scratch files.
+- Next, named and not sent: LZ6b for `logic` (a bad answer counts
+  as none), LZP5 for `platform` (the app makes a dot and shows it
+  while the cat chases; to be cut first). Then LZ7, the menu's
+  entry. S1n, the lines for W3k, is the main agent's.
+
+## 2026-11-30: round 56 (LZ6b, LZP5a)
+
+- Asked by the owner: "LZ6B to logic and LZP5 to platform". One
+  item each; the same two agents.
+- Before they went out: LZ6b looked at and sent whole. LZP5 cut
+  in three (LZP5a the app makes a dot went out; LZP5b shows it
+  while the cat chases; LZP5c a cat sent away takes it along).
+  LZP5a tried on a copy by me, twice: 76 cases fail for a fake
+  tkinter without a Toplevel, and none once `loaded_app()` knows
+  the dot's fakes. Decided and written into the checklist first:
+  a real number is what the cat takes for one; the dot is made
+  before the loop, so an error out of it comes out as one out of
+  the window does (the agent had proposed after the start).
+- `logic`, LZ6b: `_place(answer)` and its use in `tick`. 34 new
+  test cases; no test that existed changed.
+- `platform`, LZP5a: the import and `dot = Dot(root)`. 5 new test
+  cases; `loaded_app()` knows the dot's fakes. Never run on
+  Windows.
+- Both read and the suite run here: 1614 to 1653. One mutation
+  of each run again by me, each seen to fail and put back.
+- Docs: both items ticked with their notes (138 ticked, 8 open);
+  walkthrough section 77 and its file map. The spec is unchanged:
+  nothing the user can see is different yet.
+- Nothing committed (the last commit is 8c66395). Git shows the
+  same 14 files changed, none new. Both agents are idle, nothing
+  is running, no routine exists, no scratch files.
+- Next, named and not sent: LZ7 for `logic` (the menu's entry;
+  two items, the entry first), LZP5b for `platform` (the dot is
+  shown while the cat chases). S1n, the lines for W3k, is the
+  main agent's.
+
+## 2026-11-30: chat `fun-shi-v2-main` wrapped up
+
+- Asked by the owner: wrap up the chat, and do first whatever was
+  promised and not done. No promise was open: the "next" named at
+  the end of each round is information, not a promise, and none
+  of it was started. Nothing was running in this chat: no
+  background command, no monitor, no routine was ever made, and
+  the two agents (`logic`, `platform`) are idle.
+- The suite once more: 1653 passed. 138 boxes ticked, 8 open (11,
+  11d, 14, 14d parked for macOS; W3, W3i, W3j, W3k wait for the
+  owner's look on a Windows PC).
+- What this chat did, rounds 51 to 56, one item for each agent in
+  each: the cat lands when its chase's minute is over and then
+  sits (LZ4a, LZ4b); the loop takes a pointer, says whether it
+  can chase and is chasing, starts and stops a chase, asks the
+  pointer on each tick of one and takes a bad answer for none
+  (LZ5a, LZ5b, LZ6a, LZ6b); the dot goes to the pointer, follows
+  it on a timer that can be started and stopped (LZP3a, LZP3b,
+  LZP3d); Windows says where the dot is as an x for the cat, the
+  app hands that to the loop and makes a dot (LZP4a, LZP4b,
+  LZP5a).
+- Not joined yet: the menu has no "Laser dot", so nothing starts
+  a chase, and the app never shows its dot. On a PC nothing of
+  the laser dot is seen.
+- Nothing is committed (the last commit is 8c66395). Git shows
+  14 files changed and none new: the three docs,
+  `run_cat.command` (its "can be run" mark only, from the
+  setup); in `deskcat/`: `cat.py`, `loop.py`, `windows/app.py`,
+  `windows/dot.py`, `windows/window.py`; in `tests/`:
+  `test_cat.py`, `test_loop.py`, `test_windows_app.py`,
+  `test_windows_dot.py`, `test_windows_window.py`.
+  `../PREFERENCES.md` was not changed. No scratch files, no
+  `data/` folder.
+- For whoever goes on, in the checklist's order: LZ7 for `logic`,
+  in two (LZ7a the entry after Sleep, only for a loop that can
+  chase, ticked while it chases; LZ7b choosing it calls
+  `loop.chase(not loop.chasing)`), with two things to decide
+  first: `NoLoop` in `tests/test_windows_startup.py` knows no
+  `can_chase`, and `choose` looks keys up in `ENTRIES` when
+  there is a login switch. LZP5b for `platform` (the dot is
+  started and then shown while the cat chases, hidden and then
+  stopped after; the fake loop needs `chasing = False`; a try
+  first), then LZP5c (a cat sent away takes the dot along). Then
+  the art, LZA1 to LZA4. S1n is the main agent's, docs only: the
+  lines for W3k, collected from "For the owner's look" in the
+  S1 items and in LZP1 to LZP5a.
+- The two agents live only in this chat; another chat starts its
+  own two once. `../PREFERENCES.md` says two items for each agent
+  in a round; in every round of this chat the owner named one
+  each, so that rule was not changed. A fresh checkout needs its
+  `.venv` made and `chmod +x run_cat.command` before the suite is
+  green.

@@ -12,6 +12,12 @@ from the menu: the window that asks for a name opens inside that call.
 The menu is handed the switch for "Start at login" from startup.py: the
 menu asks it each time it opens, and turns it when its entry is chosen.
 
+The loop is handed where the pointer is, as an x for the cat, from
+window.py: for a cat that chases the laser dot. The dot, from dot.py, is
+made here too, off the screen. Nothing here sends the cat chasing yet and
+nothing shows the dot or has it follow the pointer yet, so the pointer is
+not asked yet.
+
 The launcher starts the cat with no console and cannot ask Windows whether
 a cat is there. Windows deletes no file that a program holds open, so the
 cat holds one open, LOCK, for as long as it lives: "can I delete it?" is
@@ -36,10 +42,11 @@ from deskcat.driver import Driver
 from deskcat.hand import Hand
 from deskcat.loop import Loop
 from deskcat.menu import Menu
+from deskcat.windows.dot import Dot
 from deskcat.windows.fullscreen import app_is_full_screen, screen_is_locked
 from deskcat.windows.menu import CatMenu, ask_name
 from deskcat.windows.startup import LoginSwitch
-from deskcat.windows.window import CatWindow, hide, tk_root
+from deskcat.windows.window import CatWindow, hide, pointer_x, tk_root
 
 NO_START = "The cat could not start:"
 
@@ -157,7 +164,18 @@ def _stay(path, clock, stop):
     is the file that asks the cat to go."""
     window = CatWindow()
     root = tk_root(window)
-    loop = Loop(window, path, random.Random())
+    # The laser dot the cat is to run after: a window of its own that hangs
+    # on the cat's root, made off the screen. Here, before the loop: an error
+    # out of making it comes out as one out of making the cat's window does,
+    # with nothing started and nothing to save. Nothing shows it, starts it
+    # or stops it yet. Nothing is done for it at the end either: destroying
+    # the root takes it along, also where a start that fails destroys it.
+    dot = Dot(root)
+    # The fourth thing is what the loop calls, with nothing, to learn where
+    # the dot is as an x for the cat: this window's own pointer. A partial
+    # and not a lambda, as ask_name is handed to the menu: a test can look
+    # into it.
+    loop = Loop(window, path, random.Random(), functools.partial(pointer_x, window))
     try:
         # What watch() below compares with. Read before the start and not
         # after it: a taskbar that moves in between is then seen as a change

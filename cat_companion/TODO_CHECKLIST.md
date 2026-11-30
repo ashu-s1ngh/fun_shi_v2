@@ -5763,3 +5763,1039 @@ before it goes out):
   its rate, who starts and stops it, an error inside it.
 - **S1n.** The lines for W3k (the main agent, docs only).
 - Then LZ5 to LZ7, LZP4, LZP5, LZA1 to LZA4, as in the plan.
+
+### Round 51 (2026-11-30, chat `fun-shi-v2-main`): LZ4a, LZP3a
+
+Asked by the owner: "LZ4 to logic and LZP3 to platform". One item
+each. Both were looked at for their size first and both were cut:
+only the first part of each goes out. The two agents (`logic`,
+`platform`) are started in this chat, once.
+
+LZ4 is cut in two, because "lands and then sits" is two things:
+- LZ4a (goes out): the win shows. On the tick the chase's minute
+  ends the cat plays `land` once, where it stands, and after it
+  stands idle as it does today.
+- LZ4b (not sent): after the land the cat sits.
+
+Decided for LZ4a before it went out:
+- The win is the end of the chase's minute and nothing else. In
+  `Cat._think` it is seen as "chase before the brain's tick, idle
+  after": only the minute's end does that there. A chase ended by
+  `stop_chase()`, by a hand (`pick_up`) or by the menu's Sleep
+  (`nap`) is no win and shows no `land`.
+- The cat is not moved by the win. It lands where it stands: up
+  to `CHASE_REACH` short of the dot or at an edge, and wherever
+  it is when the dot ran away from it or there was no dot
+  (`pointer_x` None). One rule for all of these: the minute is
+  the game, and a cat that never got there still ends it the same
+  way. Putting the cat on the dot would be a jump across the
+  screen.
+- The land is the one a fall ends with, and is kept the same way:
+  `self._landing = True`. So the cat is busy for it, as after a
+  fall: the brain waits (the idle time it drew begins when the
+  land is over), a click, the menu's Sleep and `chase()` are
+  ignored, and `pick_up` ends it. `land` is two frames at 10 a
+  second: 0.2 s.
+- Nothing is drawn for it: the generator is asked what it was
+  asked before and in the same order (the brain's one draw for
+  its idle time), so every seeded test keeps its draws.
+- A tired cat wins too; after the land the brain's own rule sends
+  it to sleep when its idle time is up.
+- Tried on a copy by the main agent right before it went out (the
+  three lines in `_think`, then put back): 8 cases in 5 functions
+  of `tests/test_cat.py` fail and nothing else in the suite
+  (1433 pass). They hold "idle" on the tick the minute ends:
+  `test_a_chasing_cat_stands_where_it_is_for_its_minute_and_then_stands_idle_by_one_draw`
+  (4 cases),
+  `test_a_tired_cat_chases_too_and_is_not_asleep_on_the_tick_its_minute_ends`,
+  `test_a_click_does_nothing_to_a_chasing_cat_and_its_minute_ends_when_it_would_have`,
+  `test_a_click_sits_the_cat_down_again_once_its_chase_has_ended`,
+  `test_the_minute_ending_right_after_a_tick_in_which_the_cat_ran_leaves_it_standing_idle`.
+
+LZP3 is cut in three:
+- LZP3a (goes out): one step of following. `Dot.follow()` asks
+  where the pointer is and puts the dot there.
+- LZP3b (not sent): the timer that calls it, its rate, starting
+  and stopping it.
+- LZP3c (not sent; may fall into LZP5): showing starts it and
+  hiding stops it.
+
+Decided for LZP3a before it went out:
+- `Dot.follow()` asks the dot's own window once,
+  `self._window.winfo_pointerxy()`, and hands the two numbers as
+  they are to `move_to`. Not `pointer(window)` of
+  `windows/window.py`: that one answers in the logic's counting
+  (up from the ground) and needs the work area and the cat's
+  window; the dot is placed in Tk's own counting and needs
+  neither.
+- A pointer that is not on this screen (both numbers -1, as in
+  `pointer()`; only one of them at -1 is a real place): the dot
+  is not moved and stays where it was.
+- `tkinter.TclError` (a window that is gone) is caught: nothing
+  is moved and nothing is raised, because this is to run inside a
+  timer. No other error is caught.
+- It gives nothing back, shows nothing, sets no timer and never
+  asks the root.
+
+- [x] **LZ4a. Laser dot: the cat lands when its minute is over** (done 2026-11-30, by agent `logic`; round 51; phase A; first part of LZ4; needs LZ3)
+  - Why: a chase ends with the cat simply standing; the game has
+    no end that is seen. The cat is to win.
+  - Files: `deskcat/cat.py`, `tests/test_cat.py`.
+  - Steps: in `_think`, note whether the brain is in a chase
+    before its tick; when it was and is idle after it, set
+    `self._landing = True`. Nothing else is changed: `_show`
+    already shows `land` for it and `tick` already ends it when
+    the animation is over. The class's first lines say it.
+  - Tests: on the tick the minute ends the cat shows `land`, is
+    not chasing, is not sitting and has not moved, also with the
+    pointer far away and with no pointer; the land is over after
+    0.2 s and the cat then stands idle, not sitting; during it a
+    click, Sleep and `chase()` do nothing and the brain's time
+    does not run; picked up during it the cat is held and, put
+    down on the ground, stands with no second land; no land after
+    `stop_chase()`, `pick_up` or `nap`; a tired cat lands too and
+    sleeps afterwards by the brain's rule; the generator is asked
+    nothing more. The five functions named above are changed only
+    as far as the land needs. A mutation check for each rule.
+  - Done when: the full suite passes; only the two files changed;
+    no test outside the five named ones changed.
+  - Done: in `Cat._think`, `chased = brain.state == CHASE` before
+    the brain's tick and, after the run, `if chased and
+    brain.state == IDLE: self._landing = True`; the class's first
+    lines say it. 16 new test cases in 8 functions and a helper
+    `winner()`. The five named tests changed only for the land
+    ("idle" became "land" on the end tick, the runs after it
+    begin with one "land", one `tick(0.2)` before the click);
+    three of them were renamed because their names were no longer
+    true (`..._then_lands_and_stands_idle_by_one_draw`,
+    `..._has_ended_and_it_has_landed`,
+    `..._lands_it_and_leaves_it_standing_idle`). Twelve mutation
+    checks by the agent (no land; a land after `stop_chase()`,
+    after `nap()`, kept across ticks; a land when the brain was
+    not chasing, or had not gone idle; `pick_up` keeps the land;
+    the cat moved by the win; one more draw; the brain ticks
+    during the land; the landing not busy; sits on the win), each
+    seen to fail and put back. Checked by the main agent: the
+    change read, the suite run, one mutation run again (the land
+    without "idle after": 42 failed, put back).
+  - For LZ4b, from the agent: `_sitting = True` on the win tick
+    fails 11 test functions that hold "not sitting" during or
+    after the land; the land is cleared in `tick` before `_think`
+    is reached, so "sit after the land" needs a hook of its own
+    there; `pick_up` during the land must still leave the cat
+    standing.
+
+- [x] **LZP3a. Windows: the dot goes to where the pointer is, once** (done 2026-11-30, by agent `platform`; round 51; phase B; first part of LZP3; needs LZP2)
+  - Why: the dot can be put at a place, and nothing asks where
+    the pointer is for it.
+  - Files: `deskcat/windows/dot.py`,
+    `tests/test_windows_dot.py`.
+  - Steps: `follow()` as decided above. `__init__`, `show()`,
+    `hide()` and `move_to()` are not changed. The file's first
+    lines say what is there now. The fake Toplevel of the tests
+    (`add_dot_fakes`) learns to answer `winfo_pointerxy`;
+    `tests/test_windows_window.py` is not touched.
+  - Tests: one `winfo_pointerxy` on the dot's own window and then
+    the one `geometry` call of that place, nothing else asked of
+    anything; several places; (-1, -1) asks and moves nothing;
+    (-1, 5) and (5, -1) are places; a `TclError` moves nothing
+    and is not raised; another error is raised; nothing is given
+    back; not shown, no timer, the root never asked; twice asks
+    twice. `winfo_pointerxy` joins the list of Tk's names in
+    `test_every_tkinter_class_and_method_the_dot_uses_exists_in_the_real_tkinter`.
+    A mutation check for each rule.
+  - Done when: the full suite passes; only the two files changed;
+    no other test that exists changed.
+  - Done: `Dot.follow()`: `x, y = self._window.winfo_pointerxy()`
+    inside a `try` that catches `tkinter.TclError` and returns;
+    `(x, y) == (-1, -1)` returns; else `self.move_to(x, y)`. The
+    file's first lines say what is there. 21 new test cases in 10
+    functions; the fake Toplevel answers `winfo_pointerxy`. The
+    one test that existed and changed is the list of Tk's names.
+    Seventeen mutation checks by the agent (asked of the root;
+    moved at (-1, -1); not moved at (-1, 5) or (5, -1); the error
+    let through; every error swallowed; x and y swapped; a
+    `deiconify`; something given back; asked twice; `move_to`
+    gone round; a timer; never moved; one pixel off), each seen
+    to fail and put back.
+  - Changed by the main agent after the read: the agent had
+    written the call as `place = self.move_to; place(x, y)`,
+    because the test of Tk's names takes a call on anything for
+    one of Tk's and would have asked the real tkinter for
+    `move_to`. The source now says `self.move_to(x, y)`, and that
+    test hands `{"self"}` to `used_in_source` as plain: a call on
+    the dot itself is the dot's own. A source is not bent round a
+    test. Checked: the suite run, and one mutation run again
+    (`geometry` called in `follow()` itself: 2 failed, put back).
+  - For the owner's look (W3k): whether Tk really answers
+    (-1, -1) for a pointer that is not on this screen; whether
+    the disc stands up-left of the pointer's tip; whether a place
+    set while hidden is kept.
+  - For LZP3b, from the agent: only the asking is inside the
+    `try`; a `TclError` out of `geometry` in `move_to` would
+    still be raised inside the timer.
+
+Round 51 ended 2026-11-30 with LZ4a and LZP3a done (1478 tests).
+The cat lands when its chase's minute is over; the dot can be
+sent once to where the pointer is. Nothing calls either.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZ4b.** After the land of a win the cat sits (`logic`;
+  `cat.py`, `tests/test_cat.py`; needs LZ4a). To be decided
+  first: what remembers the win until the land is over (the land
+  is cleared in `tick`, before `_think`), and that a hand during
+  the land leaves the cat standing. A try first: 11 functions
+  hold "not sitting" during or after the land.
+- **LZP3b.** The timer that calls `follow()` (`platform`;
+  `windows/dot.py`, `tests/test_windows_dot.py`; needs LZP3a). To
+  be decided first: its rate, the names for starting and
+  stopping it, and a `TclError` out of `move_to` inside it.
+- **LZP3c.** Showing starts the timer and hiding stops it; may
+  fall into LZP5.
+- **S1n.** The lines for W3k (the main agent, docs only), now
+  also with LZP3a's.
+- Then LZ5 to LZ7, LZP4, LZP5, LZA1 to LZA4, as in the plan.
+
+### Round 52 (2026-11-30, chat `fun-shi-v2-main`): LZ4b, LZP3b
+
+Asked by the owner: "LZ4B for logic and LZP3B for platform". One
+item each, the same two agents. Both were looked at for their
+size first. LZ4b is one thing and goes out whole. LZP3b is cut in
+two: starting the timer (LZP3b, goes out) and stopping it (LZP3d,
+not sent; it stands before LZP3c).
+
+Decided for LZ4b before it went out:
+- The win is remembered in a flag of its own, `self._won`: put up
+  on the win's tick together with `_landing`, and put down in
+  `tick` where the land is cleared, which is where the cat is sat
+  down (`_sitting = True`). The land is cleared before `_think`
+  is reached, so `_think` cannot do it.
+- Not `_sitting = True` on the win's tick: `cat.sitting` would
+  say "sitting" of a cat that shows `land`, and a hand that took
+  the cat in the land would have to undo it.
+- `pick_up` puts the flag down: a cat taken in the land of its
+  win is put down standing, as any cat is. Nothing else can end
+  a land (a changed screen never lifts a cat off the ground), so
+  the flag is never left up for the land of a fall.
+- The cat then sits as any sitting cat does: until a click
+  stands it up, or the brain's idle time is up and it draws a
+  walk or sleep. A tired cat sits and then sleeps.
+- Nothing is drawn for it: the generator is asked what it was
+  asked before.
+- Tried on a copy by the main agent right before it went out
+  (the flag, then put back): 13 cases in 9 functions of
+  `tests/test_cat.py` fail and nothing else in the suite (1465
+  pass). They hold "idle" or "not sitting" after the land:
+  `test_a_chasing_cat_stands_where_it_is_for_its_minute_and_then_lands_and_stands_idle_by_one_draw`
+  (4 cases),
+  `test_a_tired_cat_chases_too_and_is_not_asleep_on_the_tick_its_minute_ends`,
+  `test_a_click_sits_the_cat_down_again_once_its_chase_has_ended_and_it_has_landed`,
+  `test_the_minute_ending_right_after_a_tick_in_which_the_cat_ran_lands_it_and_leaves_it_standing_idle`,
+  `test_the_land_of_a_win_is_over_after_a_fifth_of_a_second_and_the_cat_then_stands_idle`,
+  `test_a_click_the_menus_sleep_and_chase_do_nothing_to_a_cat_that_lands_from_a_win`
+  (3 cases),
+  `test_the_idle_a_cat_won_begins_when_its_land_is_over`,
+  `test_a_tired_cat_lands_too_and_sleeps_when_the_idle_it_won_is_up`.
+
+Decided for LZP3b before it went out:
+- `Dot.start()`: the dot follows the pointer from now on. One
+  step at once, and each step sets the next:
+  `self._window.after(FOLLOW_MS, <the step>)`, on the dot's own
+  window, never the root.
+- `FOLLOW_MS = 33`: about 30 times a second, three times as often
+  as the cat is ticked, so the dot does not drag behind the hand.
+  A guess until it is seen on a PC.
+- In a step the dot is moved first (`follow()`) and the next step
+  is set after it. The other way round, as the cat's own tick has
+  it, a fault in `follow()` would be told 30 times a second; this
+  way it is told once, the dot stands still and the cat lives on.
+- A `tkinter.TclError` anywhere in a step (out of `move_to`'s
+  `geometry` or out of `after`: a window that is gone) is caught:
+  no next step is set and nothing is raised. Any other error is
+  let through, and no next step is set then either.
+- One timer only: what `after` gives back is kept
+  (`self._waiting`, None when no step is waiting), and `start()`
+  while one is waiting asks nothing of Tk. After a timer that
+  ended by itself, `start()` begins anew.
+- Not shown by it; `__init__`, `show()`, `hide()`, `move_to()`
+  and `follow()` are not changed and set no timer.
+- Stopping is LZP3d and is not built here.
+
+- [x] **LZ4b. Laser dot: after the land of a win the cat sits** (done 2026-11-30, by agent `logic`; round 52; phase A; second part of LZ4; needs LZ4a)
+  - Why: the cat lands when it has won and then stands as if
+    nothing was. The plan's pick 7: it lands and then sits.
+  - Files: `deskcat/cat.py`, `tests/test_cat.py`.
+  - Steps: `self._won = False` in `__init__`; up on the win's
+    tick in `_think`; in `tick`, where the land is cleared, a win
+    that is remembered sits the cat down and is forgotten;
+    `pick_up` forgets it. The class's first lines say it.
+  - Tests: during the land the cat is not sitting; on the tick
+    the land is over it sits and shows `sit`; it goes on sitting
+    through the idle it won; a click stands it up; a tired cat
+    sits and then sleeps; taken in the land and put down it
+    stands, and does not sit later; the land of a fall sits no
+    cat, also the one after a win; a second chase from the sit
+    is up at once; the generator is asked nothing more. The nine
+    functions named above are changed only as far as the sit
+    needs. A mutation check for each rule.
+  - Done when: the full suite passes; only the two files changed;
+    no test outside the nine named ones changed.
+  - Done: `self._won = False` in `__init__`; `self._won = True`
+    next to `self._landing = True` at the win in `_think`; in
+    `tick`, where the land is cleared, `if self._won:
+    self._sitting = True; self._won = False`; `self._won = False`
+    in `pick_up`. The class's first lines say it. 8 new test
+    cases in 6 functions and a helper `sat_down()`. The nine
+    named tests changed only for the sit ("idle" became "sit"
+    after the land and sitting became True; in the click test the
+    first click now stands the cat up and the second sits it
+    down); four were renamed because their names were no longer
+    true (`..._lands_and_sits_by_one_draw`,
+    `..._click_stands_the_cat_up_and_sits_it_down_again...`,
+    `..._lands_it_and_sits_it_down`, `..._the_cat_then_sits`).
+    Ten mutation checks by the agent; nine seen to fail and put
+    back (never sits; the flag never put up; sits on the win's
+    tick; the flag not put down in `pick_up`; sits after any
+    land; one more draw; a new chase leaves the cat sitting;
+    `pick_up` leaves it sitting; the flag neither forgotten nor
+    put down). Checked by the main agent: the change read, the
+    suite run, one mutation run again (the flag not put down in
+    `pick_up`: 1 failed, put back; my first run of it did not
+    apply and was done again).
+  - Known, a mutation that cannot be seen: "the flag not
+    forgotten after the sit" alone passes every test, and no test
+    can catch it. A land of a fall needs a hand first, and
+    `pick_up` puts the flag down already. The line is kept so
+    that the flag says what is true at every moment.
+  - For LZ5, from the agent: after a win `chasing` is False while
+    the cat is busy for 0.2 s, and `chase()` is ignored in it; a
+    cat with the tests' `Rigged` generator at x=500 "walks" to
+    where it stands, so a test that is to see a walk uses x=100.
+
+- [x] **LZP3b. Windows: the dot follows the pointer on a timer of its own** (done 2026-11-30, by agent `platform`; round 52; phase B; second part of LZP3; needs LZP3a)
+  - Why: the dot goes to the pointer once, when asked; nothing
+    asks again.
+  - Files: `deskcat/windows/dot.py`,
+    `tests/test_windows_dot.py`.
+  - Steps: `FOLLOW_MS`, `start()` and the step as decided above.
+    The file's first lines say what is there now. The fake
+    Toplevel of the tests learns `after` (writes the call down,
+    gives back a name for it, can raise).
+  - Tests: `start()` moves the dot at once and then sets one
+    `after` of `FOLLOW_MS` on the dot's own window; the thing
+    handed to `after`, called, moves the dot and sets the next;
+    several steps in a row; a second `start()` while one is
+    waiting asks nothing; a `TclError` out of the pointer's
+    asking still sets the next step (that is `follow()`'s own
+    rule: the dot stays), one out of `geometry` or `after` sets
+    none and is not raised, and `start()` after it begins anew;
+    another error is raised and sets no next step; not shown;
+    the root never asked; `__init__`, `show()`, `hide()`,
+    `move_to()` and `follow()` still set no timer. `after` joins
+    the list of Tk's names. A mutation check for each rule.
+  - Done when: the full suite passes; only the two files changed;
+    no other test that exists changed.
+  - Done: `FOLLOW_MS = 33`; `self._waiting = None` in `__init__`;
+    `start()`: `if self._waiting is None: self._step()`;
+    `_step()`: `self._waiting = None`, then inside a `try` that
+    catches `tkinter.TclError` and passes: `self.follow()` and
+    `self._waiting = self._window.after(FOLLOW_MS, self._step)`.
+    The file's first lines say what is there. 25 new test cases
+    in 14 functions; the fake Toplevel learned `after` and a
+    `geometry` that can raise. The one test that existed and
+    changed is the list of Tk's names, by `after`. 22 mutation
+    checks by the agent (the next step before the move; `after`
+    on the root; a second timer; the error let through, out of
+    `geometry` and out of `after`; every error swallowed; a next
+    step after another error; `_waiting` not cleared; the rate;
+    shown by it; the timer's name not kept; no step at once; the
+    timer calls `follow` and not the step; a timer set by
+    `__init__` or `show()`), each seen to fail and put back.
+    Checked by the main agent: the change read, the suite run,
+    one mutation run again (the next step set before the move: 19
+    failed, put back).
+  - For the owner's look (W3k): whether 33 ms looks smooth;
+    whether the timer runs while the dot is hidden; what `after`
+    does on a window that is gone.
+  - For LZP3d, from the agent: `_waiting` holds Tk's name for the
+    step that waits, ready for `after_cancel`; `_step` clears it
+    first; `start()` moves the dot at once, also a hidden one.
+
+Round 52 ended 2026-11-30 with LZ4b and LZP3b done (1511 tests).
+LZ4 is whole: when its minute is over the cat lands once and then
+sits. The dot follows the pointer once started, and nothing can
+stop it yet. Nothing calls either.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZ5.** `Loop` takes a pointer; `can_chase`, `chasing`,
+  `chase(on)` (`logic`; `loop.py`, `tests/test_loop.py`; needs
+  LZ2). To be looked at for its size first: it names four things.
+- **LZP3d.** `Dot.stop()`: the step that waits is taken back
+  (`after_cancel`) (`platform`; `windows/dot.py`,
+  `tests/test_windows_dot.py`; needs LZP3b). To be decided
+  first: a `TclError` out of `after_cancel`, and stopping from
+  inside a step.
+- **LZP3c.** Showing starts the timer and hiding stops it; may
+  fall into LZP5.
+- **S1n.** The lines for W3k (the main agent, docs only), now
+  also with LZP3a's and LZP3b's.
+- Then LZ6, LZ7, LZP4, LZP5, LZA1 to LZA4, as in the plan.
+
+### Round 53 (2026-11-30, chat `fun-shi-v2-main`): LZ5a, LZP3d
+
+Asked by the owner: "LZ5 to logic and LCP3D to platform" (read
+as LZP3d, the item named last for `platform`). One item each, the
+same two agents. Both were looked at for their size first. LZ5
+names four things and is cut in two; LZP3d is one thing and goes
+out whole.
+
+LZ5 is cut in two:
+- LZ5a (goes out): the loop takes a pointer and can be asked.
+  `Loop(window, path, rng, pointer=None)`, `can_chase`,
+  `chasing`. Reading only: no cat does anything it did not do.
+- LZ5b (not sent): `Loop.chase(on)`, which starts and stops the
+  chase.
+
+Decided for LZ5a before it went out:
+- `pointer` is the fourth thing a loop is made with, None when
+  left out, so every loop that is made today is made as before.
+  It is something to call with nothing that says where the dot
+  is as an x for the cat (the place of the cat's left corner
+  when it stands at the dot), or None when it cannot say. The
+  window layer hands it in ready, as it does the bounds (the
+  plan's picks 3 and 4).
+- One that is neither None nor something to call is refused when
+  the loop is made, with ValueError: a wrong thing is found where
+  it is handed in, not on the first tick of a chase.
+- `can_chase`: whether a pointer was handed in. True before
+  `start()` and after `quit()` too: the menu is made round a loop
+  that has not started and asks on every read, and "Laser dot"
+  stands in it only for a loop that can chase (pick 13).
+- `chasing`: whether the cat is in a chase now. False before
+  `start()` and after `quit()`, like every other thing a loop
+  that is not running is asked; else the cat's own `chasing`,
+  asked each time and not kept.
+- The pointer is never called here: not when the loop is made,
+  started, ticked, refreshed or ended. Calling it is LZ6.
+
+Decided for LZP3d before it went out:
+- `Dot.stop()`: the step that waits is taken back,
+  `self._window.after_cancel(<what after gave>)`, on the dot's
+  own window. With no step waiting nothing is asked of Tk.
+- `_waiting` is put to None first and Tk is asked after it: so
+  whatever comes of the asking, nothing waits, and `start()`
+  begins anew.
+- A `tkinter.TclError` out of `after_cancel` (a window that is
+  gone) is caught and nothing is raised. Any other error is let
+  through.
+- The dot is not hidden and not moved by it. `start()` after it
+  begins anew, with one step at once.
+- Not handled, because it cannot happen: a `stop()` from inside
+  a step. Nothing in a step calls out of the dot.
+- `__init__`, `show()`, `hide()`, `move_to()`, `follow()`,
+  `start()` and the step are not changed.
+
+- [x] **LZ5a. Laser dot: the loop takes a pointer and says whether it can chase and is chasing** (done 2026-11-30, by agent `logic`; round 53; phase A; first part of LZ5; needs LZ2)
+  - Why: the cat can chase, and nothing between the menu and the
+    cat knows of it. The loop is where the window layer's pointer
+    meets the cat.
+  - Files: `deskcat/loop.py`, `tests/test_loop.py`.
+  - Steps: the fourth argument, kept and refused as decided; the
+    two things to ask. The class's first lines say what a
+    pointer is.
+  - Tests: a loop made with three things is as before and cannot
+    chase; made with a pointer it can, before `start()`, while
+    running and after `quit()`; a wrong pointer (a number, a
+    text) is refused when the loop is made; `chasing` is False
+    before `start()`, False for a running cat that does not
+    chase, True once the cat is told to chase, False again when
+    it is stopped and when its minute is over, False after
+    `quit()` also for a cat that chases; the pointer is never
+    called through start, ticks, refresh, a screen change, a
+    rename and quit; a loop with a pointer draws and saves what
+    one without does. No test that exists changes. A mutation
+    check for each rule.
+  - Done when: the full suite passes; only the two files changed;
+    no test that exists changed.
+  - Done: `Loop.__init__(self, window, path, rng, pointer=None)`;
+    `if pointer is not None and not callable(pointer): raise
+    ValueError(...)`; `self._pointer = pointer`; `can_chase`:
+    `self._pointer is not None`; `chasing`: `self._running and
+    self._cat.chasing`. The class's first lines say what a
+    pointer is. 17 new test cases in 8 functions, with a counting
+    `Pointer` and a helper `pointed()`; no test that existed
+    changed. 19 mutation checks by the agent (`can_chase` always
+    True, only while running, only once started; the pointer not
+    kept; `chasing` not looking at `_running`, kept per tick,
+    only with a pointer, true after quit; the pointer called in
+    `__init__`, `start`, `tick`, `refresh`, `quit`, or handed to
+    the cat while chasing; a wrong pointer let in, only numbers
+    refused, None refused; a loop with a pointer starting its
+    cat chasing), each seen to fail and put back. Checked by the
+    main agent: the change read, the suite run, one mutation run
+    again (`chasing` asking the cat and not `_running`: 1 failed,
+    put back).
+  - For LZ5b, from the agent: a loop without a pointer still says
+    `chasing` True when its cat is told to chase directly;
+    `chase(on)` must refuse there.
+  - For LZ6, from the agent:
+    `test_the_pointer_is_not_called_yet_while_the_cat_chases_and_the_cat_stands`
+    is the one test that must change; the other seven stay true.
+
+- [x] **LZP3d. Windows: the dot's timer can be stopped** (done 2026-11-30, by agent `platform`; round 53; phase B; cut off LZP3b; needs LZP3b)
+  - Why: a started dot follows the pointer for ever.
+  - Files: `deskcat/windows/dot.py`,
+    `tests/test_windows_dot.py`.
+  - Steps: `stop()` as decided above. The file's first lines say
+    what is there now. The fake Toplevel of the tests learns
+    `after_cancel` (writes the call down, can raise).
+  - Tests: `stop()` after `start()` is one `after_cancel` with
+    the very name `after` gave, on the dot's own window, and
+    nothing else asked of anything; with nothing waiting (never
+    started, stopped twice, a timer that ended by itself)
+    nothing is asked; `start()` after `stop()` begins anew: one
+    step at once and one `after`; a `TclError` out of
+    `after_cancel` is not raised and `start()` still begins
+    anew; another error is raised and `start()` still begins
+    anew; not hidden, not moved, the root never asked; after
+    several steps the name taken back is the last one's.
+    `after_cancel` joins the list of Tk's names. A mutation check
+    for each rule.
+  - Done when: the full suite passes; only the two files changed;
+    no other test that exists changed.
+  - Done: `Dot.stop()`: `waiting, self._waiting = self._waiting,
+    None`; `if waiting is None: return`; then
+    `self._window.after_cancel(waiting)` inside a `try` that
+    catches `tkinter.TclError` and passes. The file's first lines
+    say what is there; one sentence of `start()`'s own words was
+    made true ("Nothing stops the timer yet." is now "stop() ends
+    the timer."), its code untouched. 15 new test cases in 8
+    functions; the fake Toplevel learned `after_cancel`. The one
+    test that existed and changed is the list of Tk's names, by
+    `after_cancel`. 17 mutation checks by the agent, each seen to
+    fail and put back; one ("something given back with nothing
+    waiting") passed at first, and the agent added what catches
+    it. Checked by the main agent: the change read, the suite
+    run, one mutation run again (`_waiting` not put down: 6
+    failed, put back).
+  - For the owner's look (W3k): that no step arrives after
+    `stop()`; what `after_cancel` does on a window that is gone.
+  - For LZP5, from the agent: no test says yet that `hide()`
+    leaves the timer alone; `start()` and `stop()` can each be
+    called twice; `start()` moves the dot before anything shows
+    it, so start first and show second, or the dot flashes at
+    its old place.
+
+Round 53 ended 2026-11-30 with LZ5a and LZP3d done (1543 tests).
+The loop takes a pointer and says whether it can chase and is
+chasing; it never calls the pointer yet. The dot's timer can be
+started and stopped. Nothing calls either.
+
+Decided here: LZP3c is not an item of its own. `show()` and
+`hide()` stay what they are, and the app does both pairs in
+LZP5: start then show, hide then stop.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZ5b.** `Loop.chase(on)`: on tells the cat to chase, off
+  stops it; ignored for a loop that is not running or has no
+  pointer (`logic`; `loop.py`, `tests/test_loop.py`; needs
+  LZ5a). To be decided first: whether the window is drawn anew
+  at once.
+- **LZP4.** `windows/app.py` hands the pointer to `Loop`
+  (`platform`; needs S1m, LZP1, LZ5a). To be looked at for its
+  size first: the pointer as an x for the cat (the cat's left
+  corner, so half the cat's width comes off) is a thing of its
+  own, in `windows/window.py`, before `app.py` hands it over; a
+  try first for the tests of `test_windows_app.py` it moves.
+- **S1n.** The lines for W3k (the main agent, docs only), now
+  also with LZP3a's, LZP3b's and LZP3d's.
+- Then LZ6, LZ7, LZP5, LZA1 to LZA4, as in the plan.
+
+### Round 54 (2026-11-30, chat `fun-shi-v2-main`): LZ5b, LZP4a
+
+Asked by the owner: "LZ5B to logic and LZP4 to platform". One
+item each, the same two agents. Both were looked at for their
+size first. LZ5b is one thing and goes out whole. LZP4 is cut in
+two:
+- LZP4a (goes out): the pointer as an x for the cat,
+  `pointer_x(window)` in `windows/window.py`.
+- LZP4b (not sent): `windows/app.py` hands it to `Loop`; a try
+  first for the tests of `test_windows_app.py` it moves.
+
+Decided for LZ5b before it went out:
+- `Loop.chase(on)`: anything true tells the cat to chase
+  (`cat.chase()`), anything false stops it (`cat.stop_chase()`).
+  What the cat's own rules ignore stays ignored: a busy cat is
+  not sent, a chase that runs is not begun again, a cat that
+  does not chase is not stopped.
+- For a loop that is not running, or that has no pointer, it
+  does nothing at all, on and off alike: a cat that cannot be
+  told where the dot is, is not sent after it. (Told directly,
+  `loop.cat.chase()`, such a cat still chases and stands; the
+  loop is the door, not a lock.)
+- The loop draws the cat anew at once (`refresh()`), also when
+  the cat ignored it: a cat that slept is up on screen from the
+  call on, and one that was stopped stands, without a wait for
+  the next tick. As after the menu's Sleep, an OSError of a
+  window with no screen comes out of here.
+- It gives nothing back and never calls the pointer.
+- The rate is not its business: a woken cat changes
+  `loop.rate`, and who called asks again, as after a click.
+
+Decided for LZP4a before it went out:
+- `pointer_x(window)` in `windows/window.py`, a function and not
+  a method, for the reason `tk_root`, `hide` and `pointer` are
+  functions (the two windows keep the same methods).
+- It asks `pointer(window)` once. None stays None. Else the
+  pointer's x less half the side of the cat's window
+  (`window._side / 2`): the cat's x is its left corner, so a cat
+  standing there has its middle under the dot. y is dropped: the
+  cat runs along the ground.
+- No rounding, no bringing inside the ground: the cat does both.
+- It raises for nothing `pointer()` does not raise for: this is
+  what the loop will call inside the tick.
+
+- [x] **LZ5b. Laser dot: the loop starts and stops a chase** (done 2026-11-30, by agent `logic`; round 54; phase A; second part of LZ5; needs LZ5a)
+  - Why: the loop says whether the cat chases, and nothing can
+    tell it to. The menu is to have one thing to call.
+  - Files: `deskcat/loop.py`, `tests/test_loop.py`.
+  - Steps: `chase(on)` as decided above. The class's first lines
+    say it.
+  - Tests: on sends a running cat with a pointer chasing and it
+    is shown at once (a cat that slept shows no sleep before any
+    tick); off stops it and it is shown at once; on twice does
+    not begin the minute again; off for a cat that does not
+    chase changes nothing; before `start()`, after `quit()` and
+    without a pointer nothing is done and nothing is drawn; a
+    held cat is not sent; nothing is given back; the pointer is
+    never called; `loop.rate` is the awake one after a sleeping
+    cat was sent; an OSError out of the window comes out. No test
+    that exists changes. A mutation check for each rule.
+  - Done when: the full suite passes; only the two files changed;
+    no test that exists changed.
+  - Done: `Loop.chase(on)`: `if not self._running or
+    self._pointer is None: return`; `self._cat.chase()` when `on`
+    is true, else `self._cat.stop_chase()`; then
+    `self.refresh()`. One sentence more in the class's first
+    lines. 35 new test cases in 9 functions, with a helper
+    `doing()` and a `GoneWindow` whose `move_to` can raise; no
+    test that existed changed. 21 mutation checks by the agent
+    (no refresh, only when on, only when the cat obeyed, before
+    the cat is told; works without a pointer, after quit, before
+    start; on and off swapped; off calls `nap`, a click, a
+    pick-up, or does nothing; the pointer called; something given
+    back; only `True` or only `False` itself counted; on begins
+    the minute again; a held cat sent; the OSError swallowed),
+    each seen to fail and put back. Checked by the main agent:
+    the change read, the suite run, one mutation run again (works
+    without a pointer: 2 failed, put back).
+  - Known: one test holds something the decision did not say:
+    when the window raises, the cat was told already. It is what
+    the code does, and it stays.
+  - For LZ6, from the agent: still only
+    `test_the_pointer_is_not_called_yet_while_the_cat_chases_and_the_cat_stands`
+    must change; the chase tests of this item use a pointer at
+    900 and a cat at 300, so any of them that ticks while chasing
+    and then looks at `pointer.asked == 0` or at x will change
+    too. A try right before LZ6 goes out names them.
+  - For LZ7, from the agent: the menu can call
+    `loop.chase(not loop.chasing)` with no refresh of its own.
+
+- [x] **LZP4a. Windows: where the dot is, as an x for the cat** (done 2026-11-30, by agent `platform`; round 54; phase B; first part of LZP4; needs LZP1)
+  - Why: `pointer(window)` says where the pointer is; the loop
+    wants the place of the cat's left corner when it stands at
+    the dot.
+  - Files: `deskcat/windows/window.py`,
+    `tests/test_windows_window.py`.
+  - Steps: `pointer_x(window)` as decided above, next to
+    `pointer`. `pointer` and everything else are not changed.
+  - Tests: for several places the pointer's x less half the
+    side; it follows the window's own side (another size or
+    scale); y makes no difference; None for each thing
+    `pointer()` gives None for (no work area, a `TclError`,
+    (-1, -1)); Tk is asked once and nothing is done to the
+    window; a pointer left of the screen gives a number below
+    zero, not brought inside. No test that exists changes. A
+    mutation check for each rule.
+  - Done when: the full suite passes; only the two files changed;
+    no test that exists changed.
+  - Done: `pointer_x(window)`: `place = pointer(window)`; None
+    stays None; else `place[0] - window._side / 2`. One sentence
+    of `pointer()`'s own words was made true ("Nothing calls it
+    yet" is now "Only pointer_x() calls it yet"), its code
+    untouched. 27 new test cases in 8 functions; no test that
+    existed changed. 19 mutation checks by the agent (the side
+    not taken off; the whole side; half added; halved in whole
+    pixels; the sprite's size or the usual side instead of the
+    window's; rounded; y given back too; held at zero; `pointer`
+    asked twice; None made 0; a nought taken for nowhere; Tk
+    asked directly; every error swallowed; the window shown),
+    each seen to fail and put back. Checked by the main agent:
+    the change read, the suite run, one mutation run again (the
+    whole side taken off: 20 failed, put back).
+  - For the owner's look (W3k): whether the cat's middle really
+    stands under the dot.
+  - For LZP4b, from the agent, by reading only:
+    `FakeLoop.__init__(self, window, path, rng)` in the `loops`
+    fixture of `tests/test_windows_app.py` takes three things, so
+    every test that uses `loops` fails until it takes a fourth;
+    the `real` fixture hands on `*args` only, so the pointer goes
+    in fourth by its place, not as `pointer=`;
+    `test_the_loop_gets_the_window_the_save_path_and_its_own_random_numbers`
+    is where the pointer is to be held; `pointer_x` joins the
+    import from `deskcat.windows.window`.
+
+Round 54 ended 2026-11-30 with LZ5b and LZP4a done (1605 tests).
+LZ5 is whole: the loop takes a pointer, says whether it can chase
+and is chasing, and starts and stops a chase. Windows says where
+the dot is as an x for the cat. The loop never calls its pointer
+yet, and the app hands none over.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZ6.** `Loop.tick` asks the pointer while the cat chases and
+  hands the answer to `Cat.tick`; a bad answer counts as none
+  (`logic`; `loop.py`, `tests/test_loop.py`; needs LZ3, LZ5). To
+  be looked at for its size first (the asking, and what a bad
+  answer is, may be two); a try first for the tests it moves.
+- **LZP4b.** `windows/app.py` makes the loop with
+  `functools.partial(pointer_x, window)` as its pointer
+  (`platform`; `windows/app.py`, `tests/test_windows_app.py`;
+  needs LZP4a, LZ5a). A try first for the tests it moves.
+- **S1n.** The lines for W3k (the main agent, docs only), now
+  also with LZP3a's, LZP3b's, LZP3d's and LZP4a's.
+- Then LZ7, LZP5, LZA1 to LZA4, as in the plan.
+
+### Round 55 (2026-11-30, chat `fun-shi-v2-main`): LZ6a, LZP4b
+
+Asked by the owner: "LZ6 to logic and LZP4B to platform". One
+item each, the same two agents. Both were looked at for their
+size first and tried on a copy. LZ6 is cut in two; LZP4b is one
+thing and goes out whole.
+
+LZ6 is cut in two:
+- LZ6a (goes out): `Loop.tick` asks the pointer while the cat
+  chases and hands the answer to the cat as it is.
+- LZ6b (not sent): a bad answer (anything that is not a real
+  number or None) counts as none.
+
+Decided for LZ6a before it went out:
+- In `Loop.tick`, right before the cat's own tick and so after
+  the long gap is dealt with: when the loop has a pointer and
+  the cat is chasing as the tick begins, the pointer is called
+  once, with nothing, and what it says goes to
+  `Cat.tick(seconds, now, pointer_x)` as it is. In every other
+  tick the pointer is not called and the cat is ticked as it is
+  today.
+- Asked once in a tick, never anywhere else: not in `start`,
+  `refresh`, `chase`, `screen_changed`, `rename`, `quit`.
+- On the tick the chase's minute ends the pointer is still
+  asked: whether it ends is the brain's to find out.
+- A loop without a pointer whose cat was told to chase directly
+  asks nothing; that cat stands.
+- An error out of the pointer is let through: the window layer
+  hands in one that raises for nothing, so an error is a fault
+  and is to be seen. A bad answer is LZ6b; until then the cat's
+  own ValueError for it comes out of `tick`.
+- Tried on a copy by the main agent right before it went out
+  (the one line, then put back): 6 cases in 3 functions of
+  `tests/test_loop.py` fail and nothing else in the suite:
+  `test_the_pointer_is_not_called_yet_while_the_cat_chases_and_the_cat_stands`,
+  `test_chase_on_for_a_cat_that_chases_does_not_begin_its_minute_again_and_shows_it_all_the_same`,
+  `test_chase_off_stops_the_cat_and_shows_it_at_once` (4 cases).
+
+Decided for LZP4b before it went out:
+- `windows/app.py` makes the loop with a fourth thing, by its
+  place: `Loop(window, path, random.Random(),
+  functools.partial(pointer_x, window))`. A `partial` and not a
+  `lambda`, as `ask_name` is handed to the menu: a test can look
+  into it.
+- Nothing else in the app changes. The menu has no "Laser dot"
+  yet (LZ7) and the app makes no dot (LZP5), so the pointer is
+  never asked on a PC yet.
+- Tried on a copy by the main agent right before it went out
+  (the line and the import, then put back): 13 functions of
+  `tests/test_windows_app.py` fail and nothing else. Twelve fail
+  only because `FakeLoop.__init__(self, window, path, rng)` in
+  the `loops` fixture takes three things; once it takes a fourth
+  they pass unchanged. The thirteenth is
+  `test_the_loop_gets_the_window_the_save_path_and_its_own_random_numbers`,
+  which is where the pointer is held.
+
+- [x] **LZ6a. Laser dot: the loop asks where the dot is while the cat chases** (done 2026-11-30, by agent `logic`; round 55; phase A; first part of LZ6; needs LZ3, LZ5)
+  - Why: the cat runs to the pointer it is handed and the loop
+    has a pointer; the loop hands nothing on, so a chasing cat
+    stands.
+  - Files: `deskcat/loop.py`, `tests/test_loop.py`.
+  - Steps: the asking in `tick` as decided above. The class's
+    first lines no longer say "not called yet".
+  - Tests: a chasing cat runs toward what the pointer says, tick
+    by tick, and stands at it; the pointer is called once in each
+    tick of a chase, with nothing, and never in a tick without a
+    chase, nor in `start`, `refresh`, `chase`, a screen change, a
+    rename or `quit`; None from the pointer leaves the cat
+    standing; a pointer that moves is followed; the pointer is
+    asked on the tick the minute ends and not after it; after a
+    long gap it is asked once; a loop without a pointer whose
+    cat chases asks nothing; an error out of the pointer comes
+    out of `tick`. The three functions named above are changed
+    only as far as the asking needs. A mutation check for each
+    rule.
+  - Done when: the full suite passes; only the two files changed;
+    no test outside the three named ones changed.
+  - Done: in `Loop.tick`, right before the cat's tick:
+    `pointer_x = self._pointer() if self._pointer is not None and
+    self._cat.chasing else None`, then `self._cat.tick(seconds,
+    now, pointer_x)`. The class's and `tick`'s first lines say
+    it. 7 new test cases in 7 functions, with a helper
+    `chasing()`, a `Faulty` pointer that can raise and a constant
+    `RESTED_TAMA`. Of the three named tests the first was
+    replaced
+    (`test_the_pointer_is_called_once_in_each_tick_while_the_cat_chases_and_the_cat_runs_to_where_it_says`);
+    in the other two only the count of askings changed (0 to 50,
+    0 to 120). 20 mutation checks by the agent (never asked; on
+    every tick; twice; after the cat's tick or one tick late;
+    asked and not handed on; no look at whether there is a
+    pointer; only for a chase begun through the loop; the answer
+    rounded or made a number; the pointer called with something;
+    asked in `refresh`, `chase`, `start`, a screen change, a
+    rename, `quit`; the error swallowed; a long gap asked twice
+    or not at all), each seen to fail and put back. Checked by
+    the main agent: the change read, the suite run, one mutation
+    run again (asked without a look at `chasing`: 5 failed, put
+    back).
+  - Known, not held by a test: a tick of a chase in which no time
+    passed still asks the pointer; a pointer that raises leaves
+    the loop's time moved on and the cat not ticked.
+  - For LZ6b, from the agent: no test holds the cat's ValueError
+    coming out of `tick`, so none has to change for it.
+
+- [x] **LZP4b. Windows: the app hands the pointer to the loop** (done 2026-11-30, by agent `platform`; round 55; phase B; second part of LZP4; needs LZP4a, LZ5a)
+  - Why: the loop takes a pointer and Windows can say where the
+    dot is for the cat; the app does not join them.
+  - Files: `deskcat/windows/app.py`,
+    `tests/test_windows_app.py`.
+  - Steps: the import and the one line as decided above. The
+    words above it and the file's first lines say it where they
+    speak of what the loop is made with.
+  - Tests: the fake loop of the `loops` fixture takes a fourth
+    thing and keeps it; the loop is made with a `partial` of
+    `pointer_x` over the very window the app made, fourth, by
+    its place; called, it asks that window's pointer; the real
+    loop made by the app can chase. Of the tests that exist only
+    the fixture's one line and
+    `test_the_loop_gets_the_window_the_save_path_and_its_own_random_numbers`
+    change. A mutation check for each rule.
+  - Done when: the full suite passes; only the two files changed.
+  - Done: `pointer_x` joins the import from
+    `deskcat.windows.window`; `loop = Loop(window, path,
+    random.Random(), functools.partial(pointer_x, window))`,
+    with four lines of words above it and three in the file's
+    first lines (neither spoke of what the loop is made with
+    before). 2 new test functions (the pointer handed in asks the
+    app's own window once and gives x less half the side; the
+    real loop says `can_chase` True and asks no pointer while no
+    cat chases). Of the tests that existed only the two places
+    named changed: `FakeLoop.__init__` takes `pointer` fourth, by
+    its place only, and keeps it; the loop's test holds the
+    partial and is now
+    `..._its_own_random_numbers_and_the_windows_pointer`. 12
+    mutation checks by the agent; 11 seen to fail and put back
+    (no pointer handed in; `pointer` and not `pointer_x`; over
+    another window or the root; by keyword; called at once; a
+    lambda; and others). Checked by the main agent: the change
+    read, the suite run, one mutation run again (a partial over
+    the root: 2 failed, put back).
+  - Known, a mutation that cannot be seen: a partial of a partial
+    is the same thing to Python, which makes one of the two.
+  - For LZP5, from the agent, by reading only: make `Dot(root)`
+    in `_stay` after the `try` that starts the loop (a start that
+    fails destroys the root); in `tick()`, after `driver.tick()`,
+    compare `loop.chasing` with a kept flag and start and show,
+    or hide and stop, on a change; the "away" branch of `watch()`
+    must hide and stop the dot too, because a hidden cat is not
+    ticked; `loaded_app()` in the tests will need
+    `add_dot_fakes`.
+
+Round 55 ended 2026-11-30 with LZ6a and LZP4b done (1614 tests).
+A cat that chases through the loop now runs to where the pointer
+says; on Windows the loop is handed the window's pointer. Nothing
+starts a chase yet: the menu has no entry and the app makes no
+dot.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZ6b.** A bad answer of the pointer (anything that is not a
+  real number or None) counts as none (`logic`; `loop.py`,
+  `tests/test_loop.py`; needs LZ6a).
+- **LZP5.** `windows/app.py` makes a dot and shows it while the
+  cat chases (`platform`; needs LZP3, LZP4). To be cut first, at
+  least in three: the dot is made; it is started and shown, and
+  hidden and stopped, as `loop.chasing` changes; a cat that is
+  sent away takes the dot with it.
+- **LZ7.** The menu entry "Laser dot" (`logic`; `menu.py`,
+  `tests/test_menu.py`; needs LZ5). After LZ6b.
+- **S1n.** The lines for W3k (the main agent, docs only).
+- Then LZA1 to LZA4, as in the plan.
+
+### Round 56 (2026-11-30, chat `fun-shi-v2-main`): LZ6b, LZP5a
+
+Asked by the owner: "LZ6B to logic and LZP5 to platform". One
+item each, the same two agents. Both were looked at for their
+size first. LZ6b is one thing and goes out whole. LZP5 is cut in
+three:
+- LZP5a (goes out): the app makes a dot. It is never shown.
+- LZP5b (not sent): while the cat chases the dot is started and
+  then shown; when the chase is over it is hidden and then
+  stopped. Looked at in the app's `tick()`, after the driver's.
+- LZP5c (not sent): a cat that is sent away (full screen, a
+  locked screen) takes the dot with it, because a hidden cat is
+  not ticked.
+
+Decided for LZ6b before it went out:
+- What the pointer says is judged in `Loop.tick` before it goes
+  to the cat. None stays None. A real number goes on as it is. A
+  real number is what the cat takes: an `int` or a `float`, not
+  a `bool`, between minus and plus the largest float (so no nan,
+  no infinity, no whole number beyond a float). Anything else (a
+  text, a pair, a `bool`, nan, infinity) counts as None: the cat
+  stands for that tick and nothing is raised.
+- The same rule as the cat's own in `Cat._run_toward`, so that
+  nothing the loop lets through can be refused there. The cat's
+  rule stays: it is the cat's last word for whoever ticks it
+  without a loop.
+- An error out of the pointer is still let through: a wrong
+  answer is the screen's doing, an error is a fault in the code.
+- Nothing is kept or told about a bad answer; the next tick asks
+  again.
+
+Decided for LZP5a before it went out:
+- `dot = Dot(root)` in `_stay`, right after the root is taken
+  from the window and before the loop is made. An error out of
+  making it comes out the way one out of making the cat's window
+  does: nothing was started, nothing is to be saved. A start
+  that fails destroys the root, and the dot's window, which
+  hangs on it, goes with it.
+- The dot is made once and is not shown, started, moved or
+  stopped anywhere in the app yet. At the end nothing is done for
+  it: destroying the root takes it along.
+- Tried on a copy by the main agent right before it went out
+  (the import and the line, then put back): 76 cases of
+  `tests/test_windows_app.py` fail, all because the fake tkinter
+  that `loaded_app()` builds has no Toplevel and no Canvas. With
+  `add_dot_fakes` of `tests/test_windows_dot.py` called in
+  `loaded_app()`, and the dot's module put away with the app's
+  and the menu's, all 1614 pass and no test that exists moves.
+
+- [x] **LZ6b. Laser dot: a bad answer of the pointer counts as none** (done 2026-11-30, by agent `logic`; round 56; phase A; second part of LZ6; needs LZ6a)
+  - Why: what the pointer says goes to the cat as it is, and the
+    cat refuses what is no real number with an error, inside the
+    tick, which ends the cat.
+  - Files: `deskcat/loop.py`, `tests/test_loop.py`.
+  - Steps: the judging in `tick` as decided above. The class's
+    and `tick`'s first lines say it.
+  - Tests: for each bad answer (a text, a pair, a list, `True`,
+    `False`, nan, both infinities, a whole number beyond a float,
+    an object) the tick raises nothing, the cat stands and shows
+    what a cat with no dot shows, and the next tick asks again
+    and runs to a good answer; good answers (a whole number, a
+    float, zero, one below zero, the largest float) go on as they
+    are; None stays None; an error out of the pointer still
+    comes out; a bad answer in a tick without a chase is never
+    seen, because it is not asked. No test that exists changes.
+    A mutation check for each rule.
+  - Done when: the full suite passes; only the two files changed;
+    no test that exists changed.
+  - Done: `_place(answer)` in `loop.py`: the answer as it is when
+    it is an `int` or a `float`, no `bool`, and `-sys.float_info.max
+    <= answer <= sys.float_info.max`; None for anything else. In
+    `tick`: `self._cat.tick(seconds, now, _place(answer))`. The
+    class's and `tick`'s first lines say it. 34 new test cases in
+    7 functions, with a `handed` fixture that writes down what
+    `Cat.tick` was given; no test that existed changed. 22
+    mutation checks by the agent (nothing judged; a `bool`, nan,
+    infinity, a big whole number or a text of a number let
+    through; a float, a whole number, zero, one below zero or the
+    largest float refused; the answer made a float or rounded;
+    all errors or only ValueError swallowed; a bad answer
+    remembered, the last good one kept, the chase ended, the
+    pointer dropped, the cat's tick left out, or raising), each
+    seen to fail and put back. Checked by the main agent: the
+    change read, the suite run, one mutation run again (a `bool`
+    let through: 3 failed, put back).
+  - For LZ7, from the agent, by reading only: with `ENTRIES` left
+    as it is and the entry added only for a loop that can chase,
+    no test of `tests/test_menu.py` should move; `NoLoop` in
+    `tests/test_windows_startup.py` has no `can_chase`, so two
+    tests there break; `choose` looks keys up in `ENTRIES` when
+    there is a login switch, and that line must change; it is two
+    items: the entry, then choosing it.
+
+- [x] **LZP5a. Windows: the app makes a dot** (done 2026-11-30, by agent `platform`; round 56; phase B; first part of LZP5; needs LZP2)
+  - Why: the dot is whole and the app does not have one.
+  - Files: `deskcat/windows/app.py`,
+    `tests/test_windows_app.py`.
+  - Steps: the import and the one line as decided above, with
+    words that say why there. `loaded_app()` in the tests learns
+    the dot's fakes and puts the dot's module away afterwards.
+  - Tests: one Toplevel is made, on the app's own root, before
+    the loop is made; it is taken off the screen first and never
+    asked to show, and no timer is set on it, through a whole
+    run (start, ticks, a look at the work area, a hidden cat and
+    its return, the end); an error out of making it comes out
+    with no loop made and nothing saved; the real dot's module
+    is the one used. No test that exists changes besides
+    `loaded_app()`. A mutation check for each rule.
+  - Done when: the full suite passes; only the two files changed.
+  - Done: `from deskcat.windows.dot import Dot`; `dot = Dot(root)`
+    in `_stay` right after the root is taken and before the loop
+    is made, with words above it; the file's first lines say a
+    dot is made. 5 new test cases in 4 functions (one dot, on the
+    app's root, off the screen, before the loop; nothing asked of
+    it through a whole run; an error out of making it comes out
+    as one out of the window does: no loop, no save, the lock let
+    go; the dot's module is the real one and is gone afterwards).
+    Of the test code that existed only `loaded_app()` changed (it
+    calls `add_dot_fakes` and puts the dot's module away), with
+    the import and a constant `DOT_MODULE`. No test moved with
+    the dot before the loop. 16 mutation checks by the agent (no
+    dot; two; on another root or a new Tk; after the loop; shown
+    at once; started at once; the error swallowed; and others),
+    each seen to fail and put back. Checked by the main agent:
+    the change read, the suite run, one mutation run again (shown
+    at once: 2 failed, put back).
+  - For the owner's look (W3k): that the dot's window, while it
+    is not seen, takes no click and has no entry in the taskbar.
+  - For LZP5b, from the agent, by reading only: the fake loop
+    answers any name with something to call, which is true, so
+    `FakeLoop` needs `chasing = False` or every test that ticks
+    would start and show the dot; the whole-run test of this item
+    holds only while no cat chases; the fake `Toplevel.after`
+    never fires in these tests; anything asked of the dot at the
+    end breaks 17 tests that hold the last names in the log.
+
+Round 56 ended 2026-11-30 with LZ6b and LZP5a done (1653 tests).
+LZ6 is whole: the loop asks where the dot is on each tick of a
+chase and a bad answer counts as none. The app makes a dot and
+never shows it. Nothing starts a chase yet: the menu has no
+entry.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZ7.** The menu entry "Laser dot" (`logic`; `menu.py`,
+  `tests/test_menu.py`; needs LZ5). Two items: LZ7a the entry
+  (after Sleep, only for a loop that can chase, ticked while it
+  chases), LZ7b choosing it (`loop.chase(not loop.chasing)`). To
+  be decided first: `NoLoop` in `tests/test_windows_startup.py`
+  has no `can_chase` (how the menu asks a loop that does not
+  know the word), and the look-up of keys in `choose`.
+- **LZP5b.** While the cat chases the dot is started and then
+  shown; after it, hidden and then stopped (`platform`;
+  `windows/app.py`, `tests/test_windows_app.py`; needs LZP5a).
+  A try first; the fake loop gets `chasing = False`.
+- **LZP5c.** A cat that is sent away takes the dot with it.
+- **S1n.** The lines for W3k (the main agent, docs only).
+- Then LZA1 to LZA4, as in the plan.

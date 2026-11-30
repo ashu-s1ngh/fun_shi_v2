@@ -6,9 +6,11 @@ The dot is what the cat runs after. It is a window and not the system's
 pointer made red: a pointer that was changed would stay changed after a
 crash, and a window goes with the cat.
 
-Here the window is made, with nothing on screen, and can be shown, hidden
-and put at a place. Nothing has it follow the pointer yet, and nothing makes
-a dot yet. None of this has run on a Windows PC yet.
+Here the window is made, with nothing on screen, and can be shown, hidden,
+put at a place and sent once to where the pointer is, and a timer of its own
+that keeps it at the pointer can be started and stopped. Showing and hiding
+have nothing to do with that timer yet, and nothing makes a dot yet. None of
+this has run on a Windows PC yet.
 """
 
 import tkinter
@@ -23,6 +25,11 @@ DOT_SIDE = 14
 # The red of the disc, written the way the key colour is: lower case, six
 # digits. A guess too, until it is seen on a PC.
 DOT_COLOUR = "#ff1a1a"
+
+# Milliseconds from one step of following the pointer to the next: about 30
+# steps a second, so that the dot does not drag behind the hand. A whole
+# number, as Tk takes no other. A guess: not yet seen on a PC.
+FOLLOW_MS = 33
 
 
 class Dot:
@@ -53,6 +60,9 @@ class Dot:
         canvas.create_oval(0, 0, last, last, fill=DOT_COLOUR, outline=DOT_COLOUR)
         self._window = window
         self._canvas = canvas
+        # Tk's name for the `after` that brings the next step of following;
+        # None while no step is waiting.
+        self._waiting = None
 
     def show(self):
         """Put the dot on screen, as it was made or last seen: the size, the
@@ -95,3 +105,88 @@ class Dot:
         # believed to be kept until it is shown, as the cat's is: not seen on
         # a PC.
         self._window.geometry(f"+{left}+{top}")
+
+    def follow(self):
+        """Put the dot where the mouse pointer is now, once: one step of
+        following. Nothing here does it again; a timer is to call this.
+
+        The dot's own window is asked, once, for both numbers of one moment,
+        and they go to move_to() as they are: Tk's counting on both sides.
+        Not pointer() of the cat's window, which answers in the logic's
+        counting and needs the work area and the cat's window; the dot needs
+        neither. The root is never asked.
+
+        The dot stays where it was when the pointer is not on this screen and
+        when Tk cannot say (a window that is gone). Never raises for those:
+        this is to run inside a timer. Any other error is let through.
+
+        Gives nothing back, and the dot is not shown by it."""
+        try:
+            x, y = self._window.winfo_pointerxy()
+        except tkinter.TclError:
+            return
+        # Tk's answer for a pointer that is not on this screen is -1 for both:
+        # from memory, not seen on a PC. Only one of them at -1 is a real
+        # place, one pixel left of the screen or above it, and the dot goes
+        # there.
+        if (x, y) == (-1, -1):
+            return
+        self.move_to(x, y)
+
+    def start(self):
+        """The dot follows the pointer from now on: one step at once, and each
+        step sets the next, FOLLOW_MS later, on the dot's own window and
+        never on the root.
+
+        One timer only: while a step is waiting nothing is asked of Tk. After
+        a timer that ended by itself (see _step) this begins anew.
+
+        The dot is not shown by it. stop() ends the timer."""
+        if self._waiting is None:
+            self._step()
+
+    def _step(self):
+        """One step of following, and the next one set. What the timer calls.
+
+        The dot is moved first and the next step is set after it. The cat's
+        own tick sets its next one first; here a fault in the moving would
+        then be told 30 times a second. This way it is told once, the dot
+        stands still and the cat lives on.
+
+        When Tk cannot do it (a window that is gone), in the placing or in
+        the setting of the next step, no next step is set and nothing is
+        raised: the timer has ended. A pointer that Tk cannot say is
+        follow()'s to bear and ends nothing. Any other error is let through,
+        and no next step is set then either."""
+        # The step that was waiting is this one, and an `after` fires once:
+        # nothing waits now, whatever comes of this step.
+        self._waiting = None
+        try:
+            self.follow()
+            self._waiting = self._window.after(FOLLOW_MS, self._step)
+        except tkinter.TclError:
+            pass
+
+    def stop(self):
+        """The dot follows the pointer no longer: the step that waits is taken
+        back, on the dot's own window and never on the root. With no step
+        waiting (never started, stopped already, a timer that ended by
+        itself) nothing is asked of Tk.
+
+        The dot is not hidden and not moved by it: it stays where its last
+        step put it. start() after it begins anew, with one step at once.
+
+        When Tk cannot do it (a window that is gone) nothing is raised. Any
+        other error is let through. Either way nothing waits afterwards.
+
+        A stop() from inside a step is not handled: nothing in a step calls
+        out of the dot, so it cannot happen."""
+        # Put down first and Tk asked after it: whatever comes of the asking,
+        # nothing waits and start() begins anew.
+        waiting, self._waiting = self._waiting, None
+        if waiting is None:
+            return
+        try:
+            self._window.after_cancel(waiting)
+        except tkinter.TclError:
+            pass

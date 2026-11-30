@@ -1,5 +1,6 @@
 import json
 import random
+import sys
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 
@@ -541,3 +542,518 @@ def test_the_traits_are_not_the_numbers_the_loops_generator_gives_next(path):
     fresh = random.Random(0)
     numbers = {fresh.random() for _ in range(10)}
     assert not numbers & set(loop.cat.personality.to_dict().values())
+
+
+class Pointer:
+    """Something to call that says the dot is at `x`, and counts how often it was asked."""
+
+    def __init__(self, x=None):
+        self.x, self.asked = x, 0
+
+    def __call__(self):
+        self.asked += 1
+        return self.x
+
+
+def pointed(path, saved=TAMA, rng=None, x=900.0):
+    """A running loop that was handed a pointer, its window and the pointer. No time was spent away."""
+    store.save(path, saved, NOON)
+    window, pointer = FakeWindow(), Pointer(x)
+    loop = Loop(window, path, rng or random.Random(0), pointer)
+    loop.start(NOON)
+    return loop, window, pointer
+
+
+RESTED_TAMA = replace(TAMA, energy=100.0)
+
+
+@pytest.mark.parametrize(
+    ("pointer", "can"),
+    [((), False), ((None,), False), ((Pointer(),), True), ((Pointer(900.0),), True), ((lambda: None,), True)],
+)
+def test_a_loop_can_chase_when_it_was_handed_a_pointer_whether_it_runs_or_not(path, pointer, can):
+    window = FakeWindow()
+    loop = Loop(window, path, random.Random(0), *pointer)
+    assert loop.can_chase is can and window.calls == []
+    loop.start(NOON)
+    assert loop.can_chase is can
+    now = run(loop, NOON, 5)
+    assert loop.can_chase is can
+    loop.quit(now)
+    assert loop.can_chase is can
+    with pytest.raises(AttributeError):
+        loop.can_chase = not can
+    assert Loop(FakeWindow(), path, random.Random(0), pointer=Pointer()).can_chase is True
+
+
+def test_a_loop_made_with_three_things_is_one_made_with_none_for_a_pointer(path, tmp_path):
+    plain, window = started(path, TAMA)
+    store.save(tmp_path / "none.json", TAMA, NOON)
+    none_window = FakeWindow()
+    none = Loop(none_window, tmp_path / "none.json", random.Random(0), None)
+    none.start(NOON)
+    for loop in (plain, none):
+        run(loop, NOON, 100)
+    assert window.calls == none_window.calls and facts(plain) == facts(none) and plain.rate == none.rate
+    assert (plain.can_chase, plain.chasing, plain.name) == (none.can_chase, none.chasing, none.name) == (False, False, "Tama")
+
+
+@pytest.mark.parametrize("wrong", [300, 300.0, "pointer", True, (300.0,), [Pointer()]])
+def test_a_pointer_that_is_nothing_to_call_is_refused_when_the_loop_is_made(path, wrong):
+    window, rng = FakeWindow(), random.Random(0)
+    before = rng.getstate()
+    with pytest.raises(ValueError, match="^pointer must be something to call or None"):
+        Loop(window, path, rng, wrong)
+    assert window.calls == [] and rng.getstate() == before and not path.exists()
+
+
+def test_chasing_is_the_cats_own_asked_each_time_and_false_before_start_and_after_quit(path):
+    store.save(path, TAMA, NOON)
+    loop = Loop(FakeWindow(), path, random.Random(0), Pointer())
+    assert loop.chasing is False
+    loop.start(NOON)
+    assert loop.chasing is False
+    now = run(loop, NOON, 5)
+    assert loop.chasing is False
+    # Between two ticks, as the menu does it: the answer is there at once.
+    loop.cat.chase()
+    assert loop.chasing is True
+    now = run(loop, now, 5)
+    assert loop.chasing is True
+    loop.cat.stop_chase()
+    assert loop.chasing is False
+    loop.cat.chase()
+    now = run(loop, now, 119, 5 * TICK)
+    assert loop.chasing is True
+    # Its minute is over, by itself: the cat lands and then sits.
+    now = run(loop, now, 1, 5 * TICK)
+    assert (loop.chasing, loop.cat.animation) == (False, "land")
+    now = run(loop, now, 2)
+    loop.cat.chase()
+    assert loop.chasing is True
+    loop.quit(now)
+    assert loop.chasing is False and loop.cat.chasing
+    with pytest.raises(AttributeError):
+        loop.chasing = True
+
+
+def test_a_loop_without_a_pointer_says_too_when_its_cat_is_in_a_chase(path):
+    loop, _ = started(path, TAMA)
+    loop.cat.chase()
+    assert (loop.can_chase, loop.chasing) == (False, True)
+
+
+def test_the_pointer_is_never_called_by_a_loop_whose_cat_does_not_chase(path):
+    window, pointer = FakeWindow(), Pointer(900.0)
+    loop = Loop(window, path, random.Random(0), pointer)
+    for call in (lambda: loop.tick(NOON), loop.refresh, loop.screen_changed, lambda: loop.rename("Momo", NOON)):
+        call()
+    assert (loop.can_chase, loop.chasing, pointer.asked) == (True, False, 0)
+    loop.start(NOON)
+    # Two minutes of ticks, a gap of hours and a clock that went back among them.
+    now = run(loop, NOON, 1200)
+    loop.tick(now + 3 * HOUR)
+    loop.tick(now)
+    loop.refresh()
+    loop.screen_changed()
+    assert loop.rename("Momo", now) is True
+    assert (loop.can_chase, loop.chasing, pointer.asked) == (True, False, 0)
+    loop.quit(now + TICK)
+    loop.tick(LATER)
+    assert (loop.can_chase, loop.chasing, pointer.asked) == (True, False, 0)
+
+
+def test_the_pointer_is_called_once_in_each_tick_while_the_cat_chases_and_the_cat_runs_to_where_it_says(path):
+    loop, window, pointer = pointed(path, RESTED_TAMA, x=900.0)
+    loop.cat.chase()
+    now = NOON
+    for tick in range(1, 51):
+        now = run(loop, now, 1)
+        # 18 points a tick, and 6 short of the dot the cat is at it: it stands.
+        ran = tick <= 33
+        assert (loop.chasing, loop.cat.animation, pointer.asked) == (True, "walk" if ran else "idle", tick)
+        assert loop.cat.x == pytest.approx(300 + 18 * min(tick, 33)) and window.calls[-2:] == shown(loop)
+    assert abs(900 - loop.cat.x) <= Cat.CHASE_REACH
+    loop.refresh()
+    loop.screen_changed()
+    loop.quit(now)
+    assert pointer.asked == 50
+
+
+def test_a_loop_with_a_pointer_shows_and_saves_exactly_what_one_without_does(path, tmp_path):
+    rng, plain_rng = random.Random(3), random.Random(3)
+    loop, window, pointer = pointed(path, rng=rng)
+    plain, plain_window = started(tmp_path / "plain.json", TAMA, plain_rng)
+    # Past the save of the first minute and of the second.
+    for each in (loop, plain):
+        now = run(each, NOON, 1250)
+        assert each.rename("Momo", now) is True
+        each.quit(now + TICK)
+    assert window.calls == plain_window.calls and len(window.calls) == 4 + 2 * 1250
+    assert path.read_bytes() == (tmp_path / "plain.json").read_bytes() and in_file(path)[0] == now + TICK
+    assert facts(loop) == facts(plain) and rng.getstate() == plain_rng.getstate() and pointer.asked == 0
+
+
+IDLE_FRAME = ("frame", rgba(ANIMATIONS["idle"].frames[0]))
+each_on = pytest.mark.parametrize("on", [True, 1, "on"])
+each_off = pytest.mark.parametrize("off", [False, 0, None, ""])
+each_way = pytest.mark.parametrize("on", [True, False])
+
+
+def doing(path, what):
+    """Tama in a running loop with a pointer, doing this (None for standing), shown, and nothing asked of the window since."""
+    loop, window, pointer = pointed(path)
+    if what is not None:
+        what(loop.cat)
+        loop.refresh()
+    del window.calls[:]
+    return loop, window, pointer
+
+
+@each_on
+@pytest.mark.parametrize(("what", "showed"), [(None, "idle"), (Cat.poke, "sit"), (Cat.nap, "sleep")])
+def test_chase_on_sends_the_cat_chasing_and_shows_it_at_once(path, what, showed, on):
+    loop, window, pointer = doing(path, what)
+    assert (loop.cat.animation, loop.chasing, loop.rate) == (showed, False, 1 if showed == "sleep" else 10)
+    assert loop.chase(on) is None
+    assert (loop.chasing, loop.cat.chasing, loop.cat.sitting, loop.cat.asleep) == (True, True, False, False)
+    # Before any tick: up and standing, in what the window was handed. Who called asks the rate again.
+    assert window.calls == [IDLE_FRAME, ("move", 300, 0)] == shown(loop)
+    assert (loop.rate, pointer.asked) == (10, 0)
+
+
+@each_off
+def test_chase_off_stops_the_cat_and_shows_it_at_once(path, off):
+    loop, window, pointer = doing(path, None)
+    loop.chase(True)
+    now = run(loop, NOON, 50)
+    del window.calls[:]
+    assert loop.chase(off) is None
+    assert (loop.chasing, loop.cat.chasing, loop.cat.animation) == (False, False, "idle")
+    assert window.calls == shown(loop) and pointer.asked == 50
+    # Stopped for good, and no win: past the end its minute would have had.
+    run(loop, now, 150, 5 * TICK)
+    assert not loop.chasing and all(call != ("frame", rgba(ANIMATIONS["land"].frames[0])) for call in window.calls)
+
+
+def test_chase_on_for_a_cat_that_chases_does_not_begin_its_minute_again_and_shows_it_all_the_same(path):
+    loop, window, pointer = doing(path, None)
+    loop.chase(True)
+    now = run(loop, NOON, 60, 5 * TICK)
+    del window.calls[:]
+    loop.chase(True)
+    assert loop.chasing and window.calls == shown(loop)
+    now = run(loop, now, 59, 5 * TICK)
+    assert loop.chasing
+    run(loop, now, 1, 5 * TICK)
+    assert (loop.chasing, loop.cat.animation, pointer.asked) == (False, "land", 120)
+
+
+@each_off
+@pytest.mark.parametrize(("what", "shows"), [(None, "idle"), (Cat.poke, "sit"), (Cat.nap, "sleep")])
+def test_chase_off_for_a_cat_that_does_not_chase_changes_nothing_and_shows_it_all_the_same(path, what, shows, off):
+    rng = random.Random(0)
+    loop, window, pointer = pointed(path, rng=rng)
+    if what is not None:
+        what(loop.cat)
+    del window.calls[:]
+    before = (facts(loop), loop.cat.sitting, loop.rate, rng.getstate())
+    assert loop.chase(off) is None
+    assert (facts(loop), loop.cat.sitting, loop.rate, rng.getstate()) == before
+    assert (loop.cat.animation, loop.chasing, pointer.asked) == (shows, False, 0)
+    assert window.calls == shown(loop)
+
+
+@each_way
+def test_chase_before_start_does_nothing_and_draws_nothing(path, on):
+    store.save(path, TAMA, NOON)
+    before = path.read_bytes()
+    window, pointer, rng = FakeWindow(), Pointer(900.0), random.Random(0)
+    drawn = rng.getstate()
+    loop = Loop(window, path, rng, pointer)
+    assert loop.chase(on) is None
+    assert (loop.cat, loop.chasing, window.calls, pointer.asked) == (None, False, [], 0)
+    assert rng.getstate() == drawn and path.read_bytes() == before
+    loop.start(NOON)
+    assert (loop.chasing, loop.cat.animation) == (False, "idle")
+
+
+@each_way
+def test_chase_after_quit_does_nothing_and_draws_nothing(path, on):
+    rng = random.Random(0)
+    loop, window, pointer = pointed(path, rng=rng)
+    # Told the other way round first, so that doing as told would be seen.
+    loop.chase(not on)
+    loop.quit(NOON + TICK)
+    del window.calls[:]
+    before = (facts(loop), rng.getstate(), path.read_bytes())
+    assert loop.chase(on) is None
+    assert (facts(loop), rng.getstate(), path.read_bytes()) == before
+    assert (loop.cat.chasing, loop.chasing, window.calls, pointer.asked) == (not on, False, [], 0)
+
+
+@each_way
+def test_chase_on_a_loop_without_a_pointer_does_nothing_and_draws_nothing(path, on):
+    rng = random.Random(0)
+    loop, window = started(path, TAMA, rng)
+    if not on:
+        # The loop is the door and not a lock: told directly, this cat chases, and is not stopped through the loop.
+        loop.cat.chase()
+    del window.calls[:]
+    before = (facts(loop), rng.getstate())
+    assert loop.chase(on) is None
+    assert (facts(loop), rng.getstate()) == before
+    assert (loop.cat.chasing, loop.chasing, window.calls) == (not on, not on, [])
+
+
+def test_chase_on_does_not_send_a_cat_that_is_held_and_shows_it_all_the_same(path):
+    loop, window, pointer = doing(path, Cat.pick_up)
+    loop.cat.drag_to(400, 200)
+    assert loop.chase(True) is None
+    assert (loop.chasing, loop.cat.held, loop.cat.animation) == (False, True, "dragged")
+    assert window.calls == [("frame", rgba(ANIMATIONS["dragged"].frames[0])), ("move", 400, 200)]
+    # Put down on the ground it stands, and can be sent.
+    loop.cat.drop(400, 0)
+    loop.chase(True)
+    assert (loop.chasing, pointer.asked) == (True, 0)
+
+
+class GoneWindow(FakeWindow):
+    """A window that cannot be moved once its screen is `gone`."""
+
+    gone = False
+
+    def move_to(self, x, y):
+        if self.gone:
+            raise OSError("no screen")
+        super().move_to(x, y)
+
+
+@each_way
+def test_a_window_that_cannot_be_drawn_to_raises_out_of_chase_as_it_does_out_of_refresh(path, on):
+    store.save(path, TAMA, NOON)
+    window, pointer = GoneWindow(), Pointer(900.0)
+    loop = Loop(window, path, random.Random(0), pointer)
+    loop.start(NOON)
+    loop.chase(not on)
+    window.gone = True
+    with pytest.raises(OSError, match="no screen"):
+        loop.refresh()
+    with pytest.raises(OSError, match="no screen"):
+        loop.chase(on)
+    # The cat was told first, as with the menu's Sleep, and the loop runs on.
+    assert (loop.chasing, pointer.asked) == (on, 0)
+    window.gone = False
+    loop.tick(NOON + TICK)
+    assert window.calls[-2:] == shown(loop) and loop.chasing is on
+
+
+def chasing(path, x=900.0, saved=RESTED_TAMA):
+    """A rested Tama at 300 that was just sent chasing through its loop, the window, the pointer and the time."""
+    loop, window, pointer = pointed(path, saved, x=x)
+    loop.chase(True)
+    assert loop.chasing and pointer.asked == 0
+    return loop, window, pointer, NOON
+
+
+def test_the_pointer_is_asked_in_a_tick_and_nowhere_else_and_never_in_a_tick_without_a_chase(path):
+    # Pointer takes nothing when it is called: called with anything, it would raise.
+    loop, window, pointer, now = chasing(path)
+    now = run(loop, now, 3)
+    assert pointer.asked == 3
+    loop.refresh()
+    loop.screen_changed()
+    loop.chase(True)
+    assert loop.rename("Momo", now) is True and (loop.chasing, pointer.asked) == (True, 3)
+    now = run(loop, now, 1)
+    assert pointer.asked == 4
+    loop.chase(False)
+    now = run(loop, now, 20)
+    assert (loop.chasing, pointer.asked) == (False, 4)
+    loop.chase(True)
+    assert pointer.asked == 4
+    now = run(loop, now, 1)
+    assert pointer.asked == 5
+    loop.quit(now + TICK)
+    loop.tick(LATER)
+    assert (loop.cat.chasing, loop.chasing, pointer.asked) == (True, False, 5)
+
+
+def test_none_from_the_pointer_leaves_a_chasing_cat_standing(path):
+    loop, window, pointer, now = chasing(path, x=None)
+    for tick in range(1, 21):
+        now = run(loop, now, 1)
+        assert (loop.chasing, loop.cat.animation, loop.cat.x, pointer.asked) == (True, "idle", 300, tick)
+
+
+def test_a_pointer_that_moves_is_followed_and_what_it_says_reaches_the_cat_as_it_is(path):
+    loop, window, pointer, now = chasing(path)
+    now = run(loop, now, 5)
+    assert loop.cat.x == pytest.approx(390)
+    pointer.x = 100.0
+    now = run(loop, now, 2)
+    assert loop.cat.x == pytest.approx(354) and loop.cat.animation == "walk"
+    pointer.x = None
+    now = run(loop, now, 3)
+    assert loop.cat.x == pytest.approx(354) and loop.cat.animation == "idle"
+    # Not rounded and not brought anywhere on the way: the cat stops on the very number.
+    pointer.x = 366.25
+    now = run(loop, now, 3)
+    assert (loop.cat.x, loop.cat.animation) == (366.25, "idle")
+    # Beyond the edge of the ground it is the cat that knows where the ground ends: 20 steps, and it is at the edge.
+    pointer.x = -5000
+    run(loop, now, 40)
+    assert (loop.cat.x, loop.chasing, pointer.asked) == (pytest.approx(6.25), True, 53)
+
+
+def test_the_pointer_is_asked_on_the_tick_the_minute_ends_and_not_after_it(path):
+    loop, window, pointer, now = chasing(path)
+    now = run(loop, now, 119, 5 * TICK)
+    assert (loop.chasing, pointer.asked) == (True, 119)
+    now = run(loop, now, 1, 5 * TICK)
+    assert (loop.chasing, loop.cat.animation, pointer.asked) == (False, "land", 120)
+    # Through the land, the sit and whatever the cat does next.
+    run(loop, now, 300)
+    assert (loop.chasing, pointer.asked) == (False, 120)
+
+
+def test_after_a_long_gap_the_pointer_is_asked_once_and_the_cat_runs_one_ordinary_step(path):
+    loop, window, pointer, now = chasing(path)
+    now = run(loop, now, 2)
+    loop.tick(now + 3 * HOUR)
+    assert (loop.chasing, pointer.asked) == (True, 3) and loop.cat.x == pytest.approx(300 + 3 * 18)
+    loop.tick(now + 3 * HOUR + timedelta(seconds=LONGEST_TICK, milliseconds=1))
+    assert pointer.asked == 4 and loop.cat.x == pytest.approx(300 + 4 * 18)
+
+
+def test_a_loop_without_a_pointer_whose_cat_chases_asks_nothing_and_the_cat_stands(path):
+    loop, window = started(path, RESTED_TAMA)
+    loop.cat.chase()
+    now = NOON
+    for _ in range(20):
+        now = run(loop, now, 1)
+        assert (loop.chasing, loop.cat.animation, loop.cat.x) == (True, "idle", 300)
+        assert window.calls[-2:] == shown(loop)
+
+
+class Faulty(Pointer):
+    """A pointer that raises what it was given for an x, when that is an error."""
+
+    def __call__(self):
+        x = super().__call__()
+        if isinstance(x, Exception):
+            raise x
+        return x
+
+
+def test_an_error_out_of_the_pointer_comes_out_of_the_tick_and_the_loop_runs_on(path):
+    store.save(path, RESTED_TAMA, NOON)
+    window, pointer = FakeWindow(), Faulty(RuntimeError("no dot"))
+    loop = Loop(window, path, random.Random(0), pointer)
+    loop.start(NOON)
+    # Not asked, so nothing is raised, until the cat chases.
+    now = run(loop, NOON, 3)
+    loop.chase(True)
+    assert pointer.asked == 0
+    with pytest.raises(RuntimeError, match="no dot"):
+        loop.tick(now + TICK)
+    assert (loop.chasing, loop.cat.x, pointer.asked) == (True, 300, 1)
+    pointer.x = 900.0
+    loop.tick(now + 2 * TICK)
+    assert (loop.cat.x, pointer.asked) == (pytest.approx(318), 2) and window.calls[-2:] == shown(loop)
+
+
+@pytest.fixture
+def handed(monkeypatch):
+    """What each tick of a cat was handed for a pointer, by a cat that listens and then ticks as ever."""
+    heard, tick = [], Cat.tick
+
+    def listening(pet, seconds, now, pointer_x=None):
+        heard.append(pointer_x)
+        tick(pet, seconds, now, pointer_x)
+
+    monkeypatch.setattr(Cat, "tick", listening)
+    return heard
+
+
+BIG = sys.float_info.max
+BAD = ["900", b"900", (900.0, 0.0), [900.0], {"x": 900.0}, True, False, float("nan"), float("inf"), -float("inf")]
+BAD += [10**400, -(10**400), 900 + 0j, object(), Pointer(900.0)]
+each_bad = pytest.mark.parametrize("bad", BAD, ids=[f"{type(bad).__name__}{place}" for place, bad in enumerate(BAD)])
+
+
+@each_bad
+def test_an_answer_that_is_no_real_number_counts_as_none_and_the_next_tick_asks_again(path, tmp_path, handed, bad):
+    loop, window, pointer, now = chasing(path, x=bad)
+    no_dot, *_ = chasing(tmp_path / "none.json", x=None)
+    for tick in range(1, 6):
+        now = run(loop, now, 1)
+        run(no_dot, now - TICK, 1)
+        # Nothing was raised, the cat stands where it was and shows what one with no dot shows.
+        assert facts(loop) == facts(no_dot) and window.calls[-2:] == shown(loop)
+        assert (loop.chasing, loop.cat.animation, loop.cat.x, pointer.asked) == (True, "idle", 300, tick)
+    assert handed == [None] * 10
+    pointer.x = 900.0
+    run(loop, now, 1)
+    assert (loop.cat.animation, pointer.asked, handed[-1]) == ("walk", 6, 900.0) and loop.cat.x == pytest.approx(318)
+
+
+@pytest.mark.parametrize(
+    ("good", "way"),
+    [(900, 1), (900.0, 1), (0, -1), (0.0, -1), (-5, -1), (-300.5, -1), (BIG, 1), (-BIG, -1), (10**30, 1), (305.5, 0), (300, 0)],
+)
+def test_an_answer_that_is_a_real_number_reaches_the_cat_as_it_is_and_the_cat_runs(path, handed, good, way):
+    loop, window, pointer, now = chasing(path, x=good)
+    run(loop, now, 1)
+    # The very thing the pointer said: not made a float, not rounded, not brought inside the ground.
+    assert len(handed) == 1 and handed[0] is good
+    assert loop.cat.x == pytest.approx(300 + way * 18) and loop.cat.animation == ("walk" if way else "idle")
+
+
+def test_none_from_the_pointer_stays_none(path, handed):
+    loop, window, pointer, now = chasing(path, x=None)
+    run(loop, now, 3)
+    assert handed == [None] * 3 and pointer.asked == 3
+
+
+def test_a_bad_answer_is_forgotten_at_once_and_so_is_a_good_one(path, handed):
+    loop, window, pointer, now = chasing(path)
+    xs = []
+    for answer in (900.0, "lost", 900.0, float("nan"), None, 100.0, True, 100.0):
+        pointer.x = answer
+        now = run(loop, now, 1)
+        xs.append(loop.cat.x)
+    # It stands on each tick with no real number, and not on the way to the last one it was told.
+    assert xs == pytest.approx([318, 318, 336, 336, 336, 318, 318, 300])
+    assert handed == [900.0, None, 900.0, None, None, 100.0, None, 100.0] and pointer.asked == 8
+
+
+@pytest.mark.parametrize("error", [ValueError("lost"), TypeError("lost"), OverflowError("lost"), OSError("lost")])
+def test_an_error_out_of_the_pointer_still_comes_out_of_the_tick_whatever_it_is(path, handed, error):
+    store.save(path, RESTED_TAMA, NOON)
+    loop = Loop(FakeWindow(), path, random.Random(0), Faulty(error))
+    loop.start(NOON)
+    loop.chase(True)
+    with pytest.raises(type(error), match="lost"):
+        loop.tick(NOON + TICK)
+    # Raised before the cat was reached: it was not ticked at all.
+    assert handed == [] and (loop.chasing, loop.cat.x) == (True, 300)
+
+
+def test_a_pointer_with_a_bad_answer_is_not_asked_in_a_tick_without_a_chase(path, handed):
+    loop, window, pointer = pointed(path, RESTED_TAMA, x="lost")
+    now = run(loop, NOON, 20)
+    assert pointer.asked == 0
+    loop.chase(True)
+    now = run(loop, now, 1)
+    loop.chase(False)
+    run(loop, now, 20)
+    assert pointer.asked == 1 and handed == [None] * 41
+
+
+def test_a_bad_answer_through_all_of_the_minute_raises_nothing_and_the_cat_wins_where_it_stood(path):
+    loop, window, pointer, now = chasing(path, x=float("nan"))
+    now = run(loop, now, 119, 5 * TICK)
+    assert (loop.chasing, loop.cat.x, pointer.asked) == (True, 300, 119)
+    run(loop, now, 1, 5 * TICK)
+    assert (loop.chasing, loop.cat.animation, loop.cat.x, pointer.asked) == (False, "land", 300, 120)

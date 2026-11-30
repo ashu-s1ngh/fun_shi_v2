@@ -1,6 +1,7 @@
 import ast
 import contextlib
 import ctypes
+import functools
 import importlib
 import json
 import os
@@ -20,6 +21,7 @@ from deskcat.sprites import ORANGE_TABBY, SIZE, to_rgba
 from deskcat.windows import startup
 
 from .conftest import PROJECT_ROOT
+from .test_windows_dot import add_dot_fakes
 from .test_windows_menu import AS_MADE, add_menu_fakes, ticks
 from .test_windows_window import (
     KEY,
@@ -36,6 +38,7 @@ from .test_windows_window import (
 SOURCE = PROJECT_ROOT / "deskcat" / "windows" / "app.py"
 MODULE = "deskcat.windows.app"
 MENU_MODULE = "deskcat.windows.menu"
+DOT_MODULE = "deskcat.windows.dot"
 REAL_SAVE = store.DEFAULT_PATH
 NOON = datetime(2026, 11, 28, 12, 0, 0)
 # Only a Windows Python has it; anywhere else the tests make one up.
@@ -148,13 +151,13 @@ def fake_switch():
 
 @contextlib.contextmanager
 def loaded_app():
-    """deskcat.windows.app, and the window and the menu under it, bound to a
-    fake tkinter with a main loop, menus and name windows; all of it is gone
-    afterwards. Its LoginSwitch is a fake one, and the one it had is kept as
-    `real_switch`."""
-    before = {name: sys.modules.pop(name, None) for name in (MODULE, MENU_MODULE)}
+    """deskcat.windows.app, and the window, the menu and the dot under it,
+    bound to a fake tkinter with a main loop, menus, name windows and what
+    the dot is made of; all of it is gone afterwards. Its LoginSwitch is a
+    fake one, and the one it had is kept as `real_switch`."""
+    before = {name: sys.modules.pop(name, None) for name in (MODULE, MENU_MODULE, DOT_MODULE)}
     with loaded_window() as window:
-        add_main_loop(add_menu_fakes(window.tkinter))
+        add_main_loop(add_menu_fakes(add_dot_fakes(window.tkinter)))
         try:
             module = importlib.import_module(MODULE)
             # Here, so that it holds for every test there is and will be: no
@@ -202,8 +205,9 @@ def loops(win, monkeypatch):
     class FakeLoop:
         made, fails, does, wanted, screen_error = [], {}, {}, 10, None
 
-        def __init__(self, window, path, rng):
-            self.window, self.path, self.rng, self.calls = window, path, rng, []
+        # Four things, each by its place and none by a name: what the real loop is made with.
+        def __init__(self, window, path, rng, pointer, /):
+            self.window, self.path, self.rng, self.pointer, self.calls = window, path, rng, pointer, []
             self.cat = object()
             self.made.append(self)
 
@@ -364,16 +368,48 @@ def test_everything_is_ready_when_the_main_loop_starts_and_gone_when_it_ends(win
     assert win.tkinter.waiting == {}
 
 
-def test_the_loop_gets_the_window_the_save_path_and_its_own_random_numbers(win, loops, tmp_path):
+def test_the_loop_gets_the_window_the_save_path_its_own_random_numbers_and_the_windows_pointer(win, loops, tmp_path):
     run(win)
     win.tkinter.destroyed = False  # a second start, as in a new process
     run(win, path=tmp_path / "elsewhere.json")
     first, second = loops.made
     assert first.path == store.DEFAULT_PATH != REAL_SAVE and second.path == tmp_path / "elsewhere.json"
     assert isinstance(first.window, win.CatWindow) and type(first.rng) is random.Random
+    # Fourth, where the dot is for the cat: window.py's pointer_x over the very window the loop got, and nothing more.
+    assert win.pointer_x is sys.modules["deskcat.windows.window"].pointer_x
+    for loop in (first, second):
+        assert type(loop.pointer) is functools.partial and loop.pointer.func is win.pointer_x
+        assert len(loop.pointer.args) == 1 and loop.pointer.args[0] is loop.window and loop.pointer.keywords == {}
+    assert first.window is not second.window
     # Started with the clock's time, and saved when the main loop is over.
     assert first.calls == [("start", NOON), ("rate",), ("quit", NOON)]
     assert win.run.__defaults__ == (None, datetime.now)
+
+
+def test_the_pointer_the_loop_is_handed_asks_the_apps_own_window_and_says_the_dots_x_for_the_cat(win, loops):
+    def during():
+        pointer, tk = loops.made[0].pointer, win.tkinter
+        assert "Tk.winfo_pointerxy" not in names_in(win)  # not called at once, to hand in its answer
+        tk.tk.pointer = (300, 500)
+        before = len(tk.log)
+        assert pointer() == 300 - SIDE / 2 == 268  # called with nothing: the pointer's x less half the window's side
+        assert tk.log[before:] == [("Tk.winfo_pointerxy", (), {})]  # the one root there is: the window's
+        tk.tk.pointer = (0, 0)
+        assert pointer() == -32  # asked anew each time, nothing kept
+        tk.tk.pointer = (-1, -1)
+        assert pointer() is None
+
+    run(win, during)
+
+
+def test_the_real_loop_the_app_makes_can_chase_and_asks_no_pointer_while_no_cat_chases(win, real):
+    def during():
+        assert real.loop.can_chase is True and real.loop.chasing is False
+        win.tkinter.wait(3000)  # a cat that sleeps is ticked too, once a second
+        assert len(real.ticks) > 1 and real.loop.chasing is False
+        assert "Tk.winfo_pointerxy" not in names_in(win)
+
+    run(win, during)
 
 
 def test_one_timer_tick_moves_the_window_and_updates_the_frame(win, real):
@@ -1337,6 +1373,98 @@ def test_the_real_lock_question_is_the_one_asked_and_says_no_where_there_is_no_s
 
     assert win.screen_is_locked is deskcat.windows.fullscreen.screen_is_locked
     assert win.screen_is_locked() is False  # the fake Windows of these tests has only user32
+
+
+# All that is asked of Tk for a dot as it is made, in order: see tests/test_windows_dot.py.
+DOT_AS_MADE = [
+    "Toplevel",
+    "Toplevel.withdraw",
+    "Toplevel.overrideredirect",
+    "Toplevel.attributes",
+    "Toplevel.attributes",
+    "Toplevel.configure",
+    "Toplevel.geometry",
+    "Canvas",
+    "Canvas.pack",
+    "Canvas.create_oval",
+]
+
+
+def of_the_dot(names):
+    return [name for name in names if name.startswith(("Toplevel", "Canvas"))]
+
+
+def test_the_app_makes_one_dot_on_its_own_root_off_the_screen_before_the_loop_is_made(win, real, monkeypatch):
+    make, seen = win.Loop, []
+
+    def loop(window, *rest):
+        seen.append((names_in(win), window))  # what was asked of Tk by the time the loop is made
+        return make(window, *rest)
+
+    monkeypatch.setattr(win, "Loop", loop)
+    assert run(win) == 0
+    ((before_the_loop, window),) = seen
+    assert of_the_dot(before_the_loop) == DOT_AS_MADE and DOT_AS_MADE[1] == "Toplevel.withdraw"
+    # One, and on the one root there is: the cat's window's. No second Tk is made for it.
+    assert said(win, "Toplevel") == [((win.tkinter.tk,), {})] and names_in(win).count("Tk") == 1
+    assert win.tk_root(window) is win.tkinter.tk
+    # After the cat's window is whole and before it is shown: the loop's start shows it.
+    assert "Tk.deiconify" not in before_the_loop and before_the_loop.index("Toplevel") > before_the_loop.index("Tk")
+
+
+def test_the_dot_is_never_shown_started_or_moved_through_a_whole_run(win, real, screen, saves, tmp_path):
+    def during():
+        tk = win.tkinter
+        tk.wait(2500)  # ticks, and two looks at the work area
+        screen.full = True
+        tk.wait(2000)  # a cat that is away
+        assert hidden_and_shown(win) == (1, 1)
+        screen.full = False
+        tk.wait(2000)  # and back
+        assert hidden_and_shown(win) == (1, 2) and len(real.ticks) > 30
+
+    assert run(win, during, path=tmp_path / "state.json") == 0
+    names = names_in(win)
+    assert names[-2:] == ["store.save", "Tk.destroy"]
+    # Nothing was asked of the dot after it was made, at the end either: the root takes it along.
+    assert of_the_dot(names) == DOT_AS_MADE
+    # Said by name too: what the next steps will add is not here yet.
+    assert not {"Toplevel.deiconify", "Toplevel.after", "Toplevel.after_cancel", "Toplevel.winfo_pointerxy"} & set(names)
+    assert said(win, "Toplevel.geometry") == [(("14x14",), {})]  # its size, and never a place
+
+
+@pytest.mark.parametrize("what", ["the cat's window", "the dot"])
+def test_an_error_out_of_making_the_dot_comes_out_as_one_out_of_making_the_window_does(
+    win, loops, locks, monkeypatch, tmp_path, what
+):
+    def refused(*ignored, **options):
+        raise win.tkinter.TclError("no display")
+
+    if what == "the dot":
+        monkeypatch.setattr(win.tkinter, "Toplevel", refused)
+    else:
+        monkeypatch.setattr(win, "CatWindow", refused)
+    with pytest.raises(win.tkinter.TclError, match="no display"):
+        win.run(path=tmp_path / "state.json", clock=lambda: NOON)
+    # No loop was made: nothing was started, so nothing is saved.
+    names = names_in(win)
+    assert loops.made == [] and "store.save" not in names and not (tmp_path / "state.json").exists()
+    assert not {"Tk.mainloop", "Tk.deiconify", "Tk.after", "Tk.protocol", "Tk.quit"} & set(names) and win.handlers == {}
+    # And the lock is let go, last of all.
+    (lock,) = locks
+    assert lock.closed and names[-1] == "lock.close" and lock.closed_at_delete == [True]
+    assert not (tmp_path / "cat.lock").exists()
+
+
+def test_the_dot_the_app_makes_is_the_real_one_and_no_other_test_sees_it_afterwards():
+    with loaded_app() as module:
+        dot = sys.modules[DOT_MODULE]
+        assert module.Dot is dot.Dot and dot.Dot.__module__ == DOT_MODULE
+        assert dot.__file__ == str(PROJECT_ROOT / "deskcat" / "windows" / "dot.py")
+        # Bound to the same fake as the window and the menu, which has what a dot is made of.
+        assert dot.tkinter is sys.modules["tkinter"] is sys.modules["deskcat.windows.window"].tkinter
+        assert dot.tkinter.Toplevel and dot.tkinter.Canvas
+    assert DOT_MODULE not in sys.modules and not hasattr(deskcat.windows, "dot")
 
 
 def asked(win):

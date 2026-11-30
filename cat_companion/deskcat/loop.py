@@ -7,6 +7,7 @@ and time, handed in: nothing here reads the clock.
 """
 
 import random
+import sys
 from datetime import timedelta
 
 from deskcat import store
@@ -41,15 +42,44 @@ def _rolled(rng):
     return Personality.roll(random.Random(twin.getrandbits(64)))
 
 
+def _place(answer):
+    """What the pointer said, for the cat: a real number as it is, and None
+    for anything else.
+
+    A real number is what the cat takes for one, by the rule of its own in
+    Cat._run_toward: an int or a float and no bool, not nan, not infinite and
+    no whole number beyond a float. So nothing that passes here is refused
+    there, inside a tick.
+    """
+    is_number = isinstance(answer, (int, float)) and not isinstance(answer, bool)
+    if is_number and -sys.float_info.max <= answer <= sys.float_info.max:
+        return answer
+    return None
+
+
 class Loop:
     """`window` is anything with show(), show_frame(rgba), move_to(x, y) and
     bounds() -> (left, right, top). A loop runs once: before start() and after
-    quit() every call does nothing, and so does a second start() or quit()."""
+    quit() every call does nothing, and so does a second start() or quit().
 
-    def __init__(self, window, path, rng):
+    `pointer` is for the laser dot, and a loop made without one cannot chase.
+    It is something to call with nothing that says where the dot is, as an x
+    for the cat (the place of the cat's left corner when it stands at the
+    dot), or None when it cannot say. It is called once in each tick in which
+    the cat is chasing as the tick begins, and nowhere else. An answer that
+    is no real number counts as None: the cat stands for that tick.
+    chase(on) sends the cat after the dot and stops it, for a loop that has
+    one."""
+
+    def __init__(self, window, path, rng, pointer=None):
+        # Refused here, where it is handed in, and not on the first tick of a
+        # chase.
+        if pointer is not None and not callable(pointer):
+            raise ValueError(f"pointer must be something to call or None, not {pointer!r}")
         self._window = window
         self._path = path
         self._rng = rng
+        self._pointer = pointer
         self._cat = None
         self._running = False
         self._save_error = None
@@ -71,6 +101,19 @@ class Loop:
         event: a poke or a pick-up wakes the cat between two ticks."""
         asleep = self._cat is not None and self._cat.asleep
         return ASLEEP_RATE if asleep else AWAKE_RATE
+
+    @property
+    def can_chase(self):
+        """Whether the loop was handed a pointer. Also before start() and after
+        quit(): the menu is made round a loop that has not started."""
+        return self._pointer is not None
+
+    @property
+    def chasing(self):
+        """Whether the cat is in a chase now; False before start() and after
+        quit(). Asked of the cat each time and not kept here: a chase ends by
+        itself, and by a hand, between two ticks."""
+        return self._running and self._cat.chasing
 
     @property
     def save_error(self):
@@ -108,7 +151,11 @@ class Loop:
         self._window.show()
 
     def tick(self, now):
-        """Let the time since the last tick pass, then show the cat."""
+        """Let the time since the last tick pass, then show the cat. A cat
+        that chases is told where the dot is: what the pointer says, as it is
+        when that is a real number or None. Anything else it says counts as
+        None and raises nothing; the next tick asks again. An error out of
+        the pointer is not caught."""
         if not self._running:
             return
         seconds = (now - self._ticked).total_seconds()
@@ -120,8 +167,14 @@ class Loop:
             # the system slows down gives a slow cat and not a frozen one.
             self._cat.catch_up(seconds)
             seconds = 1 / self.rate
+        # Asked once, and only for a cat that is chasing as the tick begins,
+        # also when its minute ends in this very tick: that is the brain's to
+        # find out. A loop without a pointer has nothing to ask.
+        answer = self._pointer() if self._pointer is not None and self._cat.chasing else None
+        # Judged here, before the cat: a wrong answer is the screen's doing
+        # and must not end the cat in the middle of a tick.
         # No time or time going backwards is ignored by the cat itself.
-        self._cat.tick(seconds, now)
+        self._cat.tick(seconds, now, _place(answer))
         self.refresh()
         self._saved = min(self._saved, now)
         if now - self._saved >= timedelta(seconds=SAVE_SECONDS):
@@ -145,6 +198,27 @@ class Loop:
             self._screen_error = error
             return
         self._screen_error = None
+        self.refresh()
+
+    def chase(self, on):
+        """Send the cat after the dot when `on` is true, stop it when not, and
+        show it at once. A loop without a pointer does nothing: a cat that
+        cannot be told where the dot is, is not sent after it.
+
+        What the cat itself ignores stays ignored: a busy cat is not sent, a
+        chase that runs is not begun again and a cat that does not chase is
+        not stopped. It is drawn anew all the same, and a window that cannot
+        be drawn to raises here, as it does out of refresh(). Ask the rate
+        again after it: a cat that slept is awake.
+        """
+        if not self._running or self._pointer is None:
+            return
+        if on:
+            self._cat.chase()
+        else:
+            self._cat.stop_chase()
+        # At once and not on the next tick, which for a cat that slept is a
+        # second away.
         self.refresh()
 
     def rename(self, name, now):

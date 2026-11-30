@@ -227,7 +227,7 @@ def pointer(window):
     those: this is to run inside the tick, where an error ends the cat.
 
     A function and not a method of the window, for the reason tk_root is
-    one. Nothing calls it yet, and it has not run on a Windows PC.
+    one. Only pointer_x() calls it yet, and it has not run on a Windows PC.
     """
     try:
         ground = _work_area().bottom
@@ -240,3 +240,27 @@ def pointer(window):
     if (x, y) == (-1, -1):
         return None
     return (x, ground - y)
+
+
+def pointer_x(window):
+    """Where the dot is, as an x for the cat: the place of the cat's left
+    corner when it stands at the dot. For the loop, which takes something to
+    call with nothing that says this.
+
+    pointer() is asked once, and half the side of the cat's window is taken
+    off the pointer's x: the cat's x is its left corner, so a cat that
+    stands there has its middle under the dot. How high the pointer is, is
+    dropped: the cat runs along the ground.
+
+    Not rounded and not brought inside the ground: the cat does both itself.
+
+    None whenever pointer() says None, and it raises for nothing that
+    pointer() does not raise for: this is to run inside the tick.
+
+    A function and not a method of the window, for the reason tk_root is
+    one. Nothing calls it yet, and it has not run on a Windows PC.
+    """
+    place = pointer(window)
+    if place is None:
+        return None
+    return place[0] - window._side / 2
