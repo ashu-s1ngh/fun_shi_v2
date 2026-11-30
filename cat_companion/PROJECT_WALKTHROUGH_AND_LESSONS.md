@@ -44,7 +44,7 @@ deskcat/            plain Python, no system imports, fully tested
   store.py          save and restore as JSON
   loop.py           restore, tick, push to "a window", save (no system code)
   hand.py           drag or click, worked out from pointer positions (no system code)
-  menu.py           what the menu holds and what each entry does (no system code)
+  menu.py           what the menu holds and what each entry does; an entry can carry a tick, and "Start at login" is one, shown and turned, when a switch is handed in (no system code)
   driver.py         what the system calls: timer tick, mouse, menu choice, quit (no system code)
   __main__.py       launcher: python -m deskcat, picks the layer by system
   macos/            the only place that imports AppKit
@@ -56,8 +56,9 @@ deskcat/            plain Python, no system imports, fully tested
     __init__.py
     window.py       borderless topmost window with a see-through key colour
     app.py          the Tk main loop; makes the timer for driver.py, wires in mouse, menu and name window
-    menu.py         right-click menu, the name window
+    menu.py         right-click menu (a switch is drawn with its tick), the name window
     fullscreen.py   asks Windows whether an app has the whole screen or the screen is locked; app.py sends the cat away on a yes
+    startup.py      asks Windows whether it starts the cat at login, switches that on and off (the user's Run key), and builds the command for it; nothing calls it yet
 ```
 
 Only `deskcat/__init__.py`, `deskcat/sprites.py` (all v1 art: 22 frames in 7
@@ -120,7 +121,7 @@ seconds for the cat's lock file: when it is seen the launcher says "The
 cat is on the desktop." and closes by itself after about five seconds,
 otherwise it shows the last 15 lines of `data\cat.log`, says "The cat
 could not start." and waits for a key. A cat
-started by hand while one is there says so and ends. A second double-click while a cat is running
+started by hand while one is there says so and ends. `start_cat.pyw` next to it is not for the hand: Windows runs it at login once "Start at login" is on (section 63; not wired yet). A second double-click while a cat is running
 says "The cat is already on the desktop." and asks: S and Enter tells the
 cat to go (it saves and ends within about a second), Enter alone leaves it
 there. After S the launcher waits up to about ten seconds and says "The
@@ -1675,3 +1676,270 @@ Lessons:
 Known and left: nothing uses the pace yet. F4b has never run on
 Windows; a cat held while the screen is locked may stay held (W3k
 lines 32 and 33).
+
+## 60. The rule for a tired cat's pace; "does the cat start at login?" (items E1b and S1a, 2026-11-30)
+
+Round 39, one item for each agent. The owner named E1b and S1; both
+were a little too big and were cut before they went out, and each
+agent took the first part.
+
+| Item | What it holds | Where |
+|---|---|---|
+| E1b | `Cat.pace_at(energy)`: 1.0 from `Cat.RESTED_PACE_FROM` (50) up, `Cat.SLOWEST_PACE` (0.6) at `Brain.TIRED` (20) and below, a straight line between; what is not a real number is refused | `deskcat/cat.py`, `tests/test_cat.py` |
+| S1a | `starts_at_login()`: True when the user's Run key holds a text value `DeskCat` that is not empty; False when it cannot tell; never raises. `RUN_KEY` and `VALUE_NAME` are the module's two names | `deskcat/windows/startup.py`, `tests/test_windows_startup.py` |
+
+Decisions and why:
+
+- E1b is the rule alone. A try before it went out (the hand-over put
+  into `cat.py`, the suite run, the file put back) showed that
+  handing the pace to the walk moves three tests in
+  `tests/test_loop.py`, whose cat has energy 40. That is E1c, with
+  the three named in the checklist.
+- The rule lives on the cat: it is the one place that knows both the
+  energy and the brain's `TIRED`.
+- Windows is told to start the cat through one text value, `DeskCat`,
+  under the user's own Run key in the registry, with Python's own
+  `winreg`. Chosen over a shortcut in the Startup folder (no way in
+  Python itself to write one, and a file outside the cat's folder)
+  and over the Task Scheduler (a second program, more to get wrong):
+  one value, this user only, no administrator rights, and Windows
+  shows it under "Startup apps". Written from what is known of
+  Windows; nothing was looked up, and none of it has run on a PC.
+- The question opens the key for reading only, so asking can change
+  nothing, and `winreg` is loaded inside the function, so the module
+  loads on any system. A switch that cannot tell stands at off.
+- S1 is six items (S1a to S1f in the checklist): the question, the
+  switch on, the command, the switch off, the menu entry with its
+  tick, the wiring with the lines for W3k.
+
+Lessons:
+
+- A named item is looked at for its size before it goes out, also
+  when the owner named it: both of this round's were two things or
+  more.
+- The try for moved tests costs a minute and names the files of the
+  next item exactly; without it E1b would have gone out with a third
+  file nobody had named.
+
+Known and left: nothing uses `pace_at` or `starts_at_login` yet. When
+the cat is switched off in Task Manager, Windows may leave the value
+in place and the question would still say yes; to be seen on a PC
+(goes into W3k with S1f).
+
+## 61. A tired cat walks slower; "start at login" can be switched on (items E1c and S1b, 2026-11-30)
+
+Round 40, one item for each agent, the two the owner named.
+
+| Item | What it holds | Where |
+|---|---|---|
+| E1c | `Cat._think` hands `self.pace_at(self._energy.value)` to `walk_toward`, on every tick | `deskcat/cat.py`, `tests/test_cat.py`, three tests in `tests/test_loop.py` |
+| S1b | `start_at_login(command)`: looks at the command, then writes it as the text value `DeskCat` under the user's Run key; True when written, False when Windows refuses or is not there; `ValueError` for a bad command | `deskcat/windows/startup.py`, `tests/test_windows_startup.py` |
+
+Decisions and why:
+
+- The pace is read on every tick, from the energy of that tick: the
+  energy falls first, the walk comes after. A cat that tires on its
+  way slows on its way; there is no "pace of this walk" to keep.
+- The three tests of the loop that moved keep their cat (energy 40)
+  and expect each distance times `Cat.pace_at(loop.cat.energy)`.
+  They are tests of the loop's time; giving them a rested cat would
+  have hidden that the loop now carries a slower cat too.
+- The switch writes with `CreateKeyEx` and the right `KEY_SET_VALUE`
+  alone: it opens the Run key or makes it, and can do nothing there
+  but set a value.
+- The command is looked at before Windows is touched: text, not
+  blank, no control character, at most 260 characters. Windows runs
+  that text at every login, so it is the one place where the cat
+  writes something that is run later, and only what the cat built
+  goes in. A bad one is the cat's own mistake and raises; a refusal
+  by Windows is not, and gives False.
+
+Lessons:
+
+- The try right before the item went out named the same three tests
+  as the round before, so the item went out with its files exact
+  and no question came back.
+- An agent's note can show what a rule means in practice: a cat
+  below 20 never starts a walk (its brain has only sleep), so the
+  slowest pace is seen only in a cat that tires on its way. The
+  rule's floor is a floor for the end of a walk, not a walk of its
+  own.
+- Two agents in one suite: a run in the middle can show the other's
+  half-made tests failing. Both were told so beforehand and neither
+  stopped for it.
+
+Known and left: `start_at_login` and `starts_at_login` are called by
+nothing. The 260 and the fake `winreg` are from memory, not from a
+PC. Next for the switch: the command (S1c), off (S1d), the menu
+entry (S1e), the wiring (S1f).
+
+## 62. The command for the login; a menu entry can carry a tick (items S1c and S1e, 2026-11-30)
+
+Round 41, one item for each agent, the two the owner named.
+
+| Item | What it holds | Where |
+|---|---|---|
+| S1c | `login_command(folder=None)`: the text `"<folder>\.venv\Scripts\pythonw.exe" "<folder>\start_cat.pyw"`, or None where no good one can be built; `LOGIN_SCRIPT`; `_own_folder()` | `deskcat/windows/startup.py`, `tests/test_windows_startup.py` |
+| S1e | `Entry.checked`, the fourth field: None is an entry with no tick, True and False a switch that is on or off | `deskcat/menu.py`, `tests/test_menu.py` |
+
+Decisions and why:
+
+- The cat's own Python without a console, and a script named with
+  its whole path. `run_cat.bat` would show its window for seconds at
+  every login; `-m deskcat` would not find the cat, because Windows
+  does not start a Run command in the cat's folder. The launcher can
+  be passed by: the cat refuses to be a second cat by its own lock,
+  and finds its save file from its own place.
+- The script, `start_cat.pyw`, is an item of its own (S1g). The
+  command names a file that is not there yet; nothing calls the
+  command yet either.
+- Only the text is built: nothing on the disk is looked at, so the
+  function can be tested whole on a Mac. `PureWindowsPath` gives the
+  text a PC would give.
+- None, not an error, where no command can be built: the folder is
+  where the user put the cat, not a mistake in the code. The menu
+  entry will be greyed out for it (S1f).
+- The tick is a third state, not a second flag: None, True, False.
+  One field says both "is this a switch?" and "which way?", and
+  every entry that exists stays as it is.
+
+Lessons:
+
+- A test asked for in the item could not exist: "the longest folder
+  gives exactly 260". The folder is in the text twice, so the length
+  is always odd. The agent said so and tested the true edge (259
+  taken, 261 refused). Numbers in an item are worth a moment's sum
+  before they go out.
+- `checked=False` and None are both "not ticked" to an `if`. Where a
+  third state is added to a yes or no, the reader must ask `is
+  None`; written into the item that will read it (S1i).
+
+Known and left: nothing calls `login_command`; `start_cat.pyw` does
+not exist; a `%` in the folder's name and a mapped drive are to be
+seen on a PC (into W3k with S1f).
+
+## 63. The script the login runs; the menu holds "Start at login" (items S1g and S1h, 2026-11-30)
+
+Round 42, one item for each agent, the two the owner named.
+
+| Item | What it holds | Where |
+|---|---|---|
+| S1g | `start_cat.pyw`: its own folder first on Python's path, then, as the main program only, `sys.exit(main())` with the cat's own `main` | `start_cat.pyw`, `tests/test_start_script.py` |
+| S1h | `Menu(loop, ask_name, end, login=None)`: with a switch, `entries` gives `Entry("login", "Start at login", enabled, checked)` before Quit, from `login.available()` and `login.starts()`, asked on every read | `deskcat/menu.py`, `tests/test_menu.py` |
+
+Decisions and why:
+
+- The script sets no temp folder. `run_cat.bat` sets one for pip;
+  the cat makes no temp file, so there is nothing to point
+  anywhere.
+- The script's name is held to `startup.LOGIN_SCRIPT` and its place
+  to `startup._own_folder()` by a test: the command and the file
+  cannot be renamed apart.
+- The switch reaches the menu as one thing with two questions,
+  `starts()` and `available()`. The logic knows nothing of a
+  registry; the Windows layer will make the thing from its three
+  functions (S1f). A menu given none is the menu as it was, which
+  is how macOS stays untouched.
+- Both answers are asked on every read and made plain yes or no.
+  The user can switch the cat off in Task Manager; a tick that was
+  remembered would lie.
+- S1h shows the switch and S1j will turn it. An entry that is
+  shown and does nothing is safe in between, because no window
+  layer hands a switch in yet.
+
+Lessons:
+
+- A mutation that passes is a test that is missing. The agent's
+  own extra check (the script setting `TMP`) passed, so it wrote
+  the test and saw it fail. The item had said "sets no temp
+  folder" in words only.
+- Reading what an agent "noticed, not changed" pays: `choose`
+  reads the entries for every key, so a switch that raised would
+  stop Quit. Nothing raises today; it became item S1k before the
+  switch is wired, not after.
+
+Known and left: no window layer hands the menu a switch, so the
+entry is seen nowhere yet. Choosing it does nothing (S1j). Quit
+asks the switch on its way (S1k).
+
+## 64. "Start at login" can be switched off; Quit does not wait on the switch (items S1d and S1k, 2026-11-30)
+
+Round 43, one item for each agent, the two the owner named.
+
+| Item | What it holds | Where |
+|---|---|---|
+| S1d | `stop_at_login()`: deletes the value `DeskCat` from the user's Run key; True when it is not there afterwards, False when Windows refuses or is not there; never raises | `deskcat/windows/startup.py`, `tests/test_windows_startup.py` |
+| S1k | `Menu.choose`: with a switch, every key but "login" is looked up in `ENTRIES`, so the switch is asked only for its own entry | `deskcat/menu.py`, `tests/test_menu.py` |
+
+Decisions and why:
+
+- Off is the value gone. The key is opened, never made: switching
+  off leaves nothing behind that was not there. A value or a key
+  that is missing is a yes: off is off, however it came about.
+- `FileNotFoundError` is caught before `OSError`, which it is one
+  of; the other way round "nothing to delete" would read as "Windows
+  refused".
+- Quit, Sleep and Name do not ask the switch. A switch that raised
+  would otherwise have stopped Quit, and a cat that cannot be put
+  away is the worst fault a desktop pet can have.
+- The look-up has two ways, not one. Looking every key up in
+  `ENTRIES` would have moved a test that exists (a menu with
+  entries of its own in place); a menu without a switch therefore
+  reads `entries` as it always did.
+
+Lessons:
+
+- Two tries before one item: the wide change failed three cases,
+  the narrow one none. The try is cheap enough to do for each way
+  that is being weighed, and the item then says which and why.
+- Things written from memory are marked as such where they are
+  built and collected for the owner's look: the 260, the right
+  that deletes a value, what Task Manager keeps.
+
+Known and left: nothing calls the four functions of `startup.py`.
+The menu's entry is shown by no window layer and does nothing when
+chosen (S1j). Then the Windows menu draws the tick (S1i) and the
+app hands the switch in (S1f).
+
+## 65. The Windows menu draws the tick; a choice turns the switch (items S1i and S1j, 2026-11-30)
+
+Round 44, one item for each agent, the two the owner named.
+
+| Item | What it holds | Where |
+|---|---|---|
+| S1i | `CatMenu.fill`: an entry whose `checked` is not None is added with `add_checkbutton` and a `tkinter.BooleanVar` on the root; the variables are kept in `CatMenu.ticks` until the next fill | `deskcat/windows/menu.py`, `tests/test_windows_menu.py` |
+| S1j | `Menu.choose("login", clock)`: `login.set(not entry.checked)`; not when greyed out; also before the cat has started; nothing saved, nothing refreshed | `deskcat/menu.py`, `tests/test_menu.py` |
+
+A switch, as the menu knows it, is now three things: `starts()`,
+`available()`, `set(on)`.
+
+Decisions and why:
+
+- Tk's own checkbutton item, so the tick is the one Windows draws.
+  Its tick comes from a variable, and Tk keeps only the variable's
+  name: the Python object must be held by the menu or the tick is
+  gone. Hence `ticks`.
+- Tk turns the variable over at the click by itself. Nothing is
+  done about it: the menu is shut by then, and every opening fills
+  it again from the entries. So the tick is never what Tk guessed
+  but what the switch says.
+- The choice asks for the other way of what the entry was just
+  read with, and does not look at the answer. If the turn did not
+  work, the next opening shows the switch where it still stands;
+  there is no second place that could disagree.
+- The switch turns before the cat has started too. It asks nothing
+  of the cat and saves nothing: where the cat starts is Windows'
+  to remember, not the save file's.
+
+Lessons:
+
+- A fake can be made to feel what the real thing does: the fake
+  menu holds its variables weakly, so "the variables are not kept"
+  fails in a test as it would fail on a screen.
+- A test that says "nothing yet" is a note to the next item. S1h's
+  was found by the try, named in S1j and rewritten in place; its
+  two cases that stayed true (greyed out) stayed tested.
+
+Known and left: the app hands the menu no switch, so none of this
+is seen yet (S1f). On a PC: whether a greyed-out switch shows its
+tick, and whether the tick's place moves the other titles.

@@ -119,6 +119,8 @@ the cat does and how it looks; the cat cannot die, get sick or run away.
 | Happiness | ignored for hours | petted, played with | sulks, turns its back |
 
 - **[v1]** Energy only, driving the sleep and wake cycle.
+- "Walks slower" was built on 2026-11-30 (checklist items E1a to E1c): the
+  full walk from energy 50 up, falling evenly to 0.6 of it at energy 20.
 - Mood shows through pose and emote bubble, never through pop-ups.
 - Time away never punishes: while the app is closed the cat counts as resting,
   so energy rises, and fullness and happiness stop falling at a mild low (30)

@@ -182,3 +182,229 @@ def test_before_the_loop_has_started_only_quit_does_anything(path):
     for entry in ENTRIES:
         menu.choose(entry.key, Clock())
     assert layer.calls == ["end"] and window.calls == [] and not path.exists()
+
+
+@pytest.mark.parametrize("entry", [Entry("a", "A"), Entry("a", "A", True), Entry("a", "A", enabled=False)])
+def test_an_entry_made_as_before_has_no_tick(entry):
+    assert entry.checked is None and len(entry) == 4
+
+
+def test_a_switch_keeps_how_it_stands_and_on_off_and_no_tick_are_three_things():
+    on, off, plain = Entry("a", "A", checked=True), Entry("a", "A", checked=False), Entry("a", "A")
+    assert (on.checked, off.checked, plain.checked) == (True, False, None)
+    assert off.checked is not None and off != plain and on != off
+    assert on.enabled and off.enabled
+
+
+def test_the_tick_is_the_fourth_value_so_entries_made_by_place_mean_what_they_meant():
+    assert Entry._fields == ("key", "title", "enabled", "checked")
+    grey = Entry("a", "A", False)
+    assert grey.enabled is False and grey.checked is None
+    assert Entry("a", "A", True, False) == Entry("a", "A", enabled=True, checked=False)
+
+
+def test_no_entry_of_the_menu_has_a_tick_yet(path):
+    for entry in ENTRIES + tuple(opened(path)[0].entries):
+        assert entry.checked is None
+
+
+@pytest.mark.parametrize("checked", [True, False])
+def test_a_switch_that_cannot_be_reached_still_shows_how_it_stands(checked):
+    entry = Entry("a", "A", enabled=False, checked=checked)
+    assert entry.enabled is False and entry.checked is checked
+
+
+class Switch:
+    """What a window layer hands in for "Start at login": the two answers it
+    gives, or the error it raises instead, and what it was asked. A turn
+    moves it unless it is `stuck`, and gives back `gives` or raises it;
+    `turned` holds the ways it was asked to turn."""
+
+    def __init__(self, starts=False, available=True, gives=None, stuck=False):
+        self.stands, self.reachable, self.gives, self.stuck = starts, available, gives, stuck
+        self.asked, self.turned = [], []
+
+    def starts(self):
+        self.asked.append("starts")
+        if isinstance(self.stands, Exception):
+            raise self.stands
+        return self.stands
+
+    def available(self):
+        self.asked.append("available")
+        if isinstance(self.reachable, Exception):
+            raise self.reachable
+        return self.reachable
+
+    def set(self, on):
+        self.asked.append("set")
+        self.turned.append(on)
+        if isinstance(self.gives, Exception):
+            raise self.gives
+        if not self.stuck:
+            self.stands = on
+        return self.gives
+
+
+def switched(path, switch):
+    """A menu on a running Tama that was handed this switch."""
+    loop, window = started(path, TAMA)
+    layer = Layer("Momo")
+    return Menu(loop, layer.ask_name, layer.end, switch), loop, window, layer
+
+
+def test_a_menu_without_a_switch_holds_the_entries_themselves(path):
+    loop, _ = started(path, TAMA)
+    layer = Layer()
+    for menu in (Menu(loop, layer.ask_name, layer.end), Menu(loop, layer.ask_name, layer.end, login=None)):
+        assert menu.entries is ENTRIES
+    assert len(ENTRIES) == 5 and all(entry.key != "login" for entry in ENTRIES)
+
+
+def test_a_menu_with_a_switch_holds_start_at_login_before_quit_and_the_rest_as_it_was(path):
+    entries = switched(path, Switch())[0].entries
+    *others, login, last = entries
+    assert tuple(others) == ENTRIES[:-1] and last == ENTRIES[-1] == Entry("quit", "Quit")
+    assert isinstance(login, Entry) and login[:2] == ("login", "Start at login")
+    assert isinstance(entries, tuple) and len(entries) == len(ENTRIES) + 1
+
+
+@pytest.mark.parametrize("available", [True, False])
+@pytest.mark.parametrize("starts", [True, False])
+def test_the_tick_follows_how_the_switch_stands_and_the_grey_whether_it_can_be_turned(path, starts, available):
+    login = switched(path, Switch(starts, available))[0].entries[-2]
+    assert login.checked is starts and login.enabled is available
+
+
+def test_the_switch_is_asked_again_on_every_read_and_nothing_is_remembered(path):
+    switch = Switch(starts=False, available=True)
+    menu = switched(path, switch)[0]
+    assert menu.entries[-2][2:] == (True, False)
+    assert sorted(switch.asked) == ["available", "starts"]
+    switch.stands, switch.reachable = True, False
+    assert menu.entries[-2][2:] == (False, True)
+    assert sorted(switch.asked) == ["available", "available", "starts", "starts"]
+
+
+@pytest.mark.parametrize(("answer", "plain"), [(None, False), (0, False), ("", False), (1, True), ("yes", True)])
+def test_any_answer_of_the_switch_comes_out_as_plain_true_or_false(path, answer, plain):
+    login = switched(path, Switch(answer, answer))[0].entries[-2]
+    assert login.checked is plain and login.enabled is plain
+
+
+@pytest.mark.parametrize("asked", ["starts", "available"])
+def test_an_error_from_the_switch_comes_out_of_the_entries(path, asked):
+    menu = switched(path, Switch(**{asked: OSError("no registry")}))[0]
+    with pytest.raises(OSError, match="^no registry$"):
+        menu.entries
+
+
+@pytest.mark.parametrize("available", [True, False])
+@pytest.mark.parametrize("starts", [True, False])
+def test_choosing_start_at_login_asks_for_the_other_way_once_unless_greyed_out_and_does_nothing_else(
+    path, starts, available
+):
+    switch = Switch(starts, available)
+    menu, loop, window, layer = switched(path, switch)
+    before, clock = everything(path, loop, window), Clock(NOON + TICK)
+    menu.choose("login", clock)
+    assert layer.calls == [] and clock.reads == 0 and everything(path, loop, window) == before
+    assert switch.turned == ([not starts] if available else [])
+    assert all(on is (not starts) for on in switch.turned)
+    assert sorted(switch.asked) == (["available", "set", "starts"] if available else ["available", "starts"])
+
+
+def test_a_menu_without_a_switch_has_no_start_at_login_to_choose(path):
+    menu, loop, window, layer = opened(path, "Momo")
+    before = everything(path, loop, window)
+    with pytest.raises(ValueError, match="no entry 'login'"):
+        menu.choose("login", Clock(NOON + TICK))
+    assert layer.calls == [] and everything(path, loop, window) == before
+
+
+def test_a_switch_that_raises_stops_neither_sleep_nor_the_name_nor_quit(path):
+    switch = Switch(OSError("no registry"), OSError("no registry"))
+    menu, loop, window, layer = switched(path, switch)
+    menu.choose("sleep", Clock(NOON + TICK))
+    assert loop.cat.asleep and window.calls[-2:] == shown(loop)
+    menu.choose("settings", Clock(NOON + TICK))
+    assert layer.calls == [("ask", "Tama")] and loop.name == "Momo"
+    menu.choose("quit", Clock(NOON + TICK))
+    assert layer.calls == [("ask", "Tama"), "end"] and switch.asked == []
+
+
+@pytest.mark.parametrize("key", [entry.key for entry in ENTRIES])
+def test_no_entry_but_its_own_asks_the_switch_anything(path, key):
+    switch = Switch()
+    switched(path, switch)[0].choose(key, Clock(NOON + TICK))
+    assert switch.asked == []
+
+
+@pytest.mark.parametrize("answer", [True, OSError("no registry")])
+@pytest.mark.parametrize("key", ["feed", "play"])
+def test_feed_and_play_stay_greyed_out_beside_a_switch_whatever_it_answers(path, key, answer):
+    switch = Switch(answer, answer)
+    menu, loop, window, layer = switched(path, switch)
+    before = everything(path, loop, window)
+    menu.choose(key, Clock(NOON + TICK))
+    assert layer.calls == [] and switch.asked == [] and everything(path, loop, window) == before
+
+
+@pytest.mark.parametrize("key", ["nap", "Login", "", None])
+def test_a_key_that_no_entry_has_raises_beside_a_switch_too_and_does_not_ask_it(path, key):
+    switch = Switch(OSError("no registry"), OSError("no registry"))
+    menu, loop, window, layer = switched(path, switch)
+    before = everything(path, loop, window)
+    with pytest.raises(ValueError, match="no entry"):
+        menu.choose(key, Clock(NOON + TICK))
+    assert layer.calls == [] and switch.asked == [] and everything(path, loop, window) == before
+
+
+@pytest.mark.parametrize("asked", ["starts", "available"])
+def test_choosing_start_at_login_still_asks_the_switch_and_its_error_comes_out(path, asked):
+    switch = Switch(**{asked: OSError("no registry")})
+    menu, loop, window, layer = switched(path, switch)
+    before = everything(path, loop, window)
+    with pytest.raises(OSError, match="^no registry$"):
+        menu.choose("login", Clock(NOON + TICK))
+    assert asked in switch.asked and layer.calls == [] and everything(path, loop, window) == before
+
+
+@pytest.mark.parametrize("gives", [True, False, None])
+def test_what_the_switch_gives_back_for_a_turn_changes_nothing(path, gives):
+    switch = Switch(gives=gives)
+    menu, loop, window, layer = switched(path, switch)
+    before = everything(path, loop, window)
+    menu.choose("login", Clock(NOON + TICK))
+    assert switch.turned == [True] and layer.calls == [] and everything(path, loop, window) == before
+
+
+def test_an_error_from_a_turn_of_the_switch_comes_out_and_nothing_else_has_changed(path):
+    switch = Switch(gives=OSError("no registry"))
+    menu, loop, window, layer = switched(path, switch)
+    before, clock = everything(path, loop, window), Clock(NOON + TICK)
+    with pytest.raises(OSError, match="^no registry$"):
+        menu.choose("login", clock)
+    assert switch.turned == [True] and layer.calls == [] and clock.reads == 0
+    assert everything(path, loop, window) == before
+
+
+def test_before_the_loop_has_started_the_switch_turns_and_only_quit_does_anything_else(path):
+    window, layer, switch = FakeWindow(), Layer("Momo"), Switch()
+    menu = Menu(Loop(window, path, random.Random(0)), layer.ask_name, layer.end, switch)
+    for key in ("feed", "play", "sleep", "settings", "login"):
+        menu.choose(key, Clock())
+    assert switch.turned == [True] and layer.calls == [] and window.calls == [] and not path.exists()
+    menu.choose("quit", Clock())
+    assert switch.turned == [True] and layer.calls == ["end"] and window.calls == [] and not path.exists()
+
+
+@pytest.mark.parametrize(("stuck", "ticked", "turns"), [(False, True, [True, False]), (True, False, [True, True])])
+def test_after_a_turn_the_next_read_asks_the_switch_again_and_shows_what_it_says(path, stuck, ticked, turns):
+    switch = Switch(stuck=stuck)
+    menu = switched(path, switch)[0]
+    menu.choose("login", Clock(NOON + TICK))
+    del switch.asked[:]
+    assert menu.entries[-2].checked is ticked and sorted(switch.asked) == ["available", "starts"]
+    menu.choose("login", Clock(NOON + TICK))
+    assert switch.turned == turns

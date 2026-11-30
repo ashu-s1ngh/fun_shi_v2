@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from deskcat.brain import IDLE, SLEEP, WANDER
+from deskcat.brain import IDLE, SLEEP, WANDER, Brain
 from deskcat.cat import Cat
 from deskcat.needs import Energy
 from deskcat.personality import Personality
@@ -353,3 +353,103 @@ def test_a_personality_that_is_not_one_is_refused_when_the_cat_is_made(wrong):
     with pytest.raises(ValueError, match="^personality must be"):
         Cat(World(BOUNDS), rng, 100.0, wrong)
     assert rng.getstate() == before
+
+
+@pytest.mark.parametrize(
+    "energy, pace",
+    [(50, 1.0), (75, 1.0), (100, 1.0), (101, 1.0), (1e9, 1.0), (35, 0.8), (20, 0.6), (10, 0.6), (0, 0.6), (-1, 0.6)],
+)
+def test_the_pace_is_full_when_half_rested_slowest_when_tired_and_between_in_between(energy, pace):
+    assert Cat.pace_at(energy) == pytest.approx(pace)
+    assert (Cat.RESTED_PACE_FROM, Cat.SLOWEST_PACE) == (50.0, 0.6)
+
+
+def test_the_pace_rises_evenly_from_tired_to_half_rested_and_never_falls():
+    paces = [Cat.pace_at(energy) for energy in range(101)]
+    rises = [after - before for before, after in zip(paces, paces[1:])]
+    assert rises[20:50] == pytest.approx([0.4 / 30] * 30)
+    assert rises[:20] == [0] * 20 and rises[50:] == [0] * 50
+
+
+def test_the_slowest_walk_still_crosses_the_ground_in_its_time():
+    assert all(Cat.pace_at(energy) * World.WALK_SPEED > Brain.WANDER_PACE for energy in range(101))
+
+
+def test_the_slow_end_of_the_pace_is_where_the_brain_says_tired_is(monkeypatch):
+    monkeypatch.setattr(Brain, "TIRED", 40.0)
+    assert Cat.pace_at(40) == Cat.pace_at(30) == 0.6
+    assert Cat.pace_at(45) == pytest.approx(0.8)
+    assert Cat.pace_at(50) == 1.0
+
+
+@pytest.mark.parametrize("wrong", [True, math.nan, math.inf, -math.inf, "50", None])
+def test_an_energy_that_is_not_a_number_has_no_pace(wrong):
+    with pytest.raises(ValueError, match="^energy must be a number"):
+        Cat.pace_at(wrong)
+
+
+def stroller(energy, x=0.0, luck=0.9):
+    """A cat on its way from x to 1000 * luck that began with this energy and
+    spent a little of it standing about first."""
+    pet = cat(x=x, energy=energy, rng=Rigged(WANDER, luck))
+    run_until(pet, "walk")
+    return pet
+
+
+def stride(pet):
+    """How far one more tick takes a walking cat, as a share of the full walk."""
+    x = pet.x
+    assert run(pet, 1) == ["walk"]
+    return (pet.x - x) / (World.WALK_SPEED * 0.1)
+
+
+@pytest.mark.parametrize("energy", [100, 75, 51])
+def test_a_cat_that_is_half_rested_or_more_walks_at_the_full_pace(energy):
+    pet = stroller(energy)
+    assert [stride(pet) for _ in range(20)] == pytest.approx([1.0] * 20) and pet.energy > 50
+
+
+def test_a_cat_between_tired_and_half_rested_walks_at_the_pace_of_its_energy():
+    pet = stroller(35.4)
+    share = stride(pet)
+    assert share == pytest.approx(Cat.pace_at(pet.energy)) and share == pytest.approx(0.8, abs=0.005)
+
+
+def test_a_cat_that_is_tired_walks_at_the_slowest_pace():
+    pet = stroller(20.5)
+    first = stride(pet)
+    while pet.energy > 20:
+        stride(pet)
+    assert first > 0.601 and [stride(pet) for _ in range(20)] == pytest.approx([0.6] * 20)
+
+
+def test_a_cat_that_tires_on_its_way_slows_on_the_very_tick_it_does():
+    pet = stroller(50.5)
+    while pet.energy >= 50:
+        before, share = pet.energy, stride(pet)
+        assert share == pytest.approx(Cat.pace_at(pet.energy))
+    assert before > 50 > pet.energy and share < 1.0
+    later = [share] + [stride(pet) for _ in range(20)]
+    assert later == sorted(set(later), reverse=True)
+
+
+def test_a_tired_cat_still_crosses_all_of_the_ground_and_stops_on_its_target():
+    pet = stroller(20.5, luck=1.0)
+    xs = [pet.x]
+    while pet.animation == "walk":
+        run(pet, 1)
+        xs.append(pet.x)
+    assert xs == sorted(xs) and len(xs) > 1000 / (World.WALK_SPEED * 0.1)
+    assert (xs[-1], pet.animation) == (1000, "idle") and pet.energy < 20
+
+
+@pytest.mark.parametrize("energy", [100, 35.4, 20.4])
+def test_a_cat_that_is_held_falling_or_asleep_is_not_walked_at_any_pace(energy):
+    held, falling, asleep = (stroller(energy, x=100) for _ in range(3))
+    held.pick_up()
+    falling.pick_up()
+    falling.drop(300, 400)
+    asleep.nap()
+    for pet, shows in ((held, "dragged"), (falling, "fall"), (asleep, "sleep")):
+        x = pet.x
+        assert run(pet, 3) == [shows] * 3 and pet.x == x

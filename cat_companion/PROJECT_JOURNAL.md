@@ -1950,3 +1950,243 @@ Append only. Newest entry at the bottom.
   owner named one each, so that rule was not changed. A fresh
   checkout needs its `.venv` made and `chmod +x run_cat.command`
   before the suite is green.
+
+## 2026-11-30: chat `fun-shi-v2-alt` set up
+
+- Asked by the owner: read `../PREFERENCES.md`, say how far the project
+  is, and set up the environment as that file says.
+- This checkout is at commit fb16fef, which holds rounds 34 to 38 (the
+  last entry's "nothing is committed" was true for that chat's folder).
+- Setup, all inside `cat_companion/`: `.venv` made with Python 3.15.2,
+  `TMPDIR` at `.venv/tmp`, pip with no cache and no config file,
+  `requirements-dev.txt` installed (pytest 9.2.0, PyObjC 13.1).
+- First run: 1002 passed, 1 failed (`test_launcher_can_be_double_clicked`:
+  `run_cat.command` comes out of Git without its "can be run" mark).
+  After `chmod +x run_cat.command`: 1003 pass. Git shows that one file
+  as changed (its mark only, no line of it); no source code was edited.
+- Counted: 102 boxes ticked, 8 open (93%). v1: 88 of 96; the 8 open all
+  wait for the owner's eyes (W3k with W3, W3i, W3j on a Windows PC;
+  11, 11d, 14, 14d are the parked macOS look). Phase 2: 14 items done,
+  which is 2 of the roughly 41 features in its list (personality;
+  hiding for full screen, with the locked screen added), and a third
+  begun (E1a).
+- Next, named and not cut: E1b (`logic`), S1 (`platform`). No agent has
+  been started in this chat; nothing is running, no routine exists.
+
+## 2026-11-30: round 39 (E1b, S1a)
+
+- Asked by the owner: E1b to `logic`, S1 to `platform`. One item
+  each.
+- The two agents of this chat were started (once; they are reused
+  from here on).
+- Before they went out: a try showed that the cat handing its pace
+  to the walk moves three tests in `tests/test_loop.py`, so E1b was
+  cut to the rule alone and the hand-over became E1c. S1 was cut
+  into S1a to S1f, and how Windows is told was decided (one value
+  under the user's Run key, with `winreg`). All written into the
+  checklist first.
+- `logic`, E1b: `Cat.pace_at(energy)` with `RESTED_PACE_FROM` and
+  `SLOWEST_PACE`. 19 new test cases. Nothing uses it yet.
+- `platform`, S1a: new `deskcat/windows/startup.py` with
+  `starts_at_login()`. 21 new test cases over a fake `winreg`.
+  Nothing asks it yet; never run on Windows.
+- Both read and the suite run here: 1003 to 1043, none that existed
+  changed.
+- Docs: both items ticked with their notes; walkthrough section 60
+  and its file map. The spec is unchanged: nothing the user can see
+  is different yet.
+- Nothing committed. Changed since commit fb16fef:
+  `deskcat/cat.py`, `tests/test_cat.py`, the three docs,
+  `run_cat.command` (its "can be run" mark only); new:
+  `deskcat/windows/startup.py`, `tests/test_windows_startup.py`.
+  Both agents are idle, nothing is running, no routine exists, no
+  scratch files.
+- Next, named and not sent: E1c (`logic`), S1b (`platform`).
+
+## 2026-11-30: round 40 (E1c, S1b)
+
+- Asked by the owner: E1c to `logic`, S1b to `platform`. One item
+  each; the same two agents as in round 39.
+- Before they went out: the try for E1c run again (the same three
+  tests in `tests/test_loop.py`, no other), how those three move
+  decided, and for S1b the call, the right and the look at the
+  command decided. All written into the checklist first.
+- `logic`, E1c: `Cat._think` hands the pace to the walk; the three
+  tests moved; 10 new test cases. A tired cat walks slower now.
+- `platform`, S1b: `start_at_login(command)` with
+  `_refuse_a_bad_command` and `LONGEST_COMMAND`. 41 new test cases.
+  Nothing calls it yet; never run on Windows.
+- Both read and the suite run here: 1043 to 1094. Three tests that
+  existed changed, the three named beforehand.
+- Docs: both items ticked with their notes; walkthrough section 61
+  and its file map; the spec's section 6 says that "walks slower"
+  is built.
+- Nothing committed. Changed since the last entry's list:
+  `tests/test_loop.py`, `CAT_COMPANION.md`. Both agents are idle,
+  nothing is running, no routine exists, no scratch files.
+- Next, named and not sent: S1c (`platform`; the command, to be
+  decided and cut first). For `logic` nothing is cut; the first
+  half of S1e (a menu entry that can show a tick) is the nearest.
+
+## 2026-11-30: round 41 (S1c, S1e)
+
+- Asked by the owner: S1c to `platform`, the first part of S1e to
+  `logic`. One item each; the same two agents.
+- Before they went out: the command decided (the cat's `pythonw.exe`
+  and a script `start_cat.pyw`, both with whole paths; the script is
+  a new item, S1g), S1e cut in three (S1e the tick's place, S1h the
+  entry, S1i the Windows menu draws it), a try for the new field
+  (no test moves). All written into the checklist first.
+- `platform`, S1c: `login_command(folder=None)`, `LOGIN_SCRIPT`,
+  `_own_folder()`. 27 new test cases. It found that a text of
+  exactly 260 characters, asked for in the item, cannot be (always
+  odd), and held the true edge instead.
+- `logic`, S1e: `Entry.checked`. 8 new test cases.
+- Both read and the suite run here: 1094 to 1129, none that existed
+  changed.
+- Docs: both items ticked with their notes; walkthrough section 62
+  and its file map. The spec is unchanged: nothing the user can see
+  is different yet.
+- Nothing committed. Changed since the last entry's list:
+  `deskcat/menu.py`, `tests/test_menu.py`. Both agents are idle,
+  nothing is running, no routine exists, no scratch files.
+- Next, named and not sent: S1g (`platform`; the script), S1h
+  (`logic`; the menu holds "Start at login").
+
+## 2026-11-30: round 42 (S1g, S1h)
+
+- Asked by the owner: S1g to `platform`, S1h to `logic`. One item
+  each; the same two agents.
+- Before they went out: the script sets no temp folder (the cat
+  makes no temp file; looked for), how the switch is handed to the
+  menu decided (`login`, with `starts()` and `available()`), and
+  S1h cut in two (S1h shows the switch, S1j turns it). All written
+  into the checklist first.
+- `platform`, S1g: new `start_cat.pyw` and
+  `tests/test_start_script.py`, 12 test cases. Never run on
+  Windows.
+- `logic`, S1h: `Menu(..., login=None)` and the entry before Quit.
+  19 new test cases. It noticed that Quit asks the switch on its
+  way; that is the new item S1k.
+- Both read and the suite run here: 1129 to 1160, none that existed
+  changed.
+- Docs: both items ticked with their notes; walkthrough section 63,
+  its file map and a line in section 4. The spec is unchanged:
+  nothing the user can see is different yet.
+- Nothing committed. New since the last entry's list:
+  `start_cat.pyw`, `tests/test_start_script.py`. Both agents are
+  idle, nothing is running, no routine exists, no scratch files.
+- Next, named and not sent: S1d (`platform`; switch it off), S1k
+  (`logic`; Quit works whatever the switch does).
+
+## 2026-11-30: round 43 (S1d, S1k)
+
+- Asked by the owner: S1d to `platform`, S1k to `logic`. One item
+  each; the same two agents.
+- Before they went out: off decided (the value deleted, the key
+  opened and never made, a missing value is a yes), and two tries
+  for S1k (every key in `ENTRIES` moves three cases of a test that
+  exists; only the keys that are not the switch's moves none). All
+  written into the checklist first.
+- `platform`, S1d: `stop_at_login()`. 13 new test cases. Never run
+  on Windows.
+- `logic`, S1k: one line of look-up in `Menu.choose`. 16 new test
+  cases.
+- Both read and the suite run here: 1160 to 1189, none that existed
+  changed.
+- Docs: both items ticked with their notes; walkthrough section 64
+  and its file map. The spec is unchanged: nothing the user can see
+  is different yet.
+- Nothing committed. No file is new or newly changed since the
+  last entry's list. Both agents are idle, nothing is running, no
+  routine exists, no scratch files.
+- Next, named and not sent: S1i (`platform`; the Windows menu draws
+  the tick), S1j (`logic`; a choice turns the switch over).
+
+## 2026-11-30: round 44 (S1i, S1j)
+
+- Asked by the owner: S1i to `platform`, S1j to `logic`. One item
+  each; the same two agents.
+- Before they went out: how the tick is drawn decided (Tk's
+  checkbutton item with a variable the menu keeps), what a choice
+  asks of the switch decided (`set(on)`, the other way of what was
+  read; the answer not looked at; works before the cat's start),
+  and a try for S1j (one test that exists moves, S1h's "does
+  nothing yet", in two of its four cases). All written into the
+  checklist first.
+- `platform`, S1i: `CatMenu.fill` draws a switch as a checkbutton;
+  `CatMenu.ticks`. 13 new test cases; the test of Tk names got its
+  two new names. Never run on Windows.
+- `logic`, S1j: the choice turns the switch. The one test named
+  rewritten in place; 7 new test cases.
+- Both read and the suite run here: 1189 to 1209. Two tests that
+  existed changed, both named beforehand.
+- Docs: both items ticked with their notes; walkthrough section 65
+  and its file map. The spec is unchanged: nothing the user can see
+  is different yet.
+- Nothing committed. Changed since the last entry's list:
+  `deskcat/windows/menu.py`, `tests/test_windows_menu.py`. Both
+  agents are idle, nothing is running, no routine exists, no
+  scratch files.
+- Next, named and not sent: S1f (`platform`; the app hands the
+  menu a switch; to be cut first). For `logic` nothing is cut; the
+  laser dot is next in the list of phase 2 and needs its plan
+  first.
+
+## 2026-11-30: chat `fun-shi-v2-alt` wrapped up
+
+- Asked by the owner: wrap up, delete any automation or scheduled
+  task this chat made, and keep any promise left open.
+- Promises: none was open. The "next" named at the end of each
+  reply is information and was not started.
+- Running or scheduled: this chat made no routine and has none, no
+  background task and no monitor; the two agents (`logic`,
+  `platform`) have finished their last items and are idle; no
+  `pytest` and no cat is running. Only this chat's own things were
+  looked at.
+- Checked once more: 1209 tests pass; the names the checklist and
+  the walkthrough (sections 60 to 65) give for this chat's work are
+  in the code (`Cat.pace_at` and its use in `_think`; in
+  `deskcat/windows/startup.py` `starts_at_login`, `start_at_login`,
+  `stop_at_login`, `login_command`, `RUN_KEY`, `VALUE_NAME`,
+  `LONGEST_COMMAND`, `LOGIN_SCRIPT`; `start_cat.pyw`;
+  `Entry.checked`, `Menu(..., login=None)` and the choice's
+  `set`; `CatMenu.ticks` and `add_checkbutton`); 114 boxes ticked,
+  8 open; W3k still has 33 lines.
+- Done in this chat (rounds 39 to 44, one item for each agent in
+  each, as the owner named them): a tired cat walks slower (E1b,
+  E1c; with E1a that is whole, and the spec's section 6 says so);
+  "start at login" for Windows in eleven small items: the question,
+  on, the command, off, the script (S1a, S1b, S1c, S1d, S1g), the
+  entry with a tick, shown, safe beside Quit, turned (S1e, S1h,
+  S1k, S1j), and the Windows menu draws the tick (S1i).
+- Not joined yet: `deskcat/windows/app.py` still makes its menu
+  without a switch, so on a PC nothing of "start at login" is seen.
+  That is S1f, named and not cut.
+- Nothing is committed (the last commit is fb16fef). Git shows 12
+  files changed and 4 new: the three docs, `CAT_COMPANION.md`,
+  `run_cat.command` (its "can be run" mark only, from the setup);
+  in `deskcat/`: `cat.py`, `menu.py`, `windows/menu.py`, new
+  `windows/startup.py`; new `start_cat.pyw`; in `tests/`:
+  `test_cat.py`, `test_loop.py`, `test_menu.py`,
+  `test_windows_menu.py`, new `test_windows_startup.py` and
+  `test_start_script.py`. `../PREFERENCES.md` was not changed. No
+  scratch files, no `data/` folder.
+- For whoever goes on: S1f (`platform`) is cut first: the thing
+  that is handed in (a switch made of the four functions:
+  `starts`, `available`, `set`), then the handing in at the one
+  line in `windows/app.py` that makes the menu, then the lines for
+  W3k. Those lines are collected under "For the owner's look" in
+  S1a, S1b, S1c, S1d, S1g and S1i (the 260 characters, the right
+  that deletes a value, Task Manager's own off-switch, a `%` in
+  the folder's name, a mapped drive, a greyed-out switch's tick).
+  `logic` has nothing cut: the laser dot is next in the list of
+  phase 2 and needs its plan first (v1 has no frames for a run or
+  a pounce). Waiting for the owner: the look on a Windows PC (W3k;
+  W3, W3i and W3j hang on it). Parked: the macOS items 11d and 14d.
+- The two agents live only in this chat; another chat starts its
+  own two once. `../PREFERENCES.md` says two items for each agent
+  in a round; in every round of this chat the owner named one
+  each, so that rule was not changed. A fresh checkout needs its
+  `.venv` made and `chmod +x run_cat.command` before the suite is
+  green.

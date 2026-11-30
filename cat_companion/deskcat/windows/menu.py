@@ -4,7 +4,8 @@ the small window that asks for the cat's name.
 What the menu holds and does is not decided here: the entries come from the
 driver, and the key of a chosen one goes back to it. Where the menu opens is
 not decided here either: the window says where the click was, to popup().
-None of this has run on a Windows PC yet.
+An entry that is a switch is drawn with its tick, the one Windows draws in
+every menu. None of this has run on a Windows PC yet.
 """
 
 import contextlib
@@ -23,10 +24,15 @@ _asking = False
 
 class CatMenu:
     """`driver` is anything with `entries` and `choose(key)`; `root` is the Tk
-    root the menu hangs on. `menu` is the Tk menu."""
+    root the menu hangs on. `menu` is the Tk menu; `ticks` are the Tk
+    variables of the switches it holds now, top first."""
 
     def __init__(self, driver, root):
         self._driver = driver
+        self._root = root
+        # Kept for as long as the items stand: Tk shows a switch's tick from
+        # its variable, and one that Python throws away takes the tick with it.
+        self.ticks = []
         # Without tearoff=0 Tk puts a dashed line first, which tears the menu
         # off into a window of its own.
         self.menu = tkinter.Menu(root, tearoff=0)
@@ -34,23 +40,38 @@ class CatMenu:
 
     def fill(self):
         """Read the entries again: what the menu holds may change with what
-        the cat is doing. Entries that cannot be read leave the menu as it
-        was, and the error comes out of here."""
-        # All of them first, and all that is taken from each one: only this
-        # can fail, and nothing has been changed yet.
+        the cat is doing. An entry that is a switch (its `checked` is True or
+        False) is drawn with its tick, on or off; greyed out it still shows
+        it. Entries that cannot be read leave the menu as it was, and the
+        error comes out of here."""
+        # All of them first, and all that is taken from each one, the
+        # switches' variables too: only this can fail, and nothing has been
+        # changed yet.
         items = [
-            {
-                "label": entry.title,
-                "state": "normal" if entry.enabled else "disabled",
-                # Its own key, held now: a function that looked `entry` up
-                # when chosen would send the last entry's key for every item.
-                "command": functools.partial(self._driver.choose, entry.key),
-            }
+            (
+                {
+                    "label": entry.title,
+                    "state": "normal" if entry.enabled else "disabled",
+                    # Its own key, held now: a function that looked `entry` up
+                    # when chosen would send the last entry's key for every item.
+                    "command": functools.partial(self._driver.choose, entry.key),
+                },
+                # None and not "not checked": a switch that is off is a switch too.
+                None if entry.checked is None else tkinter.BooleanVar(master=self._root, value=entry.checked),
+            )
             for entry in self._driver.entries
         ]
         self.menu.delete(0, "end")
-        for item in items:
-            self.menu.add_command(**item)
+        # The old items are gone, so their variables can go: only the new ones are kept.
+        self.ticks = [tick for _, tick in items if tick is not None]
+        for item, tick in items:
+            if tick is None:
+                self.menu.add_command(**item)
+            else:
+                # Tk turns the variable over by itself at the click. That is
+                # let be: the menu is shut by then, and it is filled again
+                # from the entries each time it opens.
+                self.menu.add_checkbutton(**item, variable=tick, onvalue=True, offvalue=False)
 
     def popup(self, x, y):
         """Show the menu at (x, y) on the screen, as Tk counts: from the top

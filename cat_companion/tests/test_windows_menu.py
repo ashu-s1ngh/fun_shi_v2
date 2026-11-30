@@ -4,6 +4,7 @@ import importlib
 import subprocess
 import sys
 import types
+import weakref
 
 import pytest
 
@@ -27,23 +28,48 @@ def add_menu_fakes(fake):
     the one way of opening. `shown` is each opening, with what the menu held
     then, and each letting go of the mouse; `broken` is an error to open with.
 
+    A switch is a checkbutton item: it wants the three options and its
+    variable, a BooleanVar, with True for on and False for off. `ticks` goes
+    in step with `items`: None for a plain item, and for a switch its
+    variable, held weakly, as Tk holds only the variable's name: one that
+    nobody else keeps is gone, and the tick with it.
+
     And no name window: `simpledialog.answers` is what each one in turn will
     give back (None is Cancel), `simpledialog.log` what each one was opened
     with. An answer that is a function is run while that window is open, and
     what it gives back is the answer; one that raises is a window that fails.
     It takes the two options used here, and both must be given."""
 
+    class BooleanVar:
+        def __init__(self, *, master, value):
+            assert isinstance(value, bool)
+            self.master, self.value = master, value
+
+        def get(self):
+            return self.value
+
+        def set(self, value):
+            self.value = bool(value)
+
     class Menu:
         def __init__(self, parent, **options):
             self.parent, self.options, self.items = parent, options, []
             self.shown, self.broken = [], None
+            self.ticks = []
 
         def delete(self, first, last):
             assert (first, last) == (0, "end")
             self.items.clear()
+            self.ticks.clear()
 
         def add_command(self, *, label, state, command):
             self.items.append((label, state, command))
+            self.ticks.append(None)
+
+        def add_checkbutton(self, *, label, state, command, variable, onvalue, offvalue):
+            assert isinstance(variable, BooleanVar) and onvalue is True and offvalue is False
+            self.items.append((label, state, command))
+            self.ticks.append(weakref.ref(variable))
 
         def tk_popup(self, x, y):
             self.shown.append((x, y, [(label, state) for label, state, _ in self.items]))
@@ -63,6 +89,7 @@ def add_menu_fakes(fake):
         return answer
 
     fake.Menu = Menu
+    fake.BooleanVar = BooleanVar
     fake.simpledialog = types.SimpleNamespace(askstring=askstring, answers=[], log=[])
     return fake
 
@@ -206,6 +233,162 @@ def test_an_error_that_cannot_even_be_shown_still_opens_the_menu_as_it_was(win, 
     assert cat_menu.menu.shown == [(300, 40, AS_MADE), "let go"]
 
 
+def switch(checked, enabled=True):
+    return Entry("login", "Start at login", enabled=enabled, checked=checked)
+
+
+def with_switch(checked, enabled=True):
+    return (Entry("sleep", "Sleep"), switch(checked, enabled), Entry("quit", "Quit"))
+
+
+def ticks(cat_menu):
+    """What each item in the menu shows, top first: None for no tick at all,
+    True and False for a switch that is on or off. A switch whose variable
+    is gone has lost its tick, and that is an error here."""
+    return [None if tick is None else tick().get() for tick in cat_menu.menu.ticks]
+
+
+def variables(cat_menu):
+    """The variables the Tk menu shows its ticks from, top first."""
+    return [tick() for tick in cat_menu.menu.ticks if tick is not None]
+
+
+def same(these, those):
+    """The very same objects, in the same order."""
+    return len(these) == len(those) and all(this is that for this, that in zip(these, those))
+
+
+@pytest.mark.parametrize("checked", [True, False])
+def test_a_switch_is_a_checkbutton_item_whose_variable_holds_on_or_off(win, checked):
+    cat_menu = win.CatMenu(Driver(with_switch(checked)), object())
+    assert ticks(cat_menu) == [None, checked, None]  # False is a switch too, not a plain item
+    assert held(cat_menu) == [("Sleep", "normal"), ("Start at login", "normal"), ("Quit", "normal")]
+
+
+def test_a_plain_entry_is_a_command_item_with_no_variable(win):
+    cat_menu = win.CatMenu(Driver(), object())
+    assert held(cat_menu) == AS_MADE
+    assert ticks(cat_menu) == [None] * 5 and cat_menu.ticks == []
+
+
+@pytest.mark.parametrize("checked", [True, False])
+def test_a_greyed_out_switch_is_disabled_and_still_holds_its_tick(win, checked):
+    cat_menu = win.CatMenu(Driver(with_switch(checked, enabled=False)), object())
+    assert held(cat_menu)[1] == ("Start at login", "disabled")
+    assert ticks(cat_menu) == [None, checked, None]
+
+
+def test_the_items_stand_in_the_order_of_the_entries_switches_included(win):
+    entries = (Entry("a", "First", checked=False), Entry("b", "Second"), Entry("c", "Third", checked=True))
+    cat_menu = win.CatMenu(Driver(entries), object())
+    assert held(cat_menu) == [("First", "normal"), ("Second", "normal"), ("Third", "normal")]
+    assert ticks(cat_menu) == [False, None, True]
+
+
+def test_a_switch_sends_its_own_key_to_the_driver_as_every_item_does(win):
+    driver = Driver(with_switch(True))
+    cat_menu = win.CatMenu(driver, object())
+    for _, _, command in cat_menu.menu.items:
+        command()  # as Tk calls it: with nothing
+    assert driver.chosen == ["sleep", "login", "quit"]
+
+
+def test_the_variables_hang_on_the_root_and_are_still_held_by_the_menu_after_the_fill(win):
+    root = object()
+    cat_menu = win.CatMenu(Driver(with_switch(True)), root)
+    assert len(cat_menu.ticks) == 1 and same(cat_menu.ticks, variables(cat_menu))
+    assert cat_menu.ticks[0].master is root
+    assert isinstance(cat_menu.ticks[0], win.tkinter.BooleanVar)
+
+
+def test_filled_again_the_tick_follows_the_entries_and_only_the_new_variables_are_held(win):
+    driver = Driver(with_switch(True))
+    cat_menu = win.CatMenu(driver, object())
+    (old,) = cat_menu.ticks
+    driver.entries = with_switch(False)
+    cat_menu.fill()
+    assert ticks(cat_menu) == [None, False, None]
+    assert len(cat_menu.ticks) == 1 and same(cat_menu.ticks, variables(cat_menu)) and cat_menu.ticks[0] is not old
+    driver.entries = (switch(True), switch(False), Entry("quit", "Quit"))
+    cat_menu.fill()
+    assert ticks(cat_menu) == [True, False, None]
+    assert len(cat_menu.ticks) == 2 and same(cat_menu.ticks, variables(cat_menu))
+    driver.entries = ENTRIES
+    cat_menu.fill()
+    assert ticks(cat_menu) == [None] * 5 and cat_menu.ticks == []
+
+
+def test_the_tick_shown_is_what_the_entries_say_whatever_tk_turned_over_at_the_click(win):
+    cat_menu = win.CatMenu(Driver(with_switch(True)), object())
+    cat_menu.ticks[0].set(False)  # Tk does this by itself at the click, before the command runs
+    cat_menu.popup(300, 40)
+    assert ticks(cat_menu) == [None, True, None]
+
+
+def switch_then_error():
+    """Entries that fail after a switch."""
+    yield switch(False)
+    raise RuntimeError("the cat cannot say what it is doing")
+
+
+def test_entries_that_cannot_be_read_leave_the_menu_and_its_variables_as_they_were(win):
+    driver = Driver(with_switch(True))
+    cat_menu = win.CatMenu(driver, object())
+    before = list(cat_menu.ticks)
+    for broken in (switch_then_error(), [switch(False), "not an entry"]):
+        driver.entries = broken
+        with pytest.raises((RuntimeError, AttributeError)):
+            cat_menu.fill()
+        assert held(cat_menu) == [("Sleep", "normal"), ("Start at login", "normal"), ("Quit", "normal")]
+        assert ticks(cat_menu) == [None, True, None]
+        assert same(cat_menu.ticks, before) and same(variables(cat_menu), before)
+
+
+def test_a_variable_that_cannot_be_made_leaves_the_menu_and_its_variables_as_they_were(win, monkeypatch):
+    driver = Driver(with_switch(True))
+    cat_menu = win.CatMenu(driver, object())
+    before = list(cat_menu.ticks)
+
+    class SecondOneFails(win.tkinter.BooleanVar):
+        made = 0
+
+        def __init__(self, **options):
+            SecondOneFails.made += 1
+            if SecondOneFails.made == 2:
+                raise RuntimeError("Tk cannot make a variable")
+            super().__init__(**options)
+
+    monkeypatch.setattr(win.tkinter, "BooleanVar", SecondOneFails)
+    driver.entries = (switch(False), switch(False), Entry("quit", "Quit"))
+    with pytest.raises(RuntimeError, match="Tk cannot make a variable"):
+        cat_menu.fill()
+    assert held(cat_menu) == [("Sleep", "normal"), ("Start at login", "normal"), ("Quit", "normal")]
+    assert ticks(cat_menu) == [None, True, None]
+    assert same(cat_menu.ticks, before) and same(variables(cat_menu), before)
+
+
+def test_the_fake_switch_takes_only_the_six_options_used_and_wants_them_all(win):
+    menu, good = win.tkinter.Menu(None), {"label": "Start at login", "state": "normal", "command": print}
+    tick = win.tkinter.BooleanVar(master=None, value=True)
+    full = {**good, "variable": tick, "onvalue": True, "offvalue": False}
+    for name in full:
+        with pytest.raises(TypeError):
+            menu.add_checkbutton(**{key: value for key, value in full.items() if key != name})
+    with pytest.raises(TypeError):
+        menu.add_checkbutton(**full, accelerator="L")
+    for wrong in ({"variable": True}, {"onvalue": 1}, {"offvalue": 0}):
+        with pytest.raises(AssertionError):
+            menu.add_checkbutton(**{**full, **wrong})
+    assert menu.items == [] and menu.ticks == []
+    for options in ({"master": None}, {"value": True}, {"master": None, "value": True, "name": "tick"}):
+        with pytest.raises(TypeError):
+            win.tkinter.BooleanVar(**options)
+    with pytest.raises(AssertionError):
+        win.tkinter.BooleanVar(master=None, value=None)
+    with pytest.raises(TypeError):
+        win.tkinter.BooleanVar(None, True)  # by name only
+
+
 class Root:
     """Stands for the Tk root: all it can do is ring the bell, written into
     the name windows' log."""
@@ -331,8 +514,8 @@ def test_every_tkinter_class_and_method_used_exists_in_the_real_tkinter():
     # The first four are tkinter's; the others are plain Python. `root` is
     # a Tk; `simpledialog` is a module, asked about in the next test.
     tk = {
-        "tkinter": {"Menu"},
-        "self.menu": {"add_command", "delete", "tk_popup", "grab_release"},
+        "tkinter": {"Menu", "BooleanVar"},
+        "self.menu": {"add_command", "add_checkbutton", "delete", "tk_popup", "grab_release"},
         "root": {"bell"},
         "simpledialog": {"askstring"},
     }

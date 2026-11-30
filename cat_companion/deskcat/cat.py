@@ -14,6 +14,12 @@ class Cat:
 
     # How often a walk ends with the cat sitting down, since idle is "stand or sit".
     SIT_CHANCE = 1 / 3
+    # The energy from which the cat walks at its full pace: half rested.
+    RESTED_PACE_FROM = 50.0
+    # The pace of a tired cat. 0.6 of the walk is 36 points a second, which
+    # must stay above Brain.WANDER_PACE, or a walk across all of the ground
+    # would not arrive in its time.
+    SLOWEST_PACE = 0.6
 
     def __init__(self, world, rng, energy=100.0, personality=None):
         self._world = world
@@ -26,6 +32,21 @@ class Cat:
         self._landing = False
         self._sitting = False
         self._show()
+
+    @staticmethod
+    def pace_at(energy):
+        """How fast a cat with this energy walks, as a share of the full walk:
+        all of it when half rested or more, the slowest when tired, and a
+        straight line between the two. Anything that is not a real number is
+        refused, the way Energy refuses it.
+        """
+        energy = Energy(energy).value
+        if energy >= Cat.RESTED_PACE_FROM:
+            return 1.0
+        if energy <= Brain.TIRED:
+            return Cat.SLOWEST_PACE
+        share = (energy - Brain.TIRED) / (Cat.RESTED_PACE_FROM - Brain.TIRED)
+        return Cat.SLOWEST_PACE + (1.0 - Cat.SLOWEST_PACE) * share
 
     @property
     def frame(self):
@@ -94,7 +115,7 @@ class Cat:
         brain.tick(seconds, self._energy.value, hour, self._world.x_range)
         if brain.state == WANDER:
             walked = True
-            if self._world.walk_toward(brain.target_x, seconds):
+            if self._world.walk_toward(brain.target_x, seconds, self.pace_at(self._energy.value)):
                 brain.arrived()
         if brain.state != IDLE:
             self._sitting = False

@@ -153,7 +153,7 @@ def test_one_tick_moves_the_window_and_updates_the_frame(path):
     del window.calls[:]
     loop.tick(now + TICK)
     assert window.calls == shown(loop)
-    assert loop.cat.x == pytest.approx(x + STEP) and loop.cat.frame != frame
+    assert loop.cat.x == pytest.approx(x + STEP * Cat.pace_at(loop.cat.energy)) and loop.cat.frame != frame
 
 
 @pytest.mark.parametrize(("ticks", "step"), [(300, TICK), (30, 10 * TICK)])
@@ -304,10 +304,11 @@ def test_a_gap_of_two_seconds_is_still_one_step_and_anything_longer_is_time_away
     now += timedelta(seconds=LONGEST_TICK)
     loop.tick(now)
     assert LONGEST_TICK == 2
-    assert loop.cat.x == pytest.approx(x + World.WALK_SPEED * 2) and loop.cat.energy < energy
+    assert loop.cat.x == pytest.approx(x + World.WALK_SPEED * 2 * Cat.pace_at(loop.cat.energy))
+    assert loop.cat.energy < energy
     x, energy = loop.cat.x, loop.cat.energy
     loop.tick(now + timedelta(seconds=LONGEST_TICK, milliseconds=1))
-    assert loop.cat.x == pytest.approx(x + STEP) and loop.cat.energy > energy
+    assert loop.cat.x == pytest.approx(x + STEP * Cat.pace_at(loop.cat.energy)) and loop.cat.energy > energy
 
 
 def test_a_long_gap_while_asleep_is_rest_and_one_slow_tick(path):
@@ -325,7 +326,7 @@ def test_a_clock_that_stands_still_or_goes_back_moves_nothing_and_the_cat_carrie
     loop.tick(now - HOUR)
     assert facts(loop) == before and window.calls[-2:] == shown(loop)
     loop.tick(now - HOUR + TICK)
-    assert loop.cat.x == pytest.approx(before[2] + STEP)
+    assert loop.cat.x == pytest.approx(before[2] + STEP * Cat.pace_at(loop.cat.energy))
 
 
 def test_after_the_clock_goes_back_the_next_save_is_a_minute_on_and_not_an_hour(path):
