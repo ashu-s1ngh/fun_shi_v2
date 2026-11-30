@@ -179,6 +179,9 @@ Personality, growth and bond (all later):
 - Activity level: calm, normal, chaotic (how often it moves and chases).
 - Toggles for sound, cursor chasing, window perching, reminders, start at login,
   paw prints, hunting, bedtime, quiet in calls, tap along and sway.
+  "Start at login" was built for Windows on 2026-11-30 (checklist items S1a to
+  S1m): an entry with a tick in the cat's right-click menu, before Quit; never
+  run on a PC.
 - Growth: grow normally, stay a kitten, or start as an adult.
 - Adopt a new cat: starts over with a new personality (asks first).
 - A coat is a colour palette, plus its own frames where the pattern differs

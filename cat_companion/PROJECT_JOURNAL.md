@@ -2190,3 +2190,265 @@ Append only. Newest entry at the bottom.
   each, so that rule was not changed. A fresh checkout needs its
   `.venv` made and `chmod +x run_cat.command` before the suite is
   green.
+
+## 2026-11-30: chat `fun-shi-v2-dev` set up
+
+- A new checkout at commit 158a19e, which holds rounds 39 to 44
+  (committed by the owner's sync). The owner asked for
+  `../PREFERENCES.md` to be read and the environment set up from
+  it; all 11 sections were read and are followed from this turn.
+  The file was not changed: no rule is new.
+- Made, inside `cat_companion/` only: `.venv` (Python 3.15.2,
+  pytest 9.2.0 from `requirements-dev.txt`, pip with
+  `--no-cache-dir` and `PIP_CONFIG_FILE=/dev/null`), and
+  `.venv/tmp` as `TMPDIR`. Both are ignored by Git.
+- The suite's first run: 1208 passed, 1 failed
+  (`test_launcher_can_be_double_clicked`: the checkout brings
+  `run_cat.command` without its "can be run" mark). After
+  `chmod +x run_cat.command`: 1209 passed. Git shows that file as
+  changed, the mark only; no line of it or of any source file was
+  edited.
+- State: 114 boxes ticked, 8 open (11, 11d, 14, 14d parked for
+  macOS; W3, W3i, W3j, W3k wait for the owner's look on a PC).
+  Nothing runs in the background; no routine was made; the two
+  agents (`logic`, `platform`) are not started yet in this chat.
+- Next, not started: S1f for `platform`, cut first (the switch
+  over the four functions of `windows/startup.py`); for `logic`
+  the laser dot's plan.
+
+## 2026-11-30: round 45 (S1l, LZ0)
+
+- Asked by the owner: "S1F to platform and the laser dot plan to
+  logic". One item each. The two agents (`platform`, `logic`) were
+  started in this chat for this round; they are the two for all
+  later rounds here.
+- Before they went out: both were a little too big and were cut.
+  S1f into S1l (the switch), S1m (the app hands it in), S1n (lines
+  for W3k). The plan into LZ0 (the agent reads and reports) and
+  the writing of the plan (the main agent). The switch's three
+  answers decided. All written into the checklist first.
+- `platform`, S1l: class `LoginSwitch` in
+  `deskcat/windows/startup.py`. 18 new test cases; no test that
+  existed changed; eight mutation checks. Never run on Windows.
+- `logic`, LZ0: reading only. No run or pounce frames exist; the
+  logic cannot learn the pointer off the cat; 13 proposed picks
+  and about 16 small items, written down in the checklist as they
+  came.
+- Read and the suite run here: 1209 to 1227. One mutation check
+  of my own on `available()` (2 failed, put back).
+- Docs: both items ticked with their notes (116 ticked, 8 open);
+  walkthrough section 66 and its file map. The spec is unchanged:
+  nothing the user can see is different yet.
+- Nothing committed. Changed since the setup entry:
+  `deskcat/windows/startup.py`, `tests/test_windows_startup.py`
+  and the three docs. Both agents are idle, nothing is running,
+  no routine exists, no scratch files.
+- Next, named and not sent: S1m (`platform`; the app hands the
+  menu the switch). For `logic` nothing is cut until the laser
+  dot's plan is written from the report (the main agent, docs
+  only); its first item would be LZ1 (the chase as a state of the
+  brain).
+
+## 2026-11-30: round 46 (S1m, LZ1)
+
+- Asked by the owner: "S1M for the platform and LZ1 for the
+  logic". One item each; the same two agents.
+- Before they went out: the laser dot's plan written into the
+  checklist (four phases, the 13 picks of LZ0 decided, pick 2
+  made exact for LZ1); for S1m a try on a copy (two tests that
+  exist move, both named) and the rule that no test of the app
+  reaches the registry. All in the checklist first.
+- `platform`, S1m: the app hands the menu a `LoginSwitch`. 11 new
+  test cases, the two named tests rewritten in place. "Start at
+  login" is now joined end to end. Never run on Windows.
+- `logic`, LZ1: the brain can chase for a minute (`chase()`,
+  `end_chase()`, `CHASE_SECONDS`). 46 new test cases; no test
+  that existed changed. Nothing calls it yet.
+- Both read and the suite run here: 1227 to 1284. One mutation
+  check of my own on the brain (21 failed, put back).
+- Docs: both items ticked with their notes (118 ticked, 8 open);
+  walkthrough section 67 and its file map; the spec's section 9
+  says "start at login" is built for Windows.
+- Nothing committed. Changed since the last entry's list:
+  `deskcat/brain.py`, `tests/test_brain.py`,
+  `deskcat/windows/app.py`, `tests/test_windows_app.py`,
+  `CAT_COMPANION.md`. Both agents are idle, nothing is running,
+  no routine exists, no scratch files.
+- Next, named and not sent: LZ2 for `logic` (the cat takes the
+  chase; to be looked at for its size first), LZP1 for `platform`
+  (where the pointer is). S1n, the lines for W3k, is the main
+  agent's.
+
+## 2026-11-30: round 47 (LZ2a, LZP1)
+
+- Asked by the owner: "LZ2 is going to logic and LZP1 is going to
+  platform". One item each; the same two agents.
+- Before they went out: LZ2 cut into LZ2a (told to chase, to
+  stop, asked about it) and LZ2b (picked up, clicked); what
+  `chase()` and `stop_chase()` do and what `pointer(window)`
+  answers decided. All in the checklist first.
+- `logic`, LZ2a: `Cat.chasing`, `chase()`, `stop_chase()`. 17 new
+  test cases; no test that existed changed. One mutation cannot
+  be seen yet (the show in `stop_chase()`), written down for LZ3.
+- `platform`, LZP1: `pointer(window)` in `windows/window.py`. 15
+  new test cases; the test of Tk's names got one line. Never run
+  on Windows, and never on a real Tk.
+- Both read and the suite run here: 1284 to 1316. One mutation
+  check of my own on the cat (1 failed, put back).
+- Docs: both items ticked with their notes (120 ticked, 8 open);
+  walkthrough section 68 and its file map. The spec is unchanged:
+  nothing the user can see is different yet.
+- Nothing committed. Changed since the last entry's list:
+  `deskcat/cat.py`, `tests/test_cat.py`,
+  `deskcat/windows/window.py`, `tests/test_windows_window.py`.
+  Both agents are idle, nothing is running, no routine exists, no
+  scratch files.
+- Next, named and not sent: LZ2b for `logic` (picked up, clicked),
+  LZP2 for `platform` (the dot's window; to be looked at for its
+  size first). S1n, the lines for W3k, is the main agent's.
+
+## 2026-11-30: round 48 (LZ2b, LZP2a)
+
+- Asked by the owner: "LZ2B is going for logic and LZP2 is for
+  platform". One item each; the same two agents.
+- Before they went out: LZP2 cut into LZP2a (the window made) and
+  LZP2b (shown, hidden, placed); what `pick_up` and `poke` do to
+  a chase decided; the dot's window decided (a `Toplevel`, 14
+  pixels, `#ff1a1a`, the cat's key colour), and where its disc
+  will stand to the pointer. All in the checklist first.
+- `logic`, LZ2b: `pick_up` ends a chase, `poke` leaves it alone.
+  9 new test cases; no test that existed changed. LZ2 is whole.
+- `platform`, LZP2a: new `deskcat/windows/dot.py` and
+  `tests/test_windows_dot.py` (10 tests). No file that existed
+  was edited. Never run on Windows.
+- Both read and the suite run here: 1316 to 1335. One mutation
+  check of my own on the dot (1 failed, put back).
+- Docs: both items ticked with their notes (122 ticked, 8 open);
+  walkthrough section 69, its file map, and the list of files in
+  section 3, which had fallen behind (`personality.py`,
+  `fullscreen.py`, `startup.py`, `start_cat.pyw` were missing).
+  The spec is unchanged: nothing the user can see is different.
+- Nothing committed. New since the last entry's list:
+  `deskcat/windows/dot.py`, `tests/test_windows_dot.py`. Both
+  agents are idle, nothing is running, no routine exists, no
+  scratch files.
+- Next, named and not sent: LZ3 for `logic` (the cat runs to the
+  pointer), LZP2b for `platform` (the dot shown, hidden, placed);
+  both to be looked at for their size first. S1n, the lines for
+  W3k, is the main agent's.
+
+## 2026-11-30: round 49 (LZ3a, LZP2b)
+
+- Asked by the owner: "LZ3 is for logic and LZP2B is for
+  platform". One item each; the same two agents.
+- Before they went out: both cut once more. LZ3 into LZ3a (the
+  cat moves) and LZ3b (what it shows); "shown, hidden, placed"
+  into LZP2b (shown, hidden) and LZP2c (placed). The run's rules
+  decided (three times the walk, the reach of 8, the brain
+  first, None stands). All in the checklist first.
+- `logic`, LZ3a: `Cat.tick` takes `pointer_x`; a chasing cat
+  runs toward it. 68 new test cases; no test that existed
+  changed.
+- `platform`, LZP2b: stopped before starting, because one test
+  that exists holds the exact list of Tk's names in `dot.py` and
+  `deiconify` is new; my brief had guessed otherwise. Allowed
+  that one word; then `Dot.show()` and `Dot.hide()`, 6 new
+  tests. Never run on Windows.
+- Both read and the suite run here: 1335 to 1409. One mutation
+  check of my own on the reach (1 failed, put back).
+- Docs: both items ticked with their notes (124 ticked, 8 open);
+  walkthrough section 70 and its file map. The spec is unchanged:
+  nothing the user can see is different yet.
+- Nothing committed. No new file since the last entry's list.
+  Both agents are idle, nothing is running, no routine exists,
+  no scratch files.
+- Next, named and not sent: LZ3b for `logic` (what a chasing cat
+  shows), LZP2c for `platform` (the dot put at a place). S1n,
+  the lines for W3k, is the main agent's.
+
+## 2026-11-30: round 50 (LZ3b, LZP2c)
+
+- Asked by the owner: "LZ3B to logic and LZP2C to platform". One
+  item each; the same two agents.
+- Before they went out: both looked at for their size, each one
+  thing, sent whole. What a chasing cat shows decided (the walk
+  for "chasing and ran"); the dot's place decided (Tk's own
+  counting, the lower right corner at the place). All in the
+  checklist first.
+- `logic`, LZ3b: the flag `_ran` and the branch in `_show`. 16
+  new test cases; no test that existed changed. The mutation
+  left open in LZ2a is closed.
+- `platform`, LZP2c: `Dot.move_to(x, y)`. 16 new test cases; no
+  test that existed changed. Never run on Windows.
+- Both read and the suite run here: 1409 to 1441. The old
+  mutation run again by me (1 failed, put back).
+- Docs: both items ticked with their notes (126 ticked, 8 open);
+  walkthrough section 71 and its file map. The spec is unchanged:
+  nothing the user can see is different yet.
+- Nothing committed. No new file since the last entry's list.
+  Both agents are idle, nothing is running, no routine exists,
+  no scratch files.
+- Next, named and not sent: LZ4 for `logic` (the win), LZP3 for
+  `platform` (the dot follows the pointer); both to be looked at
+  for their size first, LZ4 with a try for the tests it moves.
+  S1n, the lines for W3k, is the main agent's.
+
+## 2026-11-30: chat `fun-shi-v2-dev` wrapped up
+
+- Asked by the owner: wrap up, delete any routine or scheduled
+  task this chat made, do any promise left open.
+- Looked at, this chat only: no routine was ever made here, no
+  background command or monitor is running, the two agents
+  (`logic`, `platform`) are idle. Nothing to delete. No promise
+  was open: the "next" in each report is information, and
+  nothing in it was started.
+- The suite once more: 1441 passed. 126 boxes ticked, 8 open
+  (11, 11d, 14, 14d parked for macOS; W3, W3i, W3j, W3k wait for
+  the owner's look on a PC).
+- Done in this chat (rounds 45 to 50, one item for each agent in
+  each, as the owner named them; six of the twelve named items
+  were cut first and only their first part sent):
+  "start at login" for Windows joined end to end (S1l the
+  switch, S1m the app hands it to the menu; the spec's section 9
+  says so); the laser dot planned (LZ0 the facts, then the plan
+  with its four phases and 13 decisions in the checklist's round
+  46) and begun: the brain can chase for a minute (LZ1), the cat
+  can be told to chase and stop and meets a hand and a click
+  rightly (LZ2a, LZ2b), runs to the pointer it is handed and
+  shows the walk (LZ3a, LZ3b); Windows says where the pointer is
+  (LZP1) and the dot's window is made, shown, hidden and placed
+  (LZP2a, LZP2b, LZP2c).
+- Not joined yet: nothing calls the chase or makes a dot. The
+  loop does not take a pointer, the menu has no "Laser dot", the
+  app joins nothing. On a PC nothing of the laser dot is seen.
+- Nothing is committed (the last commit is 158a19e). Git shows
+  15 files changed and 2 new: the three docs, `CAT_COMPANION.md`,
+  `run_cat.command` (its "can be run" mark only, from the
+  setup); in `deskcat/`: `brain.py`, `cat.py`, `windows/app.py`,
+  `windows/startup.py`, `windows/window.py`, new
+  `windows/dot.py`; in `tests/`: `test_brain.py`, `test_cat.py`,
+  `test_windows_app.py`, `test_windows_startup.py`,
+  `test_windows_window.py`, new `test_windows_dot.py`.
+  `../PREFERENCES.md` was not changed. No scratch files, no
+  `data/` folder.
+- For whoever goes on, in the checklist's order: LZ4 for `logic`
+  (the win: `land` once, then sit, when the minute is over; to
+  be made exact and looked at for its size, with a try first for
+  the about five tests of `test_cat.py` that hold "idle, not
+  sitting" on that tick); LZP3 for `platform` (the dot follows
+  the pointer on a timer of its own; to be looked at for its
+  size: the timer, its rate, who starts and stops it, an error
+  inside it); then LZ5 to LZ7, LZP4, LZP5, the art LZA1 to LZA4.
+  S1n is the main agent's, docs only: the lines for W3k,
+  collected from "For the owner's look" in S1a, S1b, S1c, S1d,
+  S1g, S1i, S1l, S1m, and now also LZP1, LZP2a, LZP2b, LZP2c.
+  Waiting for the owner: the look on a Windows PC (W3k; W3, W3i
+  and W3j hang on it). Parked: the macOS items 11d and 14d.
+- The two agents live only in this chat; another chat starts its
+  own two once. `../PREFERENCES.md` says two items for each agent
+  in a round; in every round of this chat the owner named one
+  each, so that rule was not changed. A fresh checkout needs its
+  `.venv` made and `chmod +x run_cat.command` before the suite is
+  green. A test that holds the exact list of Tk's names a file
+  uses stands in the window's and in the dot's tests: an item
+  that adds a call on Tk is told it may add its name there.

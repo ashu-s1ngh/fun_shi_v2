@@ -3,6 +3,7 @@ import sys
 
 import pytest
 
+from deskcat.menu import Entry, Menu
 from deskcat.windows import startup
 
 from .conftest import PROJECT_ROOT
@@ -543,6 +544,116 @@ def test_a_refusal_to_switch_off_is_not_remembered(winreg):
 def test_no_winreg_at_all_cannot_be_switched_off(monkeypatch):
     monkeypatch.setitem(sys.modules, "winreg", None)  # the import fails, as on this Mac
     assert startup.stop_at_login() is False
+
+
+NO_COMMAND = "/Users/me/cat_companion"  # not a whole Windows path: a Mac's
+
+
+def switch_in(monkeypatch, folder=FOLDER):
+    """The switch of a cat that lives in this folder."""
+    monkeypatch.setattr(startup, "_own_folder", lambda: pathlib.PureWindowsPath(folder))
+    return startup.LoginSwitch()
+
+
+def test_the_switch_says_what_the_registry_says_on_every_call_and_keeps_nothing(winreg, monkeypatch):
+    switch = switch_in(monkeypatch)
+    assert switch.starts() is True
+    del winreg.run["DeskCat"]  # switched off, in Task Manager for one
+    assert switch.starts() is False
+    winreg.run["DeskCat"] = OLD
+    assert switch.starts() is True
+    assert winreg.asked == ["DeskCat"] * 3 and winreg.left_open() == 0
+    assert vars(switch) == {}
+
+
+def test_the_switch_set_to_on_writes_the_login_command_and_set_to_off_deletes_it(winreg, monkeypatch):
+    switch = switch_in(monkeypatch)
+    del winreg.run["DeskCat"]
+    assert switch.set(True) is True
+    assert startup.login_command() == AT_LOGIN
+    assert winreg.written == [("DeskCat", 0, winreg.REG_SZ, AT_LOGIN)] and winreg.deleted == []
+    assert winreg.run == {"DeskCat": (AT_LOGIN, REG_SZ)} and switch.starts() is True
+    assert switch.set(False) is True
+    assert winreg.deleted == ["DeskCat"] and len(winreg.written) == 1
+    assert winreg.run == {} and switch.starts() is False
+    assert winreg.left_open() == 0
+
+
+def test_with_no_good_command_set_to_on_writes_nothing_and_opens_no_key(winreg, monkeypatch):
+    switch = switch_in(monkeypatch, NO_COMMAND)
+    winreg.run["DeskCat"] = OLD
+    assert startup.login_command() is None
+    assert switch.set(True) is False
+    assert winreg.created == [] and winreg.opened == [] and winreg.written == [] and winreg.handles == []
+    assert winreg.run == {"DeskCat": OLD}
+
+
+@pytest.mark.parametrize(
+    "starts, folder, available",
+    [(True, FOLDER, True), (True, NO_COMMAND, True), (False, FOLDER, True), (False, NO_COMMAND, False)],
+)
+def test_the_switch_can_be_turned_off_whenever_it_is_on_and_on_only_with_a_good_command(
+    winreg, monkeypatch, starts, folder, available
+):
+    switch = switch_in(monkeypatch, folder)
+    if not starts:
+        del winreg.run["DeskCat"]
+    assert switch.available() is available
+    assert winreg.written == [] and winreg.deleted == [] and winreg.left_open() == 0
+
+
+@pytest.mark.parametrize("error", ERRORS)
+@pytest.mark.parametrize(
+    "refused, on",
+    [("create_error", True), ("set_error", True), ("open_error", False), ("delete_error", False)],
+)
+def test_a_refusal_from_windows_is_a_no_from_the_switch_both_ways_and_no_error(winreg, monkeypatch, refused, on, error):
+    switch = switch_in(monkeypatch)
+    winreg.run["DeskCat"] = OLD
+    setattr(winreg, refused, error)
+    assert switch.set(on) is False
+    assert winreg.run == {"DeskCat": OLD} and winreg.left_open() == 0
+
+
+def test_no_winreg_at_all_is_a_switch_that_stands_at_off_and_cannot_be_set(monkeypatch):
+    monkeypatch.setitem(sys.modules, "winreg", None)  # the import fails, as on this Mac
+    switch = switch_in(monkeypatch)
+    assert switch.starts() is False
+    assert switch.set(True) is False
+    assert switch.set(False) is False
+    assert switch.starts() is False
+
+
+class NoLoop:
+    """In place of the loop, which Start at login never asks: a cat that has
+    not started."""
+
+    cat = None
+
+
+def unused(*asked):
+    raise AssertionError("Start at login asks no name, no end and no time")
+
+
+def test_the_real_menu_shows_the_tick_the_registry_says_and_a_choice_turns_it_over(winreg, monkeypatch):
+    menu = Menu(NoLoop(), unused, unused, switch_in(monkeypatch))
+    assert menu.entries[-2] == Entry("login", "Start at login", enabled=True, checked=True)
+    menu.choose("login", unused)
+    assert menu.entries[-2] == Entry("login", "Start at login", enabled=True, checked=False)
+    assert winreg.run == {}
+    menu.choose("login", unused)
+    assert menu.entries[-2] == Entry("login", "Start at login", enabled=True, checked=True)
+    assert winreg.run == {"DeskCat": (AT_LOGIN, REG_SZ)}
+    assert winreg.left_open() == 0
+
+
+def test_in_the_real_menu_a_cat_with_no_good_command_can_be_switched_off_and_then_no_more_on(winreg, monkeypatch):
+    menu = Menu(NoLoop(), unused, unused, switch_in(monkeypatch, NO_COMMAND))
+    assert menu.entries[-2] == Entry("login", "Start at login", enabled=True, checked=True)
+    menu.choose("login", unused)
+    assert menu.entries[-2] == Entry("login", "Start at login", enabled=False, checked=False)
+    menu.choose("login", unused)  # greyed out: nothing is asked for
+    assert winreg.run == {} and winreg.written == [] and winreg.created == []
 
 
 def test_no_other_test_sees_the_fake_registry():

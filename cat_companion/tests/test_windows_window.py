@@ -48,8 +48,17 @@ def fake_tkinter():
 
             return call
 
+    class TclError(Exception):
+        """What Tk raises when it cannot do what it was asked."""
+
     class Tk(Widget):
-        pass
+        pointer = (0, 0)  # where the mouse pointer is as Tk counts, or the error Tk raises when asked
+
+        def winfo_pointerxy(self):
+            log.append(("Tk.winfo_pointerxy", (), {}))
+            if isinstance(self.pointer, Exception):
+                raise self.pointer
+            return self.pointer
 
     class Label(Widget):
         image = None
@@ -72,7 +81,7 @@ def fake_tkinter():
             larger.data = self.data  # the same pixels, each one drawn larger
             return larger
 
-    fake.Tk, fake.Label, fake.PhotoImage = Tk, Label, PhotoImage
+    fake.Tk, fake.Label, fake.PhotoImage, fake.TclError = Tk, Label, PhotoImage, TclError
     return fake
 
 
@@ -653,6 +662,86 @@ def test_the_app_reaches_the_tk_root_through_a_function_of_the_module_not_a_meth
     assert not hasattr(win.CatWindow, "tk_root")
 
 
+def asked_where(win, window, x, y):
+    """What pointer() says with the mouse pointer there on the screen, as Tk
+    counts: from the top-left corner, y downward."""
+    win.tkinter.tk.pointer = (x, y)
+    return win.pointer(window)
+
+
+@pytest.mark.parametrize(
+    "on_screen, place",
+    [
+        ((300, 500), (300, 540)),
+        ((0, 0), (0, 1040)),  # the top-left corner of the screen
+        ((1919, 1079), (1919, -39)),  # on the taskbar, below the ground: given as it is
+        ((5, 1040), (5, 0)),  # on the ground
+        ((1040, 5), (1040, 1035)),  # across is across and down is down
+        ((-200, 1300), (-200, -260)),  # on a second screen, left of this one and lower
+    ],
+)
+def test_the_pointer_asked_for_is_given_in_the_logics_coordinates_wherever_it_is(win, on_screen, place):
+    window = win.CatWindow()
+    assert win.pointer(window) == (0, 1040)  # where the fake's pointer is until a test moves it
+    assert asked_where(win, window, *on_screen) == place
+    # As a mouse event's place there, and the bottom-left corner of a cat put there is under it.
+    assert win._pointer(at(*on_screen)) == place
+    window.move_to(*place)
+    across, down = map(int, re.findall(r"-?\d+", said(win, "Tk.geometry")[-1][0][0]))
+    assert (across, down + SIDE) == on_screen
+
+
+def test_the_pointer_asked_for_follows_a_work_area_that_changed_between_two_asks(win):
+    window = win.CatWindow()
+    assert asked_where(win, window, 300, 500) == (300, 540)
+    win.user32.area = (0, 0, 1920, 1000)  # the taskbar grew and the other bars went
+    assert asked_where(win, window, 300, 500) == (300, 500)
+    win.user32.area = (0, 40, 1920, 1080)  # the taskbar went to the top: the ground is the screen's edge
+    assert asked_where(win, window, 300, 500) == (300, 580)
+    assert win.user32.asked == [(0x0030, 0, 0)] * 3  # asked each time, and once
+
+
+def test_the_pointer_asked_for_is_nowhere_without_a_work_area_and_nothing_is_raised_or_remembered(win):
+    window = win.CatWindow()
+    win.user32.answer = 0
+    assert asked_where(win, window, 300, 500) is None
+    win.user32.answer = 1
+    assert asked_where(win, window, 300, 500) == (300, 540)
+
+
+def test_the_pointer_asked_for_is_nowhere_when_tk_cannot_say_and_nothing_is_raised_or_remembered(win):
+    window = win.CatWindow()
+    win.tkinter.tk.pointer = win.tkinter.TclError('can\'t invoke "winfo" command: application has been destroyed')
+    assert win.pointer(window) is None
+    assert asked_where(win, window, 300, 500) == (300, 540)
+
+
+def test_a_pointer_that_is_not_on_this_screen_is_nowhere_and_one_with_only_one_minus_one_is_a_place(win):
+    window = win.CatWindow()
+    assert asked_where(win, window, -1, -1) is None
+    assert asked_where(win, window, -1, 500) == (-1, 540)
+    assert asked_where(win, window, 300, -1) == (300, 1041)
+    assert asked_where(win, window, -2, -2) == (-2, 1042)
+
+
+@pytest.mark.parametrize("where, answer", [((300, 500), 1), ((-1, -1), 1), ((300, 500), 0), ("an error", 1)])
+def test_asking_for_the_pointer_asks_tk_one_thing_at_most_and_does_nothing_to_the_window(win, where, answer):
+    window = win.CatWindow()
+    window.show()
+    win.tkinter.tk.pointer = win.tkinter.TclError("no") if where == "an error" else where
+    win.user32.answer = answer
+    before = len(win.tkinter.log)
+    win.pointer(window)
+    # With no work area there is no place to give, whatever Tk would say.
+    assert win.tkinter.log[before:] == [("Tk.winfo_pointerxy", (), {})] * answer
+
+
+def test_the_pointer_is_asked_through_a_function_of_the_module_not_a_method(win):
+    assert callable(win.pointer) and win.pointer.__module__ == MODULE
+    # Like tk_root: the macOS window has nothing like it, so it is no method.
+    assert not hasattr(win.CatWindow, "pointer") and not hasattr(win.CatWindow(), "pointer")
+
+
 def public_methods(source):
     """{name: arguments} of CatWindow, read from the source without importing it."""
     (cat_window,) = [node for node in ast.parse(source.read_text()).body if getattr(node, "name", "") == "CatWindow"]
@@ -738,6 +827,7 @@ def test_every_tkinter_class_and_method_used_exists_in_the_real_tkinter():
     classes, methods, plain = used_in_source(SOURCE.read_text(), PLAIN)
     assert classes == ["Label", "PhotoImage", "Tk"]
     assert {"withdraw", "overrideredirect", "attributes", "deiconify", "geometry", "put", "zoom", "bind"} <= set(methods)
+    assert "winfo_pointerxy" in methods
     assert plain == PLAIN  # nothing is listed that is not there
     assert missing_from_real_tkinter(classes, methods) == ""
     wrong = missing_from_real_tkinter([*classes, "Lable"], [*methods, "overrideredirekt"])

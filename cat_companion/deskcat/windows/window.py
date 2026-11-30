@@ -210,3 +210,33 @@ def hide(window):
     nothing. A function and not a method of the window, for the reason tk_root
     is one."""
     window._root.withdraw()
+
+
+def pointer(window):
+    """Where the mouse pointer is now, wherever it is on the screen, in the
+    logic's coordinates, as _pointer() gives a mouse event's. For the chase:
+    a cat that runs after the laser dot asks on every tick, and Tk tells of
+    the mouse only while it is on the cat's own window.
+
+    The pointer's own place: nothing is taken off for the size of the cat.
+    Tk is asked once, for both numbers of one moment, and nothing is done to
+    the window.
+
+    None when Windows gives no work area, when Tk cannot say (a window that
+    is gone) and when the pointer is not on this screen. Never raises for
+    those: this is to run inside the tick, where an error ends the cat.
+
+    A function and not a method of the window, for the reason tk_root is
+    one. Nothing calls it yet, and it has not run on a Windows PC.
+    """
+    try:
+        ground = _work_area().bottom
+        x, y = window._root.winfo_pointerxy()
+    except (OSError, tkinter.TclError):
+        return None
+    # Tk's answer for a pointer that is not on this screen is -1 for both:
+    # from memory, not seen on a PC. Only one of them at -1 is a real place,
+    # one pixel left of the screen or above it, and is given.
+    if (x, y) == (-1, -1):
+        return None
+    return (x, ground - y)

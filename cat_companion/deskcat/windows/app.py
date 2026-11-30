@@ -9,6 +9,9 @@ wrapped by `own` in _stay(), and so is the opening of the menu. The mouse
 goes from the window straight to the driver, and so does what is chosen
 from the menu: the window that asks for a name opens inside that call.
 
+The menu is handed the switch for "Start at login" from startup.py: the
+menu asks it each time it opens, and turns it when its entry is chosen.
+
 The launcher starts the cat with no console and cannot ask Windows whether
 a cat is there. Windows deletes no file that a program holds open, so the
 cat holds one open, LOCK, for as long as it lives: "can I delete it?" is
@@ -35,6 +38,7 @@ from deskcat.loop import Loop
 from deskcat.menu import Menu
 from deskcat.windows.fullscreen import app_is_full_screen, screen_is_locked
 from deskcat.windows.menu import CatMenu, ask_name
+from deskcat.windows.startup import LoginSwitch
 from deskcat.windows.window import CatWindow, hide, tk_root
 
 NO_START = "The cat could not start:"
@@ -281,8 +285,10 @@ def _stay(path, clock, stop):
     # root, which is bound in here: the menu's logic knows of no root. No
     # `try` round it: it is asked inside the driver's choose, and the driver
     # lets no error out. Quit only ends the main loop: the save comes after
-    # it, as on every other way out.
-    menu = Menu(loop, functools.partial(ask_name, root), root.quit)
+    # it, as on every other way out. Start at login is the switch from
+    # startup.py, one made here and handed in: it keeps nothing and asks
+    # Windows each time, so the menu shows what the registry says now.
+    menu = Menu(loop, functools.partial(ask_name, root), root.quit, LoginSwitch())
     driver = Driver(loop, Hand(loop.cat), menu, clock, set_timer)
     # The mouse: the driver and not the hand. The window catches nothing, and
     # the driver lets no error out into Tk. It also shows the cat at once, so

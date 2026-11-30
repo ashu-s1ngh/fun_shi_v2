@@ -3,7 +3,7 @@ import random
 
 import pytest
 
-from deskcat.brain import IDLE, SLEEP, WANDER, Brain
+from deskcat.brain import CHASE, IDLE, SLEEP, WANDER, Brain
 from deskcat.personality import Personality
 
 NOON, MIDNIGHT = 12, 0
@@ -407,3 +407,145 @@ def test_over_the_same_seeds_the_most_playful_cat_walks_more_often_than_the_leas
 
     assert walks(1.0) > walks(0.5) > walks(0.0) > 0
     assert walks(0.5) == sum(after_idle(seed, 50, NOON).state == WANDER for seed in SEEDS)
+
+
+def cat_in(state):
+    """A cat in this state and its generator: asleep by a nap, in a chase that has just begun."""
+    for seed in SEEDS:
+        cat, rng = brain(seed)
+        if state == SLEEP:
+            cat.nap()
+        elif state == CHASE:
+            cat.chase()
+        elif state == WANDER:
+            cat.tick(cat.remaining, 90, NOON, BOUNDS)
+        if cat.state == state:
+            return cat, rng
+    raise AssertionError(f"no seed gives {state}")
+
+
+def twin_of(rng):
+    """A second generator that draws what this one would draw next."""
+    twin = random.Random()
+    twin.setstate(rng.getstate())
+    return twin
+
+
+@pytest.mark.parametrize("state", [IDLE, WANDER, SLEEP])
+def test_a_chase_starts_at_once_from_idle_a_walk_or_sleep_for_one_minute_and_draws_nothing(state):
+    cat, rng = cat_in(state)
+    assert cat.state == state
+    before = rng.getstate()
+    cat.chase()
+    assert facts(cat) == (CHASE, None, 60.0) and Brain.CHASE_SECONDS == 60.0
+    assert rng.getstate() == before
+
+
+def test_a_chase_asked_for_in_the_middle_of_one_does_not_start_the_minute_again():
+    cat, rng = cat_in(CHASE)
+    cat.tick(20, 50, NOON, BOUNDS)
+    before = (facts(cat), rng.getstate())
+    assert before[0] == (CHASE, None, 40.0)
+    cat.chase()
+    assert (facts(cat), rng.getstate()) == before
+
+
+@pytest.mark.parametrize("energy", [90, 0])
+def test_ticks_count_the_minute_down_and_draw_nothing(energy):
+    cat, rng = cat_in(CHASE)
+    before = rng.getstate()
+    for tick in range(1, 120):
+        cat.tick(0.5, energy, MIDNIGHT, BOUNDS)
+        assert facts(cat) == (CHASE, None, 60 - tick / 2)
+    # Time going backwards or standing still is ignored here as in any state.
+    for seconds in (0, -10, math.nan):
+        cat.tick(seconds, energy, MIDNIGHT, BOUNDS)
+    assert facts(cat) == (CHASE, None, 0.5) and rng.getstate() == before
+
+
+@pytest.mark.parametrize("seconds", [60, 60.5, 10_000, 10**400, math.inf])
+@pytest.mark.parametrize(("energy", "hour"), [(90, NOON), (50, MIDNIGHT), (19.99, NOON), (0, MIDNIGHT)])
+def test_a_chase_whose_minute_is_over_ends_in_idle_by_one_draw_and_not_by_weight_for_a_tired_cat_too(
+    seconds, energy, hour
+):
+    for seed in range(20):
+        cat, rng = brain(seed)
+        cat.chase()
+        twin = twin_of(rng)
+        cat.tick(seconds, energy, hour, BOUNDS)
+        # The one draw is the idle's length; the time left over is dropped.
+        length = twin.uniform(*Brain.IDLE_SECONDS)
+        assert facts(cat) == (IDLE, None, length) and 3 <= length <= 10
+        assert rng.getstate() == twin.getstate()
+
+
+def test_the_last_tick_of_a_chase_asks_for_no_draw_by_weight_and_the_rules_are_back_after_the_idle():
+    class NoWeights(random.Random):
+        def choices(self, population, weights):
+            raise AssertionError("a chase does not end in a draw by weight")
+
+    cat = Brain(NoWeights(0))
+    cat.chase()
+    cat.tick(59.5, 0, NOON, BOUNDS)
+    assert cat.state == CHASE
+    cat.tick(0.5, 0, NOON, BOUNDS)
+    assert cat.state == IDLE
+    # From here on the tired cat is under its rule again: nothing but sleep.
+    tired, _ = cat_in(CHASE)
+    tired.tick(60, 0, NOON, BOUNDS)
+    tired.tick(tired.remaining, 0, NOON, BOUNDS)
+    assert tired.state == SLEEP
+
+
+def test_end_chase_ends_a_chase_at_once_in_idle():
+    cat, rng = cat_in(CHASE)
+    cat.tick(20, 50, NOON, BOUNDS)
+    twin = twin_of(rng)
+    cat.end_chase()
+    assert facts(cat) == (IDLE, None, twin.uniform(*Brain.IDLE_SECONDS))
+    assert rng.getstate() == twin.getstate()
+
+
+@pytest.mark.parametrize("state", [IDLE, WANDER, SLEEP])
+def test_end_chase_changes_nothing_and_draws_nothing_when_the_cat_is_not_chasing(state):
+    cat, rng = cat_in(state)
+    before = (facts(cat), rng.getstate())
+    cat.end_chase()
+    assert (facts(cat), rng.getstate()) == before and cat.state == state
+
+
+def test_nap_ends_a_chase_in_sleep():
+    cat, _ = cat_in(CHASE)
+    cat.nap()
+    assert (cat.state, cat.target_x) == (SLEEP, None)
+    assert 60 <= cat.remaining <= 300
+
+
+def test_wake_and_arrived_do_nothing_to_a_chase():
+    cat, rng = cat_in(CHASE)
+    cat.tick(20, 50, NOON, BOUNDS)
+    before = (facts(cat), rng.getstate())
+    cat.wake()
+    cat.arrived()
+    assert (facts(cat), rng.getstate()) == before and facts(cat) == (CHASE, None, 40.0)
+
+
+@pytest.mark.parametrize(
+    ("energy", "hour", "bounds"),
+    [(math.nan, NOON, BOUNDS), (None, NOON, BOUNDS), (50, 24, BOUNDS), (50, None, BOUNDS), (50, NOON, (10, 5)), (50, NOON, (0, math.inf))],
+)
+@pytest.mark.parametrize("seconds", [0.1, 60])
+def test_a_bad_energy_hour_or_bounds_is_refused_in_a_chase_as_always(seconds, energy, hour, bounds):
+    cat, rng = cat_in(CHASE)
+    before = (facts(cat), rng.getstate())
+    with pytest.raises(ValueError):
+        cat.tick(seconds, energy, hour, bounds)
+    assert (facts(cat), rng.getstate()) == before
+
+
+def test_the_weights_know_no_chase_and_it_is_a_state_of_its_own():
+    assert CHASE == "chase" and CHASE not in (IDLE, WANDER, SLEEP)
+    for energy in (0, 50, 100):
+        for hour in (NOON, MIDNIGHT):
+            for personality in (None, MIDDLE):
+                assert set(Brain.weights(energy, hour, personality)) == {IDLE, WANDER, SLEEP}

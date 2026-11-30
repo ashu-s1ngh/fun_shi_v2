@@ -1,7 +1,9 @@
 """The cat itself: its brain, its place in the world, its energy and what it shows."""
 
+import sys
+
 from deskcat.animation import RIGHT, Player
-from deskcat.brain import IDLE, SLEEP, WANDER, Brain
+from deskcat.brain import CHASE, IDLE, SLEEP, WANDER, Brain
 from deskcat.needs import Energy
 
 
@@ -9,7 +11,15 @@ class Cat:
     """One tick() for the app to call, and the few things a hand can do to a cat.
 
     A cat that is held, in the air or landing is busy: its brain waits, and a
-    click or the menu's Sleep does nothing until it is standing again.
+    click, the menu's Sleep or being told to chase does nothing until it is
+    standing again.
+
+    A cat can be told to chase and to stop. The chase is the brain's, and
+    its minute is too: here it is only asked for and asked about. Picking
+    the cat up ends a chase; a click does nothing to one. A chasing cat runs
+    toward the pointer that tick() is handed, and stands when it is there:
+    it shows the walk on a tick in which it ran and idle on one in which it
+    stood.
     """
 
     # How often a walk ends with the cat sitting down, since idle is "stand or sit".
@@ -20,6 +30,13 @@ class Cat:
     # must stay above Brain.WANDER_PACE, or a walk across all of the ground
     # would not arrive in its time.
     SLOWEST_PACE = 0.6
+    # A chase is this many times the walk: 180 points a second, and 108 for a
+    # tired cat. A guess until the cat is seen on a PC.
+    RUN_PACE = 3.0
+    # As near to the dot as this, in points, the cat is at it: it stands and
+    # does not turn, or a hand that trembles would flip it left and right.
+    # A guess until the cat is seen on a PC.
+    CHASE_REACH = 8.0
 
     def __init__(self, world, rng, energy=100.0, personality=None):
         self._world = world
@@ -31,6 +48,8 @@ class Cat:
         self._held = False
         self._landing = False
         self._sitting = False
+        # Whether the cat ran in the tick just gone: what a chasing cat shows.
+        self._ran = False
         self._show()
 
     @staticmethod
@@ -78,6 +97,13 @@ class Cat:
         return self._player.name == "sleep"
 
     @property
+    def chasing(self):
+        """Whether the cat is in a chase. Asked of the brain each time and not
+        kept here, so the two cannot disagree: whatever ends the chase in the
+        brain (its minute, the menu's Sleep) has ended it here too."""
+        return self._brain.state == CHASE
+
+    @property
     def held(self):
         return self._held
 
@@ -89,11 +115,17 @@ class Cat:
     def _busy(self):
         return self._held or self._landing or not self._world.on_ground
 
-    def tick(self, seconds, now):
+    def tick(self, seconds, now, pointer_x=None):
         """Let time pass; `now` is the local date and time. Time going backwards is ignored.
 
         The time is first spent in the animation already showing and only then
         is the next one chosen, so a new animation starts on its first frame.
+
+        `pointer_x` is where the dot is, as an x for the cat: the place of its
+        left corner when it stands at the dot. Only a cat that is chasing and
+        on its feet looks at it, and runs toward it; with None that cat stands.
+        One that is no real number is refused then, with ValueError. Any other
+        cat does not look at it at all, also not to refuse it.
         """
         if not seconds > 0:
             return
@@ -106,21 +138,48 @@ class Cat:
         elif not self._world.on_ground:
             self._landing = self._world.fall(seconds)
         elif not self._landing:
-            self._think(seconds, now.hour + now.minute / 60 + now.second / 3600)
+            self._think(seconds, now.hour + now.minute / 60 + now.second / 3600, pointer_x)
         self._show()
 
-    def _think(self, seconds, hour):
+    def _think(self, seconds, hour, pointer_x):
         brain = self._brain
         walked = brain.state == WANDER
+        # Asked anew on every tick: a cat that ran and now stands at the dot
+        # shows that it stands on this very tick.
+        self._ran = False
         brain.tick(seconds, self._energy.value, hour, self._world.x_range)
         if brain.state == WANDER:
             walked = True
             if self._world.walk_toward(brain.target_x, seconds, self.pace_at(self._energy.value)):
                 brain.arrived()
+        # After the brain: on the tick its minute ends the cat is no longer
+        # chasing and does not run.
+        elif brain.state == CHASE and pointer_x is not None:
+            self._run_toward(pointer_x, seconds)
         if brain.state != IDLE:
             self._sitting = False
         elif walked:
             self._sitting = self._rng.random() < self.SIT_CHANCE
+
+    def _run_toward(self, pointer_x, seconds):
+        """One tick of a chase: toward the dot, or standing when the cat is at it."""
+        # Refused here, by the world's own rule for a number, and before the
+        # pointer is brought inside the ground: a nan would pass through that
+        # unnoticed, and the world is asked only when the cat runs.
+        is_number = isinstance(pointer_x, (int, float)) and not isinstance(pointer_x, bool)
+        if not is_number or not -sys.float_info.max <= pointer_x <= sys.float_info.max:
+            raise ValueError(f"pointer_x must be a finite number or None, not {pointer_x!r}")
+        # The nearest place the cat can stand: a dot beyond an edge is chased
+        # to that edge, where the cat is then at it.
+        left, right = self._world.x_range
+        place = min(right, max(left, pointer_x))
+        if abs(place - self._world.x) <= self.CHASE_REACH:
+            return
+        # Never past the place, and it turns the cat the way it runs. A tired
+        # cat runs slower by the same share as it walks slower. Farther off
+        # than its reach, the cat always moves here: it ran.
+        self._ran = True
+        self._world.walk_toward(place, seconds, self.RUN_PACE * self.pace_at(self._energy.value))
 
     def _show(self):
         if self._held:
@@ -133,21 +192,34 @@ class Cat:
             name = "walk"
         elif self._brain.state == SLEEP:
             name = "sleep"
+        elif self._brain.state == CHASE and self._ran:
+            # The walk's frames, until the run has frames of its own. Both are
+            # asked: what is left of a run from a chase that has ended must not
+            # show, so a cat stopped in mid-run shows what it then is, at once.
+            name = "walk"
         else:
+            # Also a chasing cat on a tick in which it stood: at the dot, at an
+            # edge with the dot beyond it, or with no dot to run to. It is
+            # never sitting.
             name = "sit" if self._sitting else "idle"
         self._player.play(name)
         # The "zzz" of sleep reads backwards when mirrored.
         self._player.facing = RIGHT if name == "sleep" else self._world.facing
 
     def pick_up(self):
-        """Held from now on. It wakes the cat and ends its walk, so it is put down standing."""
+        """Held from now on. It wakes the cat and ends its walk or its chase,
+        so it is put down standing. A chase ended here stays ended: it is not
+        taken up again when the cat is dropped."""
         if self._held:
             return
         self._held = True
         self._landing = False
         self._sitting = False
+        # Each one is ignored by the brain in any state but its own, so a cat
+        # that was only standing is picked up with nothing drawn.
         self._brain.wake()
         self._brain.arrived()
+        self._brain.end_chase()
         self._show()
 
     def drag_to(self, x, y):
@@ -171,10 +243,33 @@ class Cat:
         self._sitting = False
         self._show()
 
+    def chase(self):
+        """Start a chase: the cat is up and awake at once, from standing,
+        sitting, a walk or sleep. Ignored while busy. In a chase already, its
+        minute is not started again."""
+        if self._busy:
+            return
+        self._brain.chase()
+        self._sitting = False
+        # A chase begins standing, whatever the last one ended with.
+        self._ran = False
+        # At once and not on the next tick: `asleep` is read from what is
+        # shown, and a cat that slept is awake from this call on.
+        self._show()
+
+    def stop_chase(self):
+        """End a chase at once: the cat stands. Ignored when it is not chasing."""
+        self._brain.end_chase()
+        self._show()
+
     def poke(self):
         """The click: wakes a sleeping cat, sits a walking one down, and turns
-        sitting into standing and back. Ignored while busy."""
+        sitting into standing and back. Ignored while busy, and in a chase."""
         if self._busy:
+            return
+        # A click is how one would try to get the pointer back from the cat,
+        # not a wish to end the game: the chase goes on as if nothing was.
+        if self.chasing:
             return
         if self._brain.state == SLEEP:
             self._brain.wake()

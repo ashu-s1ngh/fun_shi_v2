@@ -17,9 +17,10 @@ import deskcat.windows
 from deskcat import store
 from deskcat.__main__ import main
 from deskcat.sprites import ORANGE_TABBY, SIZE, to_rgba
+from deskcat.windows import startup
 
 from .conftest import PROJECT_ROOT
-from .test_windows_menu import AS_MADE, add_menu_fakes
+from .test_windows_menu import AS_MADE, add_menu_fakes, ticks
 from .test_windows_window import (
     KEY,
     SIDE,
@@ -39,6 +40,9 @@ REAL_SAVE = store.DEFAULT_PATH
 NOON = datetime(2026, 11, 28, 12, 0, 0)
 # Only a Windows Python has it; anywhere else the tests make one up.
 BREAK = getattr(signal, "SIGBREAK", 21)
+# What the app's menu holds: the five as made and, before Quit, the switch,
+# which can be turned unless a test says otherwise.
+WITH_SWITCH = [*AS_MADE[:-1], ("Start at login", "normal"), AS_MADE[-1]]
 
 
 class Ended(BaseException):
@@ -109,16 +113,55 @@ def add_main_loop(fake):
     return fake
 
 
+def fake_switch():
+    """A class to stand where the app has LoginSwitch, a new one for each app
+    that is loaded. `stands` is what starts() says and `reachable` what
+    available() says; a turn moves `stands`. `fails` maps a call to the error
+    it raises, `made` holds each switch the app made and `turned` the ways
+    it was asked to turn."""
+
+    class Switch:
+        stands, reachable, fails, made, turned = False, True, {}, [], []
+
+        def __init__(self):
+            self.made.append(self)
+
+        def _answer(self, name, answer):
+            if name in self.fails:
+                raise self.fails[name]
+            return answer
+
+        def starts(self):
+            return self._answer("starts", self.stands)
+
+        def available(self):
+            return self._answer("available", self.reachable)
+
+        def set(self, on):
+            self.turned.append(on)
+            self._answer("set", None)
+            type(self).stands = on
+            return True
+
+    return Switch
+
+
 @contextlib.contextmanager
 def loaded_app():
     """deskcat.windows.app, and the window and the menu under it, bound to a
     fake tkinter with a main loop, menus and name windows; all of it is gone
-    afterwards."""
+    afterwards. Its LoginSwitch is a fake one, and the one it had is kept as
+    `real_switch`."""
     before = {name: sys.modules.pop(name, None) for name in (MODULE, MENU_MODULE)}
     with loaded_window() as window:
         add_main_loop(add_menu_fakes(window.tkinter))
         try:
-            yield importlib.import_module(MODULE)
+            module = importlib.import_module(MODULE)
+            # Here, so that it holds for every test there is and will be: no
+            # app under test reaches the registry. On a Windows PC the real
+            # switch would write to it at a choice of Start at login.
+            module.real_switch, module.LoginSwitch = module.LoginSwitch, fake_switch()
+            yield module
         finally:
             for name, module in before.items():
                 vars(deskcat.windows).pop(name.rpartition(".")[2], None)
@@ -611,7 +654,7 @@ def test_a_menu_that_cannot_open_stays_out_of_tk_is_shown_saves_once_and_ends_wi
         x, y = on_the_cat(win)
         mouse(win, "<Button-3>", x, y)  # as Tk calls the label's binding: an error out of it would be in Tk
         # Tried where the click was, and the mouse let go; the end is asked for and nothing saved yet.
-        assert tk_menu.shown == [(x, y, AS_MADE), "let go"]
+        assert tk_menu.shown == [(x, y, WITH_SWITCH), "let go"]
         assert names_in(win)[-1] == "Tk.quit" and not path.exists()
         win.tkinter.wait(60000)
         raise AssertionError("the main loop went on after the error")
@@ -1358,7 +1401,7 @@ def test_the_cat_ticks_on_under_an_open_name_window_and_the_name_is_saved_once_w
     assert run(win, during, path=path) == 0
 
 
-def test_a_right_click_on_the_real_cat_opens_the_menu_there_with_the_five_entries_and_lets_the_mouse_go(win, real):
+def test_a_right_click_on_the_real_cat_opens_the_menu_there_with_the_six_entries_and_lets_the_mouse_go(win, real):
     def during():
         tk_menu = real.menu.menu
         assert tk_menu.parent is win.tkinter.tk and tk_menu.shown == []  # on the root, and shut until asked for
@@ -1366,7 +1409,7 @@ def test_a_right_click_on_the_real_cat_opens_the_menu_there_with_the_five_entrie
         (left, top), (x, y) = corner(win), on_the_cat(win)
         mouse(win, "<Button-3>", x, y)
         # Where the click was on the screen, not in the window.
-        assert tk_menu.shown == [(x, y, AS_MADE), "let go"] and (x, y) != (x - left, y - top)
+        assert tk_menu.shown == [(x, y, WITH_SWITCH), "let go"] and (x, y) != (x - left, y - top)
         assert not real.loop.cat.held and real.ticks == [at(100)]  # and the cat itself heard nothing of it
 
     run(win, during)
@@ -1398,6 +1441,118 @@ def test_quit_from_the_opened_menu_ends_the_main_loop_and_the_one_save_comes_aft
     names = names_in(win)
     assert names[-3:] == ["Tk.quit", "store.save", "Tk.destroy"] and names.count("store.save") == 1
     assert saved_at(path) == "2026-11-28T12:00:05" and len(real.ticks) == 50
+
+
+def test_the_switch_the_app_names_is_the_one_from_startup_and_the_tests_get_a_fake_made_once(win):
+    assert win.real_switch is startup.LoginSwitch
+    assert win.LoginSwitch is not startup.LoginSwitch and win.LoginSwitch.made == []
+    run(win)
+    # One switch for the menu, and a switch: not the class itself.
+    assert [type(switch) for switch in win.LoginSwitch.made] == [win.LoginSwitch]
+
+
+@pytest.mark.parametrize("starts", [True, False])
+@pytest.mark.parametrize("available, state", [(True, "normal"), (False, "disabled")])
+def test_the_opened_menu_holds_start_at_login_before_quit_with_the_tick_and_the_state_the_switch_says(
+    win, real, starts, available, state
+):
+    win.LoginSwitch.stands, win.LoginSwitch.reachable = starts, available
+
+    def during():
+        x, y = on_the_cat(win)
+        mouse(win, "<Button-3>", x, y)
+        held = [*AS_MADE[:-1], ("Start at login", state), AS_MADE[-1]]
+        assert real.menu.menu.shown == [(x, y, held), "let go"]
+        assert ticks(real.menu) == [None, None, None, None, starts, None]  # greyed out it still shows it
+
+    run(win, during)
+
+
+def test_a_choice_of_start_at_login_turns_the_switch_once_the_other_way_and_the_next_opening_shows_it(
+    win, real, tmp_path
+):
+    path = tmp_path / "state.json"
+
+    def during():
+        switch, (x, y) = win.LoginSwitch, on_the_cat(win)
+        pick(win, real, "Start at login")  # the click and the choice, as Tk makes them
+        assert switch.turned == [True]
+        mouse(win, "<Button-3>", x, y)
+        assert ticks(real.menu)[-2] is True
+        pick(win, real, "Start at login")
+        assert switch.turned == [True, False]
+        mouse(win, "<Button-3>", x, y)
+        assert ticks(real.menu)[-2] is False
+        # The one switch all along, and nothing of the cat's is saved for it.
+        assert len(switch.made) == 1 and not path.exists()
+
+    assert run(win, during, path=path) == 0
+
+
+@pytest.mark.parametrize("asked", ["starts", "available"])
+def test_a_switch_that_cannot_be_asked_as_the_menu_opens_is_shown_and_the_menu_opens_as_it_was_and_the_cat_stays(
+    win, real, capsys, tmp_path, asked
+):
+    path = tmp_path / "state.json"
+
+    def during():
+        win.LoginSwitch.fails[asked] = RuntimeError("the switch is broken")
+        x, y = on_the_cat(win)
+        mouse(win, "<Button-3>", x, y)  # as Tk calls the label's binding: an error out of it would be in Tk
+        # The menu's own rule (CatMenu.popup): it opens as it was, here as it was made.
+        assert real.menu.menu.shown == [(x, y, WITH_SWITCH), "let go"] and ticks(real.menu)[-2] is False
+        assert "Tk.quit" not in names_in(win) and not path.exists()
+        win.tkinter.wait(1000)
+        assert len(real.ticks) == 10  # the cat goes on
+
+    assert run(win, during, path=path) == 0
+    assert capsys.readouterr().err.count("RuntimeError: the switch is broken") == 1
+
+
+@pytest.mark.parametrize("asked", ["starts", "set"])
+def test_an_error_from_the_switch_at_a_choice_stays_out_of_tk_is_shown_saves_and_ends_the_process_with_code_1(
+    win, real, saves, monkeypatch, capsys, tmp_path, asked
+):
+    path = tmp_path / "state.json"
+
+    def gone(code):
+        # The driver's rule for an error in a choice. The process would be
+        # gone here; the test goes on, to look at what came before.
+        win.tkinter.log.append(("os._exit", (code,), {}))
+
+    def during():
+        win.tkinter.wait(2000)
+        switch, (x, y) = win.LoginSwitch, on_the_cat(win)
+        mouse(win, "<Button-3>", x, y)  # opened while the switch still answers
+        (command,) = [command for label, _, command in real.menu.menu.items if label == "Start at login"]
+        switch.fails[asked] = RuntimeError("the switch is broken")
+        command()  # as Tk calls the item: an error out of it would be in Tk
+        assert names_in(win)[-2:] == ["store.save", "os._exit"] and said(win, "os._exit") == [((1,), {})]
+        assert names_in(win).count("store.save") == 1 and saved_at(path) == "2026-11-28T12:00:02"
+        assert switch.turned == ([True] if asked == "set" else [])
+
+    monkeypatch.setattr(os, "_exit", gone)
+    run(win, during, path=path)
+    assert capsys.readouterr().err.count("RuntimeError: the switch is broken") == 1
+
+
+def test_no_registry_is_reached_by_an_app_whose_menu_is_opened_and_whose_switch_is_turned(win, real, monkeypatch):
+    reached = []
+
+    class Trap(types.ModuleType):
+        def __getattr__(self, name):
+            # Written down too: an error may be caught and only shown.
+            reached.append(name)
+            raise AssertionError(f"an app under test reached the registry: winreg.{name}")
+
+    monkeypatch.setitem(sys.modules, "winreg", Trap("winreg"))
+
+    def during():
+        pick(win, real, "Start at login")
+        pick(win, real, "Start at login")
+
+    run(win, during)
+    assert reached == [] and win.LoginSwitch.turned == [True, False]
 
 
 def test_a_drag_picks_the_real_cat_up_and_drops_it_and_the_window_follows_between_two_ticks(win, real):

@@ -11,6 +11,8 @@ from deskcat.personality import Personality
 from deskcat.sprites import ANIMATIONS, mirror
 from deskcat.world import World
 
+from .test_brain import twin_of
+
 NOON = datetime(2026, 11, 28, 12, 0, 0)
 BOUNDS = (0, 1000, 500)
 BUSY = {"dragged", "fall", "land"}
@@ -453,3 +455,443 @@ def test_a_cat_that_is_held_falling_or_asleep_is_not_walked_at_any_pace(energy):
     for pet, shows in ((held, "dragged"), (falling, "fall"), (asleep, "sleep")):
         x = pet.x
         assert run(pet, 3) == [shows] * 3 and pet.x == x
+
+
+def a_cat(doing, energy=100.0):
+    """A cat that shows this (idle, sit, walk or sleep) and its generator: a real one, so that a draw is seen."""
+    for seed in range(50):
+        rng = random.Random(seed)
+        pet = cat(x=100, energy=energy, rng=rng)
+        if doing == "sit":
+            pet.poke()
+        elif doing == "sleep":
+            pet.nap()
+        elif doing == "walk":
+            run(pet, 110)
+        if pet.animation == doing:
+            return pet, rng
+    raise AssertionError(f"no seed gives a cat that shows {doing}")
+
+
+each_start = pytest.mark.parametrize("doing", ["idle", "sit", "walk", "sleep"])
+
+
+@each_start
+def test_a_cat_told_to_chase_is_up_awake_and_chasing_at_once_and_nothing_is_drawn(doing):
+    pet, rng = a_cat(doing)
+    before, where = rng.getstate(), (pet.x, pet.y, pet.energy, pet.held)
+    assert not pet.chasing
+    pet.chase()
+    assert (pet.chasing, pet.sitting, pet.asleep, pet.animation) == (True, False, False, "idle")
+    assert rng.getstate() == before and (pet.x, pet.y, pet.energy, pet.held) == where
+
+
+def test_chase_is_ignored_while_held_falling_or_landing():
+    rng = random.Random(0)
+    pet = cat(rng=rng)
+    pet.pick_up()
+    phases = []
+    while pet.animation in BUSY and len(phases) < 50:
+        if len(phases) == 3:
+            pet.drop(300, 200)
+        phases.append(pet.animation)
+        before = (facts(pet), rng.getstate())
+        pet.chase()
+        assert (facts(pet), rng.getstate()) == before and not pet.chasing
+        pet.tick(0.1, NOON)
+    assert set(phases) == BUSY
+    assert run(pet, 20) == ["idle"] * 20 and not pet.chasing
+
+
+def test_a_chase_asked_for_in_the_middle_of_one_still_ends_a_minute_after_the_first():
+    pet, rng = a_cat("idle")
+    pet.chase()
+    pet.tick(30, NOON)
+    before = (facts(pet), rng.getstate())
+    pet.chase()
+    assert (facts(pet), rng.getstate()) == before and pet.chasing
+    pet.tick(29.5, NOON)
+    assert pet.chasing
+    pet.tick(0.5, NOON)
+    assert not pet.chasing
+
+
+@each_start
+def test_a_chasing_cat_stands_where_it_is_for_its_minute_and_then_stands_idle_by_one_draw(doing):
+    pet, rng = a_cat(doing)
+    pet.chase()
+    x, energy, twin = pet.x, pet.energy, twin_of(rng)
+    for _ in range(119):
+        pet.tick(0.5, NOON)
+        assert (pet.chasing, pet.animation, pet.sitting, pet.x, pet.y) == (True, "idle", False, x, 0)
+    assert rng.getstate() == twin.getstate()
+    pet.tick(0.5, NOON)
+    assert (pet.chasing, pet.animation, pet.sitting, pet.asleep, pet.x) == (False, "idle", False, False, x)
+    # The idle's length and nothing else: no draw by weight, and none for sitting down.
+    twin.uniform(*Brain.IDLE_SECONDS)
+    assert rng.getstate() == twin.getstate()
+    # As an awake cat's, for the whole minute, whatever it did before.
+    assert pet.energy == pytest.approx(energy - Energy.FALL_PER_MINUTE)
+    assert run(pet, 29) == ["idle"] * 29
+
+
+def test_a_tired_cat_chases_too_and_is_not_asleep_on_the_tick_its_minute_ends():
+    pet, _ = a_cat("sleep", energy=5.0)
+    pet.chase()
+    assert set(run(pet, 590)) == {"idle"} and pet.chasing
+    assert set(run(pet, 20)) == {"idle"} and not pet.chasing
+    # It stands through the idle it won, and only then is it under the tired cat's rule again.
+    assert set(run_until(pet, "sleep")[:-1]) == {"idle"} and pet.energy < Brain.TIRED
+
+
+def test_stop_chase_ends_a_chase_at_once_and_the_cat_stands():
+    pet, rng = a_cat("sleep")
+    pet.chase()
+    pet.tick(20, NOON)
+    twin = twin_of(rng)
+    pet.stop_chase()
+    assert (pet.chasing, pet.animation, pet.sitting, pet.asleep) == (False, "idle", False, False)
+    twin.uniform(*Brain.IDLE_SECONDS)
+    assert rng.getstate() == twin.getstate()
+    assert run(pet, 29) == ["idle"] * 29
+
+
+@each_start
+def test_stop_chase_changes_nothing_and_draws_nothing_when_the_cat_is_not_chasing(doing):
+    pet, rng = a_cat(doing)
+    before = (facts(pet), rng.getstate())
+    pet.stop_chase()
+    assert (facts(pet), rng.getstate()) == before and pet.animation == doing
+
+
+def test_the_menus_sleep_ends_a_chase():
+    pet, _ = a_cat("idle")
+    pet.chase()
+    pet.tick(20, NOON)
+    pet.nap()
+    assert (pet.chasing, pet.asleep, pet.animation) == (False, True, "sleep")
+    assert run(pet, 590) == ["sleep"] * 590 and not pet.chasing
+
+
+def test_picking_up_a_chasing_cat_ends_the_chase_by_one_draw_and_it_is_held():
+    pet, rng = a_cat("idle")
+    pet.chase()
+    pet.tick(20, NOON)
+    twin = twin_of(rng)
+    pet.pick_up()
+    assert (pet.chasing, pet.held, pet.sitting, pet.animation) == (False, True, False, "dragged")
+    # The length of the idle it is put down in, and nothing else.
+    twin.uniform(*Brain.IDLE_SECONDS)
+    assert rng.getstate() == twin.getstate()
+    pet.pick_up()
+    assert rng.getstate() == twin.getstate() and pet.held
+
+
+@pytest.mark.parametrize("height", [200, 0])
+def test_a_chase_ended_by_a_pick_up_is_not_taken_up_again_when_the_cat_is_put_down(height):
+    pet, _ = a_cat("idle")
+    pet.chase()
+    pet.tick(20, NOON)
+    pet.pick_up()
+    assert run(pet, 50) == ["dragged"] * 50 and not pet.chasing
+    pet.drop(300, height)
+    assert (pet.chasing, pet.held, pet.animation) == (False, False, "fall" if height else "idle")
+    seen = run_until(pet, "idle") if height else []
+    assert set(seen) == ({"fall", "land", "idle"} if height else set())
+    assert (pet.chasing, pet.sitting, pet.x, pet.y) == (False, False, 300, 0)
+    # Well past the 40 seconds its minute had left, whether the brain waited while it was held or not.
+    for _ in range(200):
+        pet.tick(0.5, NOON)
+        assert not pet.chasing
+
+
+@pytest.mark.parametrize(("doing", "draws"), [("idle", 0), ("sit", 0), ("walk", 1), ("sleep", 1)])
+def test_a_cat_that_is_not_chasing_is_picked_up_with_the_draws_it_always_was(doing, draws):
+    pet, rng = a_cat(doing)
+    twin = twin_of(rng)
+    pet.pick_up()
+    # None for a cat that stood or sat; the idle a walk or a sleep ends in for the others.
+    for _ in range(draws):
+        twin.uniform(*Brain.IDLE_SECONDS)
+    assert rng.getstate() == twin.getstate()
+    assert (pet.held, pet.chasing, pet.sitting, pet.animation) == (True, False, False, "dragged")
+
+
+def test_a_click_does_nothing_to_a_chasing_cat_and_its_minute_ends_when_it_would_have():
+    pet, rng = a_cat("idle")
+    pet.chase()
+    before = rng.getstate()
+    for _ in range(119):
+        shown = facts(pet)
+        pet.poke()
+        assert facts(pet) == shown and (pet.chasing, pet.sitting, pet.animation) == (True, False, "idle")
+        pet.tick(0.5, NOON)
+    pet.poke()
+    assert pet.chasing and rng.getstate() == before
+    pet.tick(0.5, NOON)
+    assert (pet.chasing, pet.sitting, pet.animation) == (False, False, "idle")
+
+
+def test_a_click_sits_the_cat_down_again_once_its_chase_has_ended():
+    pet, _ = a_cat("idle")
+    pet.chase()
+    pet.poke()
+    pet.tick(60, NOON)
+    assert (pet.chasing, pet.sitting) == (False, False)
+    pet.poke()
+    assert (pet.animation, pet.sitting) == ("sit", True)
+    pet.poke()
+    assert (pet.animation, pet.sitting) == ("idle", False)
+
+
+def chaser(x=500.0, energy=100.0, bounds=BOUNDS):
+    """A cat in a chase that has just begun, standing at x and facing right, and its generator: a real one."""
+    rng = random.Random(0)
+    pet = Cat(World(bounds, x), rng, energy)
+    pet.chase()
+    return pet, rng
+
+
+def faces(pet):
+    """Which way the cat is drawn, whatever it shows: all the art faces right."""
+    frames = ANIMATIONS[pet.animation].frames
+    return "right" if pet.frame in frames else "left" if mirror(pet.frame) in frames else None
+
+
+def chased(pet, pointer_x, ticks, seconds=0.1):
+    """Where the cat was after each tick of a chase with the dot there."""
+    xs = []
+    for _ in range(ticks):
+        pet.tick(seconds, NOON, pointer_x)
+        xs.append(pet.x)
+    return xs
+
+
+@pytest.mark.parametrize(("pointer_x", "way", "side"), [(900, 1, "right"), (100, -1, "left")])
+def test_a_rested_chasing_cat_runs_180_points_a_second_toward_the_pointer_and_faces_that_way(pointer_x, way, side):
+    pet, _ = chaser(x=500)
+    assert faces(pet) == "right"
+    xs = [500] + chased(pet, pointer_x, 10)
+    assert [after - before for before, after in zip(xs, xs[1:])] == pytest.approx([way * 18.0] * 10)
+    assert pet.x == pytest.approx(500 + way * 180) and faces(pet) == side and pet.chasing
+    assert (Cat.RUN_PACE, Cat.CHASE_REACH) == (3.0, 8.0)
+
+
+@pytest.mark.parametrize("energy", [20.0, 5.0, 0.0])
+def test_a_tired_cat_chases_too_at_the_slowest_pace_which_is_108_points_a_second(energy):
+    pet, _ = chaser(x=100, energy=energy)
+    assert chased(pet, 900, 2, seconds=0.5) == pytest.approx([154.0, 208.0]) and pet.chasing
+
+
+def test_a_cat_between_tired_and_half_rested_chases_at_the_pace_of_its_energy():
+    pet, _ = chaser(x=100, energy=35.4)
+    for _ in range(5):
+        x = pet.x
+        pet.tick(0.1, NOON, 900)
+        assert pet.x - x == pytest.approx(18.0 * Cat.pace_at(pet.energy))
+    assert pet.x - x == pytest.approx(18.0 * 0.8, abs=0.1) and 20 < pet.energy < 50
+
+
+def test_a_chasing_cat_arrives_at_the_pointer_and_never_passes_it():
+    pet, _ = chaser(x=500)
+    xs = chased(pet, 600, 30)
+    assert xs[:5] == pytest.approx([518, 536, 554, 572, 590]) and xs[5:] == [600] * 25
+    back, _ = chaser(x=500)
+    assert chased(back, 400, 30)[5:] == [400] * 25
+    # A step that ends within its reach of the pointer is the last: 2 short of it, the cat is at it.
+    short, _ = chaser(x=500)
+    assert chased(short, 480, 10) == pytest.approx([482] * 10) and faces(short) == "left"
+
+
+def test_within_its_reach_of_the_pointer_a_chasing_cat_stands_and_does_not_turn():
+    for pointer_x in (495, 500, 503.5, 492, 508):
+        pet, _ = chaser(x=500)
+        assert chased(pet, pointer_x, 20) == [500] * 20 and faces(pet) == "right"
+    # Having run to the left, it does not turn for a pointer a little to its right either.
+    pet, _ = chaser(x=500)
+    assert chased(pet, 400, 10)[-1] == 400 and faces(pet) == "left"
+    assert chased(pet, 408, 20) == [400] * 20 and faces(pet) == "left"
+
+
+@pytest.mark.parametrize(("pointer_x", "side"), [(491.9, "left"), (508.1, "right"), (517.9, "right")])
+def test_just_beyond_its_reach_a_chasing_cat_goes_to_the_pointer(pointer_x, side):
+    pet, _ = chaser(x=500)
+    assert chased(pet, pointer_x, 3) == [pointer_x] * 3 and faces(pet) == side
+
+
+def test_with_no_pointer_a_chasing_cat_stands_and_no_time_moves_it_nowhere():
+    pet, _ = chaser(x=500)
+    assert chased(pet, None, 50) == [500] * 50 and pet.chasing
+    for seconds in (0, -1, math.nan):
+        pet.tick(seconds, NOON, 900)
+    assert pet.x == 500
+    assert chased(pet, 900, 1) == pytest.approx([518]) and chased(pet, None, 5) == [pet.x] * 5
+
+
+@pytest.mark.parametrize(("pointer_x", "edge", "side"), [(5000, 1000, "right"), (-300, 0, "left"), (10**30, 1000, "right")])
+def test_a_pointer_beyond_an_edge_takes_the_cat_to_that_edge_and_there_it_stands(pointer_x, edge, side):
+    pet, _ = chaser(x=500)
+    xs = chased(pet, pointer_x, 60)
+    assert all(0 <= x <= 1000 for x in xs) and xs[30:] == [edge] * 30
+    assert faces(pet) == side and pet.chasing
+
+
+@pytest.mark.parametrize("x", [0, 500, 1000])
+@pytest.mark.parametrize("wrong", [math.nan, math.inf, -math.inf, 10**400, "500", True, [500]])
+def test_a_pointer_that_is_no_real_number_is_refused_in_a_chase_wherever_the_cat_stands(wrong, x):
+    pet, rng = chaser(x=x)
+    before = rng.getstate()
+    with pytest.raises(ValueError, match="^pointer_x must be a finite number or None"):
+        pet.tick(0.1, NOON, wrong)
+    assert (pet.x, pet.chasing) == (x, True) and rng.getstate() == before
+
+
+def not_chasing(doing):
+    """A cat that is not chasing, by what it shows, and its generator; the same cat each time it is asked for."""
+    pet, rng = a_cat("idle" if doing in ("dragged", "fall") else doing)
+    if doing in ("dragged", "fall"):
+        pet.pick_up()
+    if doing == "fall":
+        pet.drop(300, 400)
+    assert pet.animation == doing and not pet.chasing
+    return pet, rng
+
+
+@pytest.mark.parametrize("pointer_x", [900, -50, math.nan, math.inf, "500"])
+@pytest.mark.parametrize("doing", ["idle", "sit", "walk", "sleep", "dragged", "fall"])
+def test_a_cat_that_is_not_chasing_does_not_look_at_the_pointer_at_all(doing, pointer_x):
+    (pet, rng), (twin, twin_rng) = not_chasing(doing), not_chasing(doing)
+    for _ in range(400):
+        pet.tick(0.1, NOON, pointer_x)
+        twin.tick(0.1, NOON)
+        assert facts(pet) == facts(twin) and rng.getstate() == twin_rng.getstate()
+    assert not pet.chasing
+
+
+def test_on_the_tick_its_minute_ends_the_cat_does_not_run():
+    pet, _ = chaser(x=100)
+    assert chased(pet, None, 118, seconds=0.5) == [100] * 118
+    assert chased(pet, 900, 1, seconds=0.5) == [190] and pet.chasing
+    # A minute after the chase began. The brain is asked first, and the cat is no longer chasing.
+    assert chased(pet, 900, 1, seconds=0.5) == [190] and not pet.chasing
+    assert chased(pet, 900, 5) == [190] * 5
+
+
+def test_running_draws_nothing_and_costs_what_standing_awake_costs_and_the_minute_is_a_minute():
+    wide = (0, 20_000, 0)
+    (runner, rng), (stander, standing_rng) = chaser(x=0, bounds=wide), chaser(x=0, bounds=wide)
+    start = rng.getstate()
+    for tick in range(1, 120):
+        runner.tick(0.5, NOON, 20_000)
+        stander.tick(0.5, NOON)
+        assert runner.x == pytest.approx(90 * tick) and runner.chasing and stander.chasing
+        assert runner.energy == stander.energy and rng.getstate() == start
+    runner.tick(0.5, NOON, 20_000)
+    stander.tick(0.5, NOON)
+    assert runner.x == pytest.approx(90 * 119) and not runner.chasing and not stander.chasing
+    assert runner.energy == stander.energy == pytest.approx(100 - Energy.FALL_PER_MINUTE)
+    assert rng.getstate() == standing_rng.getstate() != start
+
+
+def watched(pet, pointer_x, ticks):
+    """What the cat showed after each tick with the dot there."""
+    seen = []
+    for _ in range(ticks):
+        pet.tick(0.1, NOON, pointer_x)
+        seen.append(pet.animation)
+    return seen
+
+
+def in_mid_run(x=500.0, pointer_x=900):
+    """A chasing cat that ran in its last three ticks, and so shows the walk."""
+    pet, _ = chaser(x=x)
+    assert watched(pet, pointer_x, 3) == ["walk"] * 3 and pet.chasing
+    return pet
+
+
+@pytest.mark.parametrize(("pointer_x", "side"), [(900, "right"), (100, "left")])
+def test_a_chasing_cat_shows_the_walk_at_its_own_speed_on_a_tick_in_which_it_ran_facing_the_way_it_ran(pointer_x, side):
+    pet, _ = chaser(x=500)
+    assert pet.animation == "idle"
+    walk = ANIMATIONS["walk"].frames
+    for tick in range(12):
+        pet.tick(0.1, NOON, pointer_x)
+        frame = walk[tick % len(walk)]
+        assert (pet.animation, pet.frame) == ("walk", frame if side == "right" else mirror(frame))
+        assert faces(pet) == side
+
+
+@pytest.mark.parametrize(("x", "pointer_x"), [(500, 505), (500, 492), (1000, 5000), (0, -300), (500, None)])
+def test_a_chasing_cat_shows_idle_on_a_tick_in_which_it_stood(x, pointer_x):
+    pet, _ = chaser(x=x)
+    assert watched(pet, pointer_x, 20) == ["idle"] * 20
+    assert (pet.x, pet.chasing, pet.sitting) == (x, True, False)
+
+
+def test_what_a_chasing_cat_shows_is_what_it_did_on_that_very_tick():
+    pet, _ = chaser(x=500)
+    # Five steps of 18, a last one of 10, and from then on it is there.
+    assert watched(pet, 600, 8) == ["walk"] * 6 + ["idle"] * 2 and pet.x == 600
+    assert watched(pet, 300, 1) == ["walk"] and faces(pet) == "left"
+    assert watched(pet, None, 1) == ["idle"]
+    assert watched(pet, 300, 1) == ["walk"]
+    assert watched(pet, pet.x + 5, 1) == ["idle"] and faces(pet) == "left"
+    # Run to an edge with the dot beyond it, the cat stands there too, within its reach of the edge.
+    assert watched(pet, -300, 60)[-20:] == ["idle"] * 20 and 0 <= pet.x <= Cat.CHASE_REACH
+
+
+def test_a_cat_stopped_in_mid_run_shows_idle_at_once_and_a_new_chase_begins_standing():
+    pet = in_mid_run()
+    pet.stop_chase()
+    assert (pet.animation, pet.frame, pet.chasing, pet.sitting) == ("idle", ANIMATIONS["idle"].frames[0], False, False)
+    pet.chase()
+    assert (pet.animation, pet.chasing) == ("idle", True)
+    assert watched(pet, None, 3) == ["idle"] * 3
+    assert watched(pet, 900, 1) == ["walk"]
+
+
+def test_a_cat_picked_up_in_mid_run_shows_dragged_then_falls_lands_and_stands_and_never_shows_the_walk():
+    pet = in_mid_run()
+    pet.pick_up()
+    assert pet.animation == "dragged" and watched(pet, 900, 5) == ["dragged"] * 5
+    pet.drop(300, 200)
+    # Short of the three seconds the idle it was put down in lasts at the least.
+    seen = [pet.animation] + watched(pet, 900, 25)
+    assert seen[0] == "fall" and set(seen) == {"fall", "land", "idle"} and seen[-10:] == ["idle"] * 10
+    assert (pet.x, pet.chasing) == (300, False)
+
+
+def test_a_cat_picked_up_in_mid_run_and_put_down_on_the_ground_stands_at_once():
+    pet = in_mid_run()
+    pet.pick_up()
+    pet.drop(300, 0)
+    assert (pet.animation, pet.x, pet.chasing) == ("idle", 300, False)
+    assert watched(pet, 900, 25) == ["idle"] * 25
+
+
+def test_the_minute_ending_right_after_a_tick_in_which_the_cat_ran_leaves_it_standing_idle():
+    pet, _ = chaser(x=0, bounds=(0, 20_000, 0))
+    for _ in range(119):
+        pet.tick(0.5, NOON, 20_000)
+        assert pet.animation == "walk" and pet.chasing
+    pet.tick(0.5, NOON, 20_000)
+    assert (pet.animation, pet.chasing, pet.sitting, pet.asleep) == ("idle", False, False, False)
+    assert watched(pet, 20_000, 25) == ["idle"] * 25
+
+
+def test_the_menus_sleep_in_mid_run_shows_sleep_at_once():
+    pet = in_mid_run()
+    pet.nap()
+    assert (pet.animation, pet.asleep, pet.chasing) == ("sleep", True, False)
+    assert watched(pet, 900, 20) == ["sleep"] * 20
+
+
+@pytest.mark.parametrize("how", [Cat.stop_chase, Cat.nap, Cat.pick_up])
+def test_after_a_chase_that_ended_in_mid_run_the_cat_shows_what_it_would_with_no_pointer(how):
+    pet, twin = in_mid_run(), in_mid_run()
+    for each in (pet, twin):
+        how(each)
+    for _ in range(400):
+        pet.tick(0.1, NOON, 900)
+        twin.tick(0.1, NOON)
+        assert facts(pet) == facts(twin)

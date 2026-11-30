@@ -1,4 +1,5 @@
-"""What the cat does next: stand about, walk somewhere or sleep."""
+"""What the cat does next: stand about, walk somewhere or sleep. And, when it
+is told to, chase for a minute."""
 
 import math
 
@@ -7,6 +8,8 @@ from deskcat.personality import Personality
 IDLE = "idle"
 WANDER = "wander"
 SLEEP = "sleep"
+# Never picked by the brain itself: a chase is asked for, with chase().
+CHASE = "chase"
 
 
 def _number(name, value):
@@ -18,10 +21,15 @@ def _number(name, value):
 
 
 class Brain:
-    """One state at a time; when its time is up the next is drawn by weight."""
+    """One state at a time; when its time is up the next is drawn by weight.
+
+    A chase is the one state that is not drawn: it starts when asked for, and
+    when its minute is up the cat stands idle."""
 
     IDLE_SECONDS = (3.0, 10.0)
     SLEEP_SECONDS = (60.0, 300.0)
+    # The whole of a chase. It ends by itself, so that the cat can win.
+    CHASE_SECONDS = 60.0
     # The least a walk is given before it ends by itself, in case the cat
     # never gets to its target. Wide ground gives more.
     WANDER_LIMIT = 30.0
@@ -73,6 +81,8 @@ class Brain:
         A personality pulls a lazy cat towards sleep and a playful one
         towards a walk, each from half to one and a half times. The two
         rules hold for every cat. Without one the weights are as they were.
+
+        A chase is not among them: it is asked for and never drawn.
         """
         energy = _number("energy", energy)
         if not 0 <= _number("hour", hour) < 24:
@@ -99,6 +109,10 @@ class Brain:
         At most one change per tick: time left over when a state ends is
         dropped, not carried into the next one. The app ticks every 0.1 s, and
         a long gap with the app closed is counted as rest elsewhere.
+
+        A chase whose minute is up ends in idle and not in a draw by weight,
+        for a tired cat too: a cat that has just won stands a moment before
+        anything else.
         """
         # Checked on every tick, so a bad value is reported at once and not
         # only on the tick where a state happens to end.
@@ -110,6 +124,9 @@ class Brain:
             return
         if seconds < self._remaining:
             self._remaining -= seconds
+            return
+        if self._state == CHASE:
+            self._idle()
             return
         # A weight of zero is left out of the draw, so "never" does not rest
         # on how the generator rounds.
@@ -135,8 +152,24 @@ class Brain:
             self._idle()
 
     def nap(self):
-        """Sleep at once, from any state, for a fresh 1 to 5 minutes."""
+        """Sleep at once, from any state, for a fresh 1 to 5 minutes. A chase ends with it."""
         self._enter(SLEEP, self._rng.uniform(*self.SLEEP_SECONDS))
+
+    def chase(self):
+        """Chase at once, from idle, a walk or sleep, for a fresh minute.
+
+        Ignored in a chase: its minute is never started again, or a chase
+        asked for over and over would have no end and the cat could not win.
+        Nothing is drawn: the length is fixed, and where the dot is gets
+        handed to the cat on each tick, so there is no target to keep here.
+        """
+        if self._state != CHASE:
+            self._enter(CHASE, self.CHASE_SECONDS)
+
+    def end_chase(self):
+        """End a chase at once: the cat stands idle. Ignored when the cat is not chasing."""
+        if self._state == CHASE:
+            self._idle()
 
     def _idle(self):
         self._enter(IDLE, self._rng.uniform(*self.IDLE_SECONDS))

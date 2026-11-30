@@ -1,6 +1,6 @@
 """Windows starting the cat when the user logs in: the question whether it
-does, the two hands that set the switch to on and to off, and the command
-that is written.
+does, the two hands that set the switch to on and to off, the command that is
+written, and the switch for the menu that is made of these four.
 
 Windows is told through one text value named DeskCat under the user's own Run
 key in the registry, holding the command to run. It is for this user only,
@@ -9,8 +9,10 @@ needs no administrator rights, and Windows lists it under Task Manager's
 
 On is the value written, off is the value deleted. The question, the
 switching on, the switching off and the command's text are here; the script
-the command names is start_cat.pyw in the cat's folder. Nothing calls any of
-the four yet. None of this has run on a Windows PC yet.
+the command names is start_cat.pyw in the cat's folder. LoginSwitch, at the
+end, calls the four: it is the switch the menu takes (deskcat/menu.py).
+The app (app.py) makes one and hands it to the menu. None of this has run on
+a Windows PC yet.
 """
 
 from pathlib import Path, PureWindowsPath
@@ -181,3 +183,41 @@ def stop_at_login():
     except OSError:
         return False
     return True
+
+
+class LoginSwitch:
+    """The switch the menu takes for "Start at login", made of the four
+    functions above.
+
+    It keeps nothing between calls: every question goes to Windows again,
+    since the user can switch the cat off in Task Manager too. None of the
+    three raises, they run inside the callbacks Tk calls.
+    """
+
+    def starts(self):
+        """True when the cat starts at login now: starts_at_login()."""
+        return starts_at_login()
+
+    def available(self):
+        """True when the switch can be turned the way the menu would ask
+        next. A cat that starts at login can always be switched off, also
+        from a folder that gives no good command now: its value is still in
+        the registry and must not be left there for good. A cat that does not
+        start needs a good command to be switched on."""
+        return starts_at_login() or login_command() is not None
+
+    def set(self, on):
+        """Turns the switch on or off. True when it now stands as asked,
+        False when it could not be set and stays where it was.
+
+        On writes the command for the cat's own folder. Where that folder
+        gives no good command, nothing is written and Windows is not asked:
+        start_at_login() would answer None with a ValueError, and no error
+        may come out of here.
+        """
+        if not on:
+            return stop_at_login()
+        command = login_command()
+        if command is None:
+            return False
+        return start_at_login(command)
