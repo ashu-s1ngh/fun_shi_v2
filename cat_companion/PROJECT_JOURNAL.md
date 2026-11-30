@@ -2955,3 +2955,231 @@ Append only. Newest entry at the bottom.
   `.venv` made and `chmod +x run_cat.command` before the suite is
   green.
 
+## 2026-11-30: chat `fun-shi-v2-next` set up
+
+- A new checkout at commit dc75b16, which holds rounds 57 to 60
+  (committed by the owner's sync). The owner asked for
+  `../PREFERENCES.md` to be read and followed as a habit in this
+  chat and the environment made from it. All 11 sections (134
+  lines) were read and are followed from this turn. The file was
+  not changed: no rule is new.
+- Made, inside `cat_companion/` only: `.venv` (Python 3.15.2,
+  pytest 9.2.0 from `requirements-dev.txt`, pip with
+  `--no-cache-dir` and `PIP_CONFIG_FILE=/dev/null`), and
+  `.venv/tmp` as `TMPDIR`. Both are ignored by Git.
+- `chmod +x run_cat.command` was done before the first run (the
+  checkout brings it without its "can be run" mark, and
+  `test_launcher_can_be_double_clicked` fails without it). Git
+  shows that file as changed, the mark only; no line of it or of
+  any source file was edited. The suite: 1718 passed.
+- Where things stand: 146 boxes ticked, 8 open (all eight wait
+  for the owner's look: W3, W3i, W3j, W3k on a Windows PC; 11,
+  11d, 14, 14d parked for macOS).
+- The two agents are not started in this chat yet. Next, not
+  started: LZA2 for `logic` (a try first), LZA3 for `platform`
+  (cut first: drawn, then into the table), LZD for the main
+  agent.
+
+## 2026-11-30: round 61 (LZA2, LZA3a)
+
+- Asked by the owner: "LZA 2 for logic and LZA 3 for platform".
+  The two agents were started in this chat (once), one item each,
+  side by side. LZA2 went out whole; LZA3 was cut first and its
+  first part, LZA3a, went out.
+- LZA2 (`logic`): a chasing cat that ran in a tick shows "run"
+  and not "walk" (one name in `Cat._show`, and its words). The 12
+  named tests of `tests/test_cat.py` and `tests/test_loop.py`
+  changed, one new test, 8 mutation checks.
+- LZA3a (`platform`): `POUNCE` in `deskcat/sprites.py`, five
+  frames of one leap on the spot, with a helper `_lifted`; in no
+  table, used by nothing. 6 new tests and 20 more cases of the
+  tests for every frame, 23 mutation checks.
+- 1745 passed. Checked by the main agent for each: the change
+  read, the suite run, one mutation run again and put back; the
+  five frames looked at as text.
+- Docs: the checklist's round 61, the walkthrough's file map and
+  section 82, the spec's table and section 5 (Run: shown; Pounce:
+  drawn, not shown yet).
+- Nothing is committed (the last commit is dc75b16). Changed
+  since then: the four docs, `run_cat.command` (its "can be run"
+  mark only); `deskcat/cat.py`, `deskcat/sprites.py`;
+  `tests/test_cat.py`, `tests/test_loop.py`,
+  `tests/test_sprites.py`. No new file, no scratch file.
+- Next, not sent: LZA3b for `platform` ("pounce" into the table;
+  a try first), LZA4 for `logic` after it (the win plays the
+  pounce; to be sized first); LZA2w (words above "run" in
+  `sprites.py`) is the same file as LZA3b.
+
+## 2026-11-30: round 62 (LZA3b, LZA4a)
+
+- Asked by the owner: "LZA3B for platform and LZA4 for logic".
+  The same two agents, one item each, side by side. LZA3b went
+  out whole. LZA4 was tried on a copy first (21 test functions in
+  three files fail with the one name) and cut; its first part,
+  LZA4a, went out.
+- LZA3b (`platform`): "pounce" stands in `ANIMATIONS` at the
+  end, after "land", five frames at ten a second, played once;
+  nothing plays it yet. The four named tests of
+  `tests/test_sprites.py` changed, one new test, 20 mutation
+  checks.
+- LZA4a (`logic`): tests only, in `tests/test_cat.py`: `WIN`,
+  `WIN_FRAMES`, `WIN_TICKS` above `winner`, and the tests of the
+  win hold the name, the frames and the ticks by them; 13 names
+  set right; no test added or removed. Six mutations of `cat.py`
+  fail the same tests before and after.
+- 1746 passed. Checked by the main agent for each: the change
+  read, the suite run, one mutation run again and put back. The
+  try for LZA4b run again: 5 tests fail (4 in
+  `tests/test_loop.py`, 1 in `tests/test_menu.py`), where 21 did.
+- Docs: the checklist's round 62, the walkthrough's file map and
+  section 83, the spec's table and section 5 (Pounce: in the
+  table, not shown yet).
+- Nothing is committed (the last commit is dc75b16). Changed
+  since then: the four docs, `run_cat.command` (its "can be run"
+  mark only); `deskcat/cat.py`, `deskcat/sprites.py`;
+  `tests/test_cat.py`, `tests/test_loop.py`,
+  `tests/test_sprites.py`. No new file, no scratch file.
+- Next, not sent: LZA4b for `logic` (the win plays the pounce;
+  the try again first), LZA2w for `platform` (words only in
+  `sprites.py`; best after LZA4b).
+
+## 2026-11-30: round 63 (LZA4b)
+
+- Asked by the owner: "LZA4B for logic and only one agent this
+  time". One item, `logic` alone; `platform` got nothing. The try
+  was run again first (5 tests) and the item went out whole.
+- LZA4b (`logic`): the cat that has won shows "pounce" and not
+  "land" (one name in `Cat._show`, and the words of `cat.py`);
+  `WIN = "pounce"` in `tests/test_cat.py`; the five named tests
+  of `tests/test_loop.py` and `tests/test_menu.py` changed and
+  take `WIN` from the cat's tests; one more test holds both first
+  frames. No new test. 12 mutation checks.
+- 1746 passed. Checked by the main agent: the change read, the
+  suite run, one mutation run again and put back.
+- The laser dot's phase C is whole: run and pounce are drawn, in
+  the table and shown.
+- Docs: the checklist's round 63, the walkthrough's file map and
+  section 84, the spec's table and section 5.
+- Nothing is committed (the last commit is dc75b16). Changed
+  since then: the four docs, `run_cat.command` (its "can be run"
+  mark only); `deskcat/cat.py`, `deskcat/sprites.py`;
+  `tests/test_cat.py`, `tests/test_loop.py`,
+  `tests/test_menu.py`, `tests/test_sprites.py`. No new file, no
+  scratch file.
+- Next, not sent: LZAw (words only in `sprites.py` and
+  `menu.py`; to be sized first), LZD for the main agent.
+
+## 2026-11-30: round 64 (LZAw1, LZAw2)
+
+- Asked by the owner: "work on that next one" (LZAw). Words only
+  in two files, so cut by file: LZAw1 for `platform`
+  (`deskcat/sprites.py`), LZAw2 for `logic` (`deskcat/menu.py`),
+  side by side.
+- LZAw1: the three places that said "nothing plays it yet" say
+  who plays the run and the pounce. LZAw2: the two places that
+  said "held, falling or landing" name the pounce of a win too.
+- No code and no test changed: each file's code has the checksum
+  taken before the items went out. 1746 passed.
+- Docs: the checklist's round 64, the walkthrough's section 85.
+- Nothing is committed (the last commit is dc75b16). Changed
+  since then: the four docs, `run_cat.command` (its "can be run"
+  mark only); `deskcat/cat.py`, `deskcat/menu.py`,
+  `deskcat/sprites.py`; `tests/test_cat.py`,
+  `tests/test_loop.py`, `tests/test_menu.py`,
+  `tests/test_sprites.py`. No new file, no scratch file.
+- Next, not sent: LZAw3 (two loose places in words, found in
+  this round), LZD for the main agent.
+
+## 2026-11-30: round 65 (LZAw3)
+
+- Asked by the owner: "LZAW 32, and only one ... not two agents
+  for this turn" (dictated; read as LZAw3). One item, `logic`
+  alone; `platform` got nothing. It went out whole.
+- LZAw3: three comments. In `deskcat/sprites.py` the pounce's
+  speed is "as the walk, the run, the fall and the land go"; in
+  `deskcat/cat.py` two places say "no random number" where they
+  said "nothing ... drawn".
+- No code and no test changed: each file's code has the checksum
+  taken before the item went out. 1746 passed.
+- Docs: the checklist's round 65, the walkthrough's section 86.
+- Nothing is committed (the last commit is dc75b16). Changed
+  since then: the four docs, `run_cat.command` (its "can be run"
+  mark only); `deskcat/cat.py`, `deskcat/menu.py`,
+  `deskcat/sprites.py`; `tests/test_cat.py`,
+  `tests/test_loop.py`, `tests/test_menu.py`,
+  `tests/test_sprites.py`. No new file, no scratch file.
+- Next, not started: LZD for the main agent (docs only; to be
+  sized first); after it the furniture's plan.
+
+## 2026-11-30: round 66 (LZD1)
+
+- Asked by the owner: "LCD" (dictated; read as LZD). The main
+  agent's own item, docs only; the two agents got nothing. LZD
+  was cut in three (the lines for "Start at login", the lines for
+  the laser dot, the spec's section 5) and the first part done.
+- LZD1 (this is S1n): W3k has lines 34 to 41, from the "For the
+  owner's look" notes of S1a, S1b, S1c, S1d, S1g, S1i, S1l and
+  S1m. The number in line 40 was tried with `login_command`
+  first (107 characters of folder path are taken, 108 are not).
+  One note left out with its reason; one line added that is from
+  no item (a moved cat's tick).
+- No code changed. 1746 passed.
+- Docs: the checklist (W3k and round 66), the walkthrough's
+  section 87.
+- Nothing is committed (the last commit is dc75b16). Changed
+  since then: the four docs, `run_cat.command` (its "can be run"
+  mark only); `deskcat/cat.py`, `deskcat/menu.py`,
+  `deskcat/sprites.py`; `tests/test_cat.py`,
+  `tests/test_loop.py`, `tests/test_menu.py`,
+  `tests/test_sprites.py`. No new file, no scratch file.
+- Next, not started: LZD2 (the laser dot's lines for W3k), then
+  LZD3 (the spec's section 5), both the main agent's.
+
+## 2026-11-30: chat `fun-shi-v2-next` wrapped up
+
+- Asked by the owner: to wrap up, and to fulfil any promise left
+  open. None is open: every reply named what is next, as
+  information, and nothing of it was promised or begun. Nothing
+  runs in the background: no routine was made in this chat, both
+  agents have finished, no command is left running.
+- The suite once more: 1746 passed.
+- The docs against the code: the walkthrough's file map
+  (`sprites.py`, `cat.py`, `menu.py`), the spec's table and its
+  laser dot lines say what the code does (the run and the pounce
+  drawn, in the table and shown). Nothing was behind.
+- What this chat did, rounds 61 to 66, on top of commit dc75b16:
+  a chasing cat that ran shows the run (LZA2); the five pounce
+  frames are drawn and stand in the table as "pounce", played
+  once (LZA3a, LZA3b); the tests of the win take what it shows
+  from one place, and the win plays the pounce (LZA4a, LZA4b);
+  the words of `sprites.py`, `menu.py` and `cat.py` say so
+  (LZAw1, LZAw2, LZAw3); the owner's list W3k has lines 34 to 41
+  for "Start at login" (LZD1, which is S1n). The laser dot's
+  phases A, B and C are whole. 155 boxes ticked, 8 open (all
+  eight wait for the owner's look: W3, W3i, W3j, W3k on a PC;
+  11, 11d, 14, 14d parked for macOS).
+- Nothing is committed. Git shows 12 files changed and none new:
+  the four docs; `run_cat.command` (its "can be run" mark only,
+  from the setup); in `deskcat/`: `cat.py`, `menu.py`,
+  `sprites.py`; in `tests/`: `test_cat.py`, `test_loop.py`,
+  `test_menu.py`, `test_sprites.py`. `../PREFERENCES.md` was not
+  changed. No scratch files, no `data/` folder.
+- For whoever goes on, in the checklist's order: LZD2, the main
+  agent's, docs only (the laser dot's lines for W3k, from about
+  18 "For the owner's look" notes in LZP1 to LZP6, LZ7b, LZA1a,
+  LZA3a and LZA4b; to be looked at for its size again first).
+  LZD3, the same (the spec's section 5 on the laser dot, in
+  full). Then phase 2's next feature, the furniture, which needs
+  its plan first, as the laser dot did: a reading-only report by
+  `logic`, then the picks by the main agent. Known and not items
+  yet: an error in a later step of the dot's timer goes into Tk;
+  no test holds that every leg of the pounce is closed; a cat
+  whose folder was moved shows a tick for the old place (W3k
+  line 41).
+- The two agents live only in this chat; another chat starts its
+  own two once. `../PREFERENCES.md` says two items for each agent
+  in a round; in every round of this chat the owner named one
+  each, and twice one agent only, so that rule was not changed. A
+  fresh checkout needs its `.venv` made and `chmod +x
+  run_cat.command` before the suite is green.
+

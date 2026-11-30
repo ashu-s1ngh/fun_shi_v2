@@ -40,11 +40,11 @@ versions made by mirroring.
 | Sleep (breathing, "zzz") | 4 | v1 |
 | Dragged (dangling by the scruff) | 2 | v1 |
 | Fall (2, loops while in the air) and land (2, plays once) | 4 | v1 |
-| Run | 6 | later; drawn on 2026-11-30 (checklist items LZA1a, LZA1b), not shown yet |
+| Run | 6 | later; drawn on 2026-11-30 and shown by the cat that chases the laser dot (checklist items LZA1a, LZA1b, LZA2) |
 | Jump | 5 | later |
 | Groom (lick paw) | 6 | later |
 | Stretch and yawn | 5 | later |
-| Pounce | 5 | later |
+| Pounce | 5 | later; drawn on 2026-11-30, plays once, shown by the cat that has won the laser dot (checklist items LZA3a, LZA3b, LZA4b) |
 | Purr / being petted | 4 | later |
 | Eat | 6 | later |
 | Loaf | 2 | later |
@@ -104,9 +104,10 @@ needs (section 6) and the time of day.
   chases flat out. Switches itself off after a minute so the cat can "win".
   Built for Windows on 2026-11-30 (checklist items LZ1 to LZ7b and LZP1 to
   LZP5c): "Laser dot" with a tick in the cat's right-click menu, after Sleep; a
-  red dot of its own rides on the pointer, which is left as it is. The cat still
-  runs with the walk's frames: the run's six are drawn and not shown yet (items
-  LZA1a, LZA1b), the pounce's are not drawn. Never run on a PC.
+  red dot of its own rides on the pointer, which is left as it is. The cat runs
+  with the run's six frames (items LZA1a, LZA1b, LZA2). When the minute is
+  over the cat pounces once where it stands, with the pounce's five frames, and
+  then sits (items LZA3a, LZA3b, LZA4a, LZA4b). Never run on a PC.
 - Furniture: a bed, a cardboard box and a scratching post, added from the menu
   and dragged to where they should stand. Each can be put away again.
 - Photo: a menu item that saves the cat's current pose as a PNG with a clear

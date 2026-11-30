@@ -385,10 +385,58 @@ def _crouched(frame, drop):
     return (CLEAR * SIZE,) * drop + frame[:27] + frame[27 + drop:]
 
 
+def _lifted(frame, lift):
+    """The frame moved up `lift` rows; the rows left under it are clear."""
+    return frame[lift:] + (CLEAR * SIZE,) * lift
+
+
 # Hits the ground with legs folded and eyes shut, then is almost up again.
 LAND = (
     _with_rows(_crouched(_STAND, 3), {13: _EYES_SHUT[10], 14: _EYES_SHUT[11]}),
     _crouched(_STAND, 1),
+)
+
+# One leap up and down on the spot, in five. The window stays where it is
+# while an animation plays, so the leap is drawn inside the cat's own 32 rows,
+# and here the whole cat moves, the head too; the eyes stay open all the way.
+# Wound up: crouched three rows low, all four feet down. The push: a row
+# higher than it stands, the hind legs stretched down to the ground and the
+# front paws lifted. In the air: three rows higher than it stands, the hind
+# legs trailing and the front ones reaching forward and down, no foot on the
+# ground. Down on the front paws: a row higher than it stands again, the front
+# legs stretched down to the ground a column ahead, the hind feet still up
+# behind. The catch: crouched two rows low over the front paws where they
+# came down, the hind feet under it again. It stands in the table below as
+# "pounce", and a cat that has won the dot's chase plays it once.
+POUNCE = (
+    _crouched(_STAND, 3),
+    _with_rows(_lifted(_STAND, 1), {
+        27: ".....kook.kook.....kook.kook....",
+        28: ".....kook.kook.....kwwk.kwwk....",
+        29: ".....kook.kook.....kkkk.kkkk....",
+        30: ".....kwwk.kwwk..................",
+        31: ".....kkkk.kkkk..................",
+    }),
+    _with_rows(_lifted(_STAND, 3), {
+        24: "...kkookkkook......kook.kook....",
+        25: "..kookkkookk........kook.kook...",
+        26: ".kwwk.kwwk...........kook.kook..",
+        27: ".kkkk.kkkk...........kwwk.kwwk..",
+        28: ".....................kkkk.kkkk..",
+    }),
+    _with_rows(_lifted(_STAND, 1), {
+        26: "....kook.kook.....kook.kook.....",
+        27: "...kook.kook.......kook.kook....",
+        28: "...kwwk.kwwk.......kook.kook....",
+        29: "...kkkk.kkkk.......kook.kook....",
+        30: "...................kwwk.kwwk....",
+        31: "...................kkkk.kkkk....",
+    }),
+    _with_rows(_crouched(_STAND, 2), {
+        29: ".....kook.kook.....kook.kook....",
+        30: ".....kwwk.kwwk.....kwwk.kwwk....",
+        31: ".....kkkk.kkkk.....kkkk.kkkk....",
+    }),
 )
 
 
@@ -403,10 +451,11 @@ class Animation(NamedTuple):
 ANIMATIONS = {
     "idle": Animation(IDLE, fps=2, loops=True),
     "walk": Animation(WALK, fps=10, loops=True),
-    # For the cat that chases the dot; nothing plays it yet. Ten a second is a
-    # guess until it is seen on a PC: one bound takes 0.6 seconds. Five, the
-    # next speed down that divides 10, would hold each frame for two ticks,
-    # and a running cat covers 36 points in them.
+    # For the cat that chases the dot: it plays this on a tick in which it
+    # ran, and idle on one in which it stood. Ten a second is a guess until
+    # it is seen on a PC: one bound takes 0.6 seconds. Five, the next speed
+    # down that divides 10, would hold each frame for two ticks, and a
+    # running cat covers 36 points in them.
     "run": Animation(RUN, fps=10, loops=True),
     "sit": Animation(SIT, fps=1, loops=True),
     "sleep": Animation(SLEEP, fps=1, loops=True),
@@ -415,4 +464,10 @@ ANIMATIONS = {
     # land plays once when the ground is reached.
     "fall": Animation(FALL, fps=10, loops=True),
     "land": Animation(LAND, fps=10, loops=False),
+    # For the cat that wins the dot's chase: when the chase's minute is over
+    # it plays this where it stands, once, like the land, and then sits. Ten
+    # a second, as the walk, the run, the fall and the land go: the five take
+    # half a second, and that is kept short because the cat is busy for as
+    # long as its win shows. A guess until it is seen on a PC.
+    "pounce": Animation(POUNCE, fps=10, loops=False),
 }

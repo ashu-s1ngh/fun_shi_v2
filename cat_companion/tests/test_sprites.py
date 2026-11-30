@@ -9,6 +9,7 @@ from deskcat.sprites import (
     IDLE,
     LAND,
     ORANGE_TABBY,
+    POUNCE,
     RUN,
     SIT,
     SIZE,
@@ -25,9 +26,10 @@ V1_FRAME_COUNTS = {"idle": 4, "walk": 6, "sit": 2, "sleep": 4, "dragged": 2, "fa
 # Frames a second, as chosen for the cat: idle, sit and dragged are slow on purpose.
 V1_SPEEDS = {"idle": 2, "walk": 10, "sit": 1, "sleep": 1, "dragged": 5, "fall": 10, "land": 10}
 # What came after v1, kept apart from the v1 lines above. Spec section 3 has
-# Run with 6 frames; its speed is the one chosen for the cat that chases.
-LATER_FRAME_COUNTS = {"run": 6}
-LATER_SPEEDS = {"run": 10}
+# Run with 6 frames and Pounce with 5; their speeds are the ones chosen for the
+# cat that chases the dot and wins it.
+LATER_FRAME_COUNTS = {"run": 6, "pounce": 5}
+LATER_SPEEDS = {"run": 10, "pounce": 10}
 
 FRAMES = [
     (f"{name} {number}", frame)
@@ -77,7 +79,7 @@ def test_palette_colours_are_fully_opaque_or_fully_clear():
         assert colour[3] in (0, 255)
 
 
-def test_table_holds_exactly_the_v1_animations_and_the_later_run_with_the_frame_counts_from_the_spec():
+def test_table_holds_exactly_the_v1_animations_and_the_later_ones_with_the_frame_counts_from_the_spec():
     counts = {name: len(animation.frames) for name, animation in ANIMATIONS.items()}
     assert counts == {**V1_FRAME_COUNTS, **LATER_FRAME_COUNTS}
     assert len(V1_FRAME_COUNTS) == 7 and not set(V1_FRAME_COUNTS) & set(LATER_FRAME_COUNTS)
@@ -89,14 +91,14 @@ def test_table_holds_exactly_the_v1_animations_and_the_later_run_with_the_frame_
         assert 10 % animation.fps == 0
 
 
-def test_each_animation_of_v1_and_the_later_run_plays_at_the_speed_chosen_for_it():
+def test_each_animation_of_v1_and_each_later_one_plays_at_the_speed_chosen_for_it():
     assert {name: animation.fps for name, animation in ANIMATIONS.items()} == {**V1_SPEEDS, **LATER_SPEEDS}
     assert set(V1_SPEEDS) == set(V1_FRAME_COUNTS) and set(LATER_SPEEDS) == set(LATER_FRAME_COUNTS)
 
 
-def test_land_is_the_only_animation_that_plays_once():
-    assert [name for name, animation in ANIMATIONS.items() if animation.loops is False] == ["land"]
-    assert all(animation.loops is True for name, animation in ANIMATIONS.items() if name != "land")
+def test_land_and_pounce_are_the_only_animations_that_play_once_and_every_other_one_loops():
+    assert [name for name, animation in ANIMATIONS.items() if animation.loops is False] == ["land", "pounce"]
+    assert all(animation.loops is True for name, animation in ANIMATIONS.items() if name not in ("land", "pounce"))
 
 
 def test_poses_on_the_ground_touch_the_bottom_row():
@@ -209,6 +211,60 @@ def test_landing_cat_squashes_down_then_rises_towards_standing():
     assert top(LAND[0]) > top(LAND[1]) > top(IDLE[0])
     assert "e" not in "".join(LAND[0]) and "e" in "".join(LAND[1])
     assert all(set(frame[-1]) != {CLEAR} for frame in LAND)
+
+
+def top(frame):
+    """The number of the first row of this frame that is not all clear."""
+    return next(number for number, row in enumerate(frame) if set(row) != {CLEAR})
+
+
+def test_the_pounce_is_five_frames_each_unlike_the_others_and_unlike_every_frame_of_the_other_animations():
+    assert len(POUNCE) == 5 and len(set(POUNCE)) == 5
+    for name, animation in ANIMATIONS.items():
+        assert name == "pounce" or not set(POUNCE) & set(animation.frames)
+
+
+def test_the_pounce_starts_and_ends_lower_than_the_standing_cat_and_is_higher_than_it_in_the_air():
+    assert top(POUNCE[0]) > top(IDLE[0]) and top(POUNCE[4]) > top(IDLE[0])
+    assert top(POUNCE[2]) < top(IDLE[0])
+
+
+def test_the_pounce_has_no_foot_on_the_ground_in_the_air_and_one_in_every_other_frame():
+    assert [set(frame[-1]) != {CLEAR} for frame in POUNCE] == [True, True, False, True, True]
+
+
+def test_the_pounce_pushes_off_with_the_front_paws_up_and_comes_down_with_the_hind_feet_up():
+    # On the bottom row the hind feet stand before column 16 and the front paws from it on.
+    assert set(POUNCE[1][-1][:16]) != {CLEAR} and set(POUNCE[1][-1][16:]) == {CLEAR}
+    assert set(POUNCE[3][-1][:16]) == {CLEAR} and set(POUNCE[3][-1][16:]) != {CLEAR}
+
+
+def test_the_pounce_keeps_the_eyes_open_in_all_five():
+    for frame in POUNCE:
+        assert "".join(frame).count("e") >= "".join(IDLE[0]).count("e")
+
+
+def test_the_pounce_stands_in_the_table_at_the_end_right_after_the_land_with_its_own_five_frames_and_plays_once():
+    pounce = ANIMATIONS["pounce"]
+    assert pounce.frames is POUNCE and pounce.loops is False and pounce.fps == 10
+    assert list(ANIMATIONS)[-2:] == ["land", "pounce"]
+    # Under its own name and no other.
+    for name, animation in ANIMATIONS.items():
+        assert name == "pounce" or not set(animation.frames) & set(POUNCE)
+    # The tests for every frame hold all five, brought by the table.
+    assert [name for name, frame in FRAMES if frame in POUNCE] == [f"pounce {number}" for number in range(5)]
+
+
+def test_a_player_shows_each_of_the_five_pounce_frames_for_one_tick_then_is_finished_and_stays_on_the_last():
+    player, seen = Player("pounce"), []
+    for _ in range(5):
+        assert not player.finished
+        seen.append(player.frame)
+        player.advance(0.1)
+    assert seen == list(POUNCE) and player.finished and player.frame == POUNCE[4]
+    for seconds in (0.1, 1, 3600):
+        player.advance(seconds)
+        assert player.finished and player.frame == POUNCE[4] and player.name == "pounce"
 
 
 def test_idle_moves_only_the_tail_tip_and_the_eyes_and_blinks_once():

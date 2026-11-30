@@ -117,8 +117,8 @@ class Menu:
         not when the menu opened. The loop shows the cat itself, so nothing is
         drawn from here; a chase is not in the save file, so nothing is saved
         and the clock is not read. What the cat ignores stays ignored: a cat
-        that is held, falls or lands is not sent, and the next read of the
-        entries shows no tick.
+        that is held, falls, lands or is in the pounce of its win is not
+        sent, and the next read of the entries shows no tick.
 
         Start at login asks the switch for the other way than the entry shows.
         What came of it is not looked at: the next read of the entries asks
@@ -143,7 +143,8 @@ class Menu:
         elif self._loop.cat is None:
             return
         elif key == "sleep":
-            # Ignored by the cat itself while it is held, falling or landing.
+            # Ignored by the cat itself while it is held, falling, landing or
+            # in the pounce of its win.
             self._loop.cat.nap()
             self._loop.refresh()
         elif key == "laser":

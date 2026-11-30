@@ -16,7 +16,7 @@ from deskcat.sprites import ANIMATIONS, ORANGE_TABBY, to_rgba
 from deskcat.store import State
 from deskcat.world import World
 
-from .test_cat import Rigged
+from .test_cat import WIN, WIN_FRAMES, WIN_TICKS, Rigged
 
 NOON = datetime(2026, 11, 28, 12, 0, 0)
 LATER = NOON + timedelta(hours=3)
@@ -625,10 +625,10 @@ def test_chasing_is_the_cats_own_asked_each_time_and_false_before_start_and_afte
     loop.cat.chase()
     now = run(loop, now, 119, 5 * TICK)
     assert loop.chasing is True
-    # Its minute is over, by itself: the cat lands and then sits.
+    # Its minute is over, by itself: the cat shows its win, busy for all of it, and then sits.
     now = run(loop, now, 1, 5 * TICK)
-    assert (loop.chasing, loop.cat.animation) == (False, "land")
-    now = run(loop, now, 2)
+    assert (loop.chasing, loop.cat.animation) == (False, WIN)
+    now = run(loop, now, WIN_TICKS)
     loop.cat.chase()
     assert loop.chasing is True
     loop.quit(now)
@@ -671,7 +671,7 @@ def test_the_pointer_is_called_once_in_each_tick_while_the_cat_chases_and_the_ca
         now = run(loop, now, 1)
         # 18 points a tick, and 6 short of the dot the cat is at it: it stands.
         ran = tick <= 33
-        assert (loop.chasing, loop.cat.animation, pointer.asked) == (True, "walk" if ran else "idle", tick)
+        assert (loop.chasing, loop.cat.animation, pointer.asked) == (True, "run" if ran else "idle", tick)
         assert loop.cat.x == pytest.approx(300 + 18 * min(tick, 33)) and window.calls[-2:] == shown(loop)
     assert abs(900 - loop.cat.x) <= Cat.CHASE_REACH
     loop.refresh()
@@ -733,7 +733,8 @@ def test_chase_off_stops_the_cat_and_shows_it_at_once(path, off):
     assert window.calls == shown(loop) and pointer.asked == 50
     # Stopped for good, and no win: past the end its minute would have had.
     run(loop, now, 150, 5 * TICK)
-    assert not loop.chasing and all(call != ("frame", rgba(ANIMATIONS["land"].frames[0])) for call in window.calls)
+    won = [("frame", rgba(first)) for first in (WIN_FRAMES[0], ANIMATIONS["land"].frames[0])]
+    assert not loop.chasing and all(call not in won for call in window.calls)
 
 
 def test_chase_on_for_a_cat_that_chases_does_not_begin_its_minute_again_and_shows_it_all_the_same(path):
@@ -746,7 +747,7 @@ def test_chase_on_for_a_cat_that_chases_does_not_begin_its_minute_again_and_show
     now = run(loop, now, 59, 5 * TICK)
     assert loop.chasing
     run(loop, now, 1, 5 * TICK)
-    assert (loop.chasing, loop.cat.animation, pointer.asked) == (False, "land", 120)
+    assert (loop.chasing, loop.cat.animation, pointer.asked) == (False, WIN, 120)
 
 
 @each_off
@@ -892,7 +893,7 @@ def test_a_pointer_that_moves_is_followed_and_what_it_says_reaches_the_cat_as_it
     assert loop.cat.x == pytest.approx(390)
     pointer.x = 100.0
     now = run(loop, now, 2)
-    assert loop.cat.x == pytest.approx(354) and loop.cat.animation == "walk"
+    assert loop.cat.x == pytest.approx(354) and loop.cat.animation == "run"
     pointer.x = None
     now = run(loop, now, 3)
     assert loop.cat.x == pytest.approx(354) and loop.cat.animation == "idle"
@@ -911,8 +912,8 @@ def test_the_pointer_is_asked_on_the_tick_the_minute_ends_and_not_after_it(path)
     now = run(loop, now, 119, 5 * TICK)
     assert (loop.chasing, pointer.asked) == (True, 119)
     now = run(loop, now, 1, 5 * TICK)
-    assert (loop.chasing, loop.cat.animation, pointer.asked) == (False, "land", 120)
-    # Through the land, the sit and whatever the cat does next.
+    assert (loop.chasing, loop.cat.animation, pointer.asked) == (False, WIN, 120)
+    # Through the win, the sit and whatever the cat does next.
     run(loop, now, 300)
     assert (loop.chasing, pointer.asked) == (False, 120)
 
@@ -995,7 +996,7 @@ def test_an_answer_that_is_no_real_number_counts_as_none_and_the_next_tick_asks_
     assert handed == [None] * 10
     pointer.x = 900.0
     run(loop, now, 1)
-    assert (loop.cat.animation, pointer.asked, handed[-1]) == ("walk", 6, 900.0) and loop.cat.x == pytest.approx(318)
+    assert (loop.cat.animation, pointer.asked, handed[-1]) == ("run", 6, 900.0) and loop.cat.x == pytest.approx(318)
 
 
 @pytest.mark.parametrize(
@@ -1007,7 +1008,7 @@ def test_an_answer_that_is_a_real_number_reaches_the_cat_as_it_is_and_the_cat_ru
     run(loop, now, 1)
     # The very thing the pointer said: not made a float, not rounded, not brought inside the ground.
     assert len(handed) == 1 and handed[0] is good
-    assert loop.cat.x == pytest.approx(300 + way * 18) and loop.cat.animation == ("walk" if way else "idle")
+    assert loop.cat.x == pytest.approx(300 + way * 18) and loop.cat.animation == ("run" if way else "idle")
 
 
 def test_none_from_the_pointer_stays_none(path, handed):
@@ -1056,4 +1057,4 @@ def test_a_bad_answer_through_all_of_the_minute_raises_nothing_and_the_cat_wins_
     now = run(loop, now, 119, 5 * TICK)
     assert (loop.chasing, loop.cat.x, pointer.asked) == (True, 300, 119)
     run(loop, now, 1, 5 * TICK)
-    assert (loop.chasing, loop.cat.animation, loop.cat.x, pointer.asked) == (False, "land", 300, 120)
+    assert (loop.chasing, loop.cat.animation, loop.cat.x, pointer.asked) == (False, WIN, 300, 120)

@@ -9,6 +9,7 @@ from deskcat.menu import ENTRIES, Entry, Menu
 from deskcat.sprites import ANIMATIONS
 from deskcat.store import State
 
+from .test_cat import WIN, WIN_TICKS
 from .test_loop import NOON, TAMA, TICK, FakeWindow, Pointer, facts, pointed, rgba, run, shown, started
 
 
@@ -582,15 +583,17 @@ def test_a_choice_wakes_a_sleeping_cat_into_the_chase_and_the_rate_is_the_awake_
     assert window.calls[-2:] == shown(loop) and window.calls[-2] != ("frame", rgba(ANIMATIONS["sleep"].frames[0]))
 
 
-def test_after_a_chase_that_ended_by_itself_a_choice_starts_a_new_one_once_the_cat_has_landed(path):
+def test_after_a_chase_that_ended_by_itself_a_choice_starts_a_new_one_once_the_win_is_over(path):
     menu, loop, _, _ = chaser(path)
     menu.choose("laser", Clock(NOON + TICK))
     now = run(loop, NOON, 120, 5 * TICK)
-    assert (loop.chasing, loop.cat.animation, menu.entries[3].checked) == (False, "land", False)
-    # A cat that lands is busy: it is told to chase and ignores it, and the entry says so.
-    menu.choose("laser", Clock(NOON + TICK))
-    assert loop.chasing is False and menu.entries[3].checked is False
-    run(loop, now, 2)
+    assert (loop.chasing, loop.cat.animation, menu.entries[3].checked) == (False, WIN, False)
+    # A cat in its win is busy for all of it: it is told to chase and ignores it, and the entry says so.
+    for _ in range(WIN_TICKS):
+        assert loop.cat.animation == WIN
+        menu.choose("laser", Clock(NOON + TICK))
+        assert loop.chasing is False and menu.entries[3].checked is False
+        now = run(loop, now, 1)
     menu.choose("laser", Clock(NOON + TICK))
     assert loop.chasing is True and menu.entries[3].checked is True
 

@@ -2985,6 +2985,52 @@ unchecked until then.
         it fall when let go? (Added by item F4b: a held cat is not
         sent away, and the letting-go may have been lost behind the
         lock.)
+    34. Right click on the cat: "Start at login" stands before
+        Quit, with no tick, and the place for the tick is Windows'
+        own. Does that place move the other titles to the right?
+        (Added by item LZD1, from S1i and S1m. Line 6 was written
+        before this entry was there.)
+    35. Choose it and open the menu again: it has a tick. Task
+        Manager, "Startup apps": `DeskCat` is there and on. Choose
+        it again: the tick is gone, and `DeskCat` is gone from
+        Task Manager too. If it stays there, the right to set a
+        value was not enough to delete it. (Added by item LZD1,
+        from S1b, S1d, S1l and S1m.)
+    36. With the tick set, sign out and in again: the cat is on
+        the desktop by itself, where it was, and no console window
+        shows at any time. Run `run_cat.bat` then: it asks, as in
+        line 17, and no second cat appears. (Added by item LZD1,
+        from S1c and S1g: the login starts the cat past the
+        launcher.)
+    37. With the tick set, switch `DeskCat` off under Task
+        Manager's "Startup apps" (off, not deleted). Does the
+        cat's menu still show the tick? Sign out and in: does the
+        cat stay away? Then choose the entry twice in the cat's
+        menu, off and on again: is `DeskCat` on in Task Manager
+        now, or does Task Manager keep its own "off"? (Added by
+        item LZD1, from S1a, S1b, S1d and S1l: the cat only looks
+        at its own value.)
+    38. A cat in a folder with a `%` in its name (as in
+        `cat%temp%`): set the tick, sign out and in: does it
+        start? (Added by item LZD1, from S1c: Windows may change
+        the text at login.)
+    39. A cat on a mapped drive: set the tick. Which path does
+        Task Manager show for `DeskCat` (the column "Command
+        line"), and does the cat start at login? (Added by item
+        LZD1, from S1c and S1g: Windows may spell the folder
+        otherwise than Python does, and the drive may not be
+        there yet.)
+    40. A cat in a folder whose whole path is 108 characters or
+        longer: "Start at login" is grey, with no tick. With 107:
+        it can be chosen; does the cat start at login? (Added by
+        item LZD1, from S1b: the command is twice the folder's
+        path and 45 more, and 260 as the longest is from memory.)
+    41. Set the tick, quit the cat, move its folder, start it
+        there: the menu shows the tick, though the value still
+        names the old place. Does anything show at the next
+        login? Choosing the entry off and on again should set it
+        right. (Added by item LZD1: the switch does not look at
+        what the value says.)
   - Done when: the owner has gone through it; W3 is ticked with it.
 
 - [ ] **14. v1 check against the spec** (cut 2026-11-29 into 14a to 14d before it went out: a read through the spec and a run by hand are different things, and the read is two agents' worth. Ticked with 14d)
@@ -7480,3 +7526,752 @@ before it goes out):
 - Not an item yet: an error in a later step of the dot's timer
   goes into Tk.
 
+
+### Round 61 (2026-11-30, chat `fun-shi-v2-next`): LZA2, LZA3a
+
+Asked by the owner: "LZA 2 for logic and LZA 3 for platform". One
+item each, two agents started once in this chat (`logic`,
+`platform`), side by side: no file is shared (`cat.py` with
+`tests/test_cat.py` and `tests/test_loop.py` for one;
+`sprites.py` with `tests/test_sprites.py` for the other).
+
+Both were looked at for their size first. LZA2 is one name in the
+source and goes out whole. LZA3 is two things and is cut, as LZA1
+was:
+- LZA3a (goes out): the five pounce frames are drawn, as `POUNCE`
+  in `sprites.py`. Nothing shows them and they are not in the
+  table.
+- LZA3b (not sent): "pounce" stands in `ANIMATIONS`, played once,
+  with its speed. This is the part that moves tests that exist
+  (`test_land_is_the_only_animation_that_plays_once` and the two
+  table tests).
+
+Decided for LZA2 before it went out:
+- In `Cat._show` the branch for a chasing cat that ran in the
+  tick gives "run" where it gave "walk". Nothing else changes: a
+  chasing cat that stood shows idle, a wandering cat shows the
+  walk, the run faces the way the cat ran (the mirror, as the walk
+  does), and what is left of a run never shows after the chase
+  has ended.
+- The run plays at ten frames a second, as the walk does, and has
+  six frames, as the walk has: a test that counts frames by ticks
+  keeps its sums.
+- The words in `cat.py` that say "the walk" for a chasing cat
+  (the class's own, about line 21, and the ones in `_show`) say
+  what is true after.
+- Tried on a copy by the main agent right before it went out (the
+  one name, then put back): 37 cases fail, in 12 test functions,
+  and no other. In `tests/test_cat.py` (8; most through the
+  helper `in_mid_run`, which waits for three ticks of "walk"):
+  `test_a_chasing_cat_shows_the_walk_at_its_own_speed_on_a_tick_in_which_it_ran_facing_the_way_it_ran`,
+  `test_what_a_chasing_cat_shows_is_what_it_did_on_that_very_tick`,
+  `test_a_cat_stopped_in_mid_run_shows_idle_at_once_and_a_new_chase_begins_standing`,
+  `test_a_cat_picked_up_in_mid_run_shows_dragged_then_falls_lands_and_stands_and_never_shows_the_walk`,
+  `test_a_cat_picked_up_in_mid_run_and_put_down_on_the_ground_stands_at_once`,
+  `test_the_minute_ending_right_after_a_tick_in_which_the_cat_ran_lands_it_and_sits_it_down`,
+  `test_the_menus_sleep_in_mid_run_shows_sleep_at_once`,
+  `test_after_a_chase_that_ended_in_mid_run_the_cat_shows_what_it_would_with_no_pointer`.
+  In `tests/test_loop.py` (4):
+  `test_the_pointer_is_called_once_in_each_tick_while_the_cat_chases_and_the_cat_runs_to_where_it_says`,
+  `test_a_pointer_that_moves_is_followed_and_what_it_says_reaches_the_cat_as_it_is`,
+  `test_an_answer_that_is_no_real_number_counts_as_none_and_the_next_tick_asks_again`,
+  `test_an_answer_that_is_a_real_number_reaches_the_cat_as_it_is_and_the_cat_runs`.
+  No test of the menu, the sprites, the player or a window moves
+  (the two tests of LZP6 in the real app stay as they are).
+- Left for a later item, since `sprites.py` is the other agent's
+  file in this round: the words above "run" in the table there
+  say "nothing plays it yet".
+
+Decided for LZA3a before it went out:
+- Five frames, as the spec's section 3 says for Pounce. Facing
+  right, like all the art. No new colour: the palette's letters
+  only.
+- The cat pounces where it stands: the window does not move
+  inside an animation, so the five are one leap up and down in
+  the cat's own 32 pixels. Here the whole body moves, the head
+  too (the run kept them still; a pounce that only moved the
+  legs would be a hop).
+- The five, in order: 0 wound up, crouched low, all feet down;
+  1 the push, the hind feet still down and the front paws off
+  the ground; 2 in the air, higher than the cat stands, no foot
+  down; 3 down on the front paws, the hind feet still in the
+  air; 4 the catch, crouched low over the front paws, all feet
+  down.
+- The eyes are open in all five (the land's first frame, which
+  is also a crouch, has them shut): the cat looks at what it
+  catches.
+- `POUNCE` stands after `LAND`, since it may use `_crouched`; a
+  small helper next to `_crouched` (for a cat moved up) is
+  allowed. Words above it say what moves. It is not put into
+  `ANIMATIONS` and nothing uses it.
+- In `tests/test_sprites.py` the list `FRAMES`, which is made
+  from the table, gets the five added by hand until they are in
+  the table (as the run's six were in LZA1a), so the tests for
+  every frame hold them too.
+- For `platform`, outside its role: it has nothing left of its
+  own in the laser dot, and the open work is spread over both.
+- A new name in `sprites.py` moves no test (seen in LZA1a's try).
+
+- [x] **LZA2. Laser dot: a chasing cat that ran shows the run** (done 2026-11-30, by agent `logic`; round 61; phase C; needs LZA1b)
+  - Why: the six run frames stand in the table and nothing plays
+    them; a chasing cat runs with the walk's frames, three times
+    as fast.
+  - Files: `deskcat/cat.py`, `tests/test_cat.py`,
+    `tests/test_loop.py`.
+  - Steps: the one name in `Cat._show`, as decided above; the
+    words about it made true.
+  - Tests: a chasing cat shows "run" on a tick in which it ran,
+    each of the run's six frames in turn and round again, the
+    mirror when it ran left; idle on a tick in which it stood; a
+    chasing cat never shows "walk"; a wandering cat shows "walk"
+    and never "run"; a cat stopped, picked up or put to sleep in
+    mid-run shows no "run" after. The 12 named tests change
+    (names that say "walk" for a chasing cat are set right), and
+    no other test changes. A mutation check for each rule.
+  - Done when: the full suite passes; only the three files
+    changed.
+  - Done: in `Cat._show` the chase's branch gives "run"; its
+    words and the class's own say the run, "and never the walk".
+    The agent ran the try again first: the same 37 cases in the
+    same 12 functions. In `tests/test_cat.py`: the helper
+    `in_mid_run` waits for three ticks of "run"; two names set
+    right
+    (`test_a_chasing_cat_shows_the_run_at_its_own_speed_on_a_tick_in_which_it_ran_facing_the_way_it_ran`,
+    which now also holds that the run has six frames, and
+    `test_a_cat_picked_up_in_mid_run_shows_dragged_then_falls_lands_and_stands_and_never_shows_the_run`);
+    `test_after_a_chase_that_ended_in_mid_run_...` also holds
+    that no "run" shows; 1 new test
+    (`test_a_wandering_cat_shows_the_walk_and_never_the_run_also_after_a_chase_that_ended_in_mid_run`).
+    In `tests/test_loop.py`: the four lines expect "run", no
+    name changed. 8 mutation checks by the agent ("walk" back in
+    the chase's branch; "run" for a wandering cat; `and
+    self._ran` dropped; "run" for a chasing cat that stood; the
+    look at CHASE dropped; `_ran` not cleared each tick; the run
+    never mirrored; `chase()` keeps the old `_ran`), each seen to
+    fail and put back. Checked by the main agent: the change
+    read, the suite run (1745 with LZA3a), one mutation run again
+    ("walk" back: 38 failed, put back).
+  - Known and left, from the agent: the words above "run" in the
+    table of `sprites.py` still say "nothing plays it yet" (the
+    other agent's file in this round; LZA2w below).
+
+- [x] **LZA3a. Laser dot: the five pounce frames are drawn** (done 2026-11-30, by agent `platform`; round 61; phase C; first part of LZA3)
+  - Why: the win at the end of the chase's minute plays the
+    land's two frames; the spec has Pounce with 5 frames, never
+    drawn.
+  - Files: `deskcat/sprites.py`, `tests/test_sprites.py`.
+  - Steps: `POUNCE` as decided above. `FRAMES` in the tests gets
+    its five frames.
+  - Tests: five frames, each unlike the others and unlike every
+    frame in the table; the first and the last have their top
+    lower than the standing cat's, the third has it higher; the
+    bottom row is clear in the third only; in the second the
+    bottom row is clear from column 16 on (the front paws are
+    up), in the fourth it is clear before column 16 (the hind
+    feet are up); every frame has at least as many `e` as the
+    standing cat (eyes open); `POUNCE` is not in the table yet;
+    the tests for every frame hold the five too. No test that
+    exists changes besides `FRAMES`. A mutation check for each
+    rule.
+  - Done when: the full suite passes; only the two files
+    changed.
+  - Done: `POUNCE` in `sprites.py` after `LAND`, five frames,
+    with words above it, and a helper `_lifted(frame, lift)` next
+    to `_crouched` (the frame moved up, the rows under it clear).
+    The five: 0 `_crouched(_STAND, 3)` with the eyes open, its
+    top in row 7; 1 the cat one row up (top in row 3), the hind
+    legs stretched straight down to the ground, the front paws
+    ending in row 29; 2 three rows up (top in row 1), the hind
+    legs trailing back and the front ones reaching forward and
+    down, rows 29 to 31 clear; 3 one row up again, the front legs
+    stretched down to the ground a column ahead, the hind feet
+    ending in row 29; 4 crouched two rows low (top in row 6) over
+    the front paws where they came down, the hind feet under it.
+    In `tests/test_sprites.py`: `FRAMES` gets "pounce 0" to
+    "pounce 4" by hand (20 more cases of the tests for every
+    frame), a helper `top`, and 6 new tests (five unlike frames,
+    unlike every frame in the table; low, high, low; the ground;
+    which feet are up in the push and in the coming down; the
+    eyes; held by the tests for every frame and not in the
+    table). No test that existed changed. 23 mutation checks by
+    the agent (four frames; two alike; a land frame as the last
+    and as the first; the first or the last at standing height;
+    the air frame not lifted; a foot down in the air; a front paw
+    down in the push; a hind foot down in the coming down; no
+    foot down in 0, 1 or 3; eyes shut in 2 or 4; in the table as
+    "pounce", under another name, one frame inside land; the five
+    left out of `FRAMES`, only four of them; a new letter; a
+    short row), each seen to fail and put back. Checked by the
+    main agent: the change read, the five frames looked at as
+    text (every leg closed and joined), the suite run (1745), one
+    mutation run again (the last frame at standing height: 1
+    failed, put back).
+  - Known and left: no test holds that every leg is closed and
+    joined to the body (the run has one); it was looked at by the
+    agent and by the main agent.
+  - For the owner's look (W3k): nobody has seen the pounce move.
+    Whether a leap of three rows reads as a pounce at this size.
+
+Round 61 ended 2026-11-30 with LZA2 and LZA3a done (1745 tests).
+A chasing cat shows the run's six frames while it runs. The
+pounce is drawn, in no table, and nothing plays it.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZA3b.** "pounce" stands in `ANIMATIONS`, played once, with
+  its speed (`sprites.py`, `tests/test_sprites.py`). A try first:
+  `test_land_is_the_only_animation_that_plays_once`, the two
+  table tests and the by-hand line of `FRAMES` move. To decide
+  first: the speed (ten a second gives half a second).
+- **LZA2w.** Words only: the lines above "run" in the table of
+  `sprites.py` say "nothing plays it yet"; the chasing cat plays
+  it. The same file as LZA3b, so not in one round with it for
+  two agents.
+- **LZA4.** The win plays the pounce and not the land (`logic`;
+  `cat.py`, `tests/test_cat.py`; needs LZA3b). To be sized first:
+  the win's land is a flag shared with a real landing.
+- **LZD.** Phase D, the main agent, docs only: the lines for W3k
+  (with S1n) and the spec's section 5 in full.
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a test that every leg of the pounce is closed.
+
+### Round 62 (2026-11-30, chat `fun-shi-v2-next`): LZA3b, LZA4a
+
+Asked by the owner: "LZA3B for platform and LZA4 for logic". One
+item each, the same two agents, side by side: no file is shared
+(`sprites.py` with `tests/test_sprites.py` for one; only
+`tests/test_cat.py` for the other).
+
+Both were looked at for their size first, with a try on a copy by
+the main agent (both changes made, the suite run, all put back).
+LZA3b is one line in the table and moves 4 tests of its own file:
+it goes out whole. LZA4 is one name in `Cat._show` (`"pounce" if
+self._won else "land"`), but with it 21 test functions fail (16
+in `tests/test_cat.py`, 4 in `tests/test_loop.py`, 1 in
+`tests/test_menu.py`), and many of them count the land's two
+ticks by hand: the pounce has five. That is too big for one item
+and is cut:
+- LZA4a (goes out): tests only, in `tests/test_cat.py`. The tests
+  of the win take what a cat that won shows, and for how many
+  ticks, from one place. Nothing in the source changes and the
+  cat does what it did. It needs nothing of LZA3b.
+- LZA4b (not sent): the one name in `Cat._show`, that one place
+  in the tests turned to "pounce", the 4 tests of
+  `tests/test_loop.py` and the 1 of `tests/test_menu.py`, and
+  the words in `cat.py`. Needs LZA3b and LZA4a.
+
+Decided for LZA3b before it went out:
+- `"pounce": Animation(POUNCE, fps=10, loops=False)` at the end
+  of `ANIMATIONS`, right after "land": the two that play once
+  stand together.
+- Ten frames a second, so the five take half a second. All that
+  moves in the table goes at ten (walk, run, fall, land); the
+  slower ones are poses. And the cat is busy for as long as its
+  win shows (no click, no menu's switch reaches it), so the win
+  stays short. A guess until it is seen on a PC.
+- It plays once, like the land: the cat that won sits when it is
+  over (LZA4b).
+- In `tests/test_sprites.py`: "pounce" joins `LATER_FRAME_COUNTS`
+  (5) and `LATER_SPEEDS` (10); the by-hand line of `FRAMES` goes,
+  the table brings the five now; the v1 pair stays untouched.
+- The words above `POUNCE` say it stands in the table and that
+  nothing plays it yet. The words above "run" in the table are
+  left as they are (LZA2w, its own item).
+- Tried on a copy by the main agent right before it went out
+  (the one line in the table, then put back): 4 tests fail, all
+  in `tests/test_sprites.py`, and no other:
+  `test_table_holds_exactly_the_v1_animations_and_the_later_run_with_the_frame_counts_from_the_spec`,
+  `test_each_animation_of_v1_and_the_later_run_plays_at_the_speed_chosen_for_it`,
+  `test_land_is_the_only_animation_that_plays_once`,
+  `test_the_pounce_is_held_by_the_tests_for_every_frame_but_is_not_in_the_table_yet`.
+  No test of the cat, the loop, the player, the menu or a window
+  moves.
+
+Decided for LZA4a before it went out:
+- One place in `tests/test_cat.py`, above the helper `winner`:
+  `WIN = "land"`, the name of what a cat that won shows before it
+  sits, and from it the frames (`ANIMATIONS[WIN].frames`) and
+  the number of ticks of a tenth of a second the win lasts (one
+  for each frame: the land and the pounce both go at ten a
+  second).
+- Every test of the win that writes "land" for the win, or the
+  land's two frames, or its two ticks or its fifth of a second by
+  hand, takes them from that place, so that for LZA4b the one
+  line is turned and these tests need nothing more, as far as
+  that can be done. What cannot be done so is named in the
+  report.
+- The land of a real fall keeps its own name, written by hand: a
+  test that drops a cat holds "land" as before.
+- Names of tests and helpers that say "lands" or "the land" for
+  the win are set right so that they are true for any `WIN` ("the
+  win", "wins").
+- That nothing was made weaker is checked by mutations of
+  `cat.py`, each run before the tests are touched and again
+  after: the same ones must fail (the win not begun; the cat not
+  sat down after it; sat down on the first tick of it; a fall's
+  land sitting a cat; the win begun by a chase stopped by hand;
+  a click reaching a cat in its win).
+- The other agent changes `sprites.py` at the same time; this
+  item neither reads "pounce" from the table nor waits for it.
+
+- [x] **LZA3b. Laser dot: "pounce" stands in the table** (done 2026-11-30, by agent `platform`; round 62; phase C; second part of LZA3; needs LZA3a)
+  - Why: the five pounce frames are drawn and in no table, so
+    nothing could play them.
+  - Files: `deskcat/sprites.py`, `tests/test_sprites.py`.
+  - Steps: the line in the table as decided above; the words
+    above `POUNCE` and in the table say what is true.
+  - Tests: the table holds the seven of v1 with their counts and
+    speeds, "run" with six at ten and "pounce" with five at ten;
+    its frames are `POUNCE`; it stands right after "land", at the
+    end; land and pounce are the only two that play once; every
+    speed still divides ten; a player shows each of the five for
+    one tick, is then finished and stays on the last. The four
+    named tests change, the by-hand line of `FRAMES` goes, and no
+    other test changes. A mutation check for each rule.
+  - Done when: the full suite passes; only the two files
+    changed.
+  - Done: `"pounce": Animation(POUNCE, fps=10, loops=False)` at
+    the end of the table, after "land", with words above it
+    (nothing plays it yet; once, like the land; ten a second and
+    why; a guess); the words above `POUNCE` say it stands in the
+    table. The agent ran the try again first: the same four
+    tests. In `tests/test_sprites.py`: "pounce" in
+    `LATER_FRAME_COUNTS` (5) and `LATER_SPEEDS` (10), the v1 pair
+    untouched; the by-hand line of `FRAMES` is gone; two names
+    set right with their bodies as they were
+    (`test_table_holds_exactly_the_v1_animations_and_the_later_ones_with_the_frame_counts_from_the_spec`,
+    `test_each_animation_of_v1_and_each_later_one_plays_at_the_speed_chosen_for_it`);
+    one changed
+    (`test_land_and_pounce_are_the_only_animations_that_play_once_and_every_other_one_loops`);
+    one turned over
+    (`test_the_pounce_stands_in_the_table_at_the_end_right_after_the_land_with_its_own_five_frames_and_plays_once`);
+    1 new test
+    (`test_a_player_shows_each_of_the_five_pounce_frames_for_one_tick_then_is_finished_and_stays_on_the_last`).
+    20 mutation checks by the agent (not in the table; speed 5;
+    loops; the land's frames; four of the five; a copy of the
+    tuple; before "land"; first in the table; another name; a
+    pounce frame also under land or fall; sit's or run's count or
+    speed; sit plays once; land loops; pounce left out of the
+    counts; 5 in the speeds; the by-hand line left in), each seen
+    to fail and put back. Checked by the main agent: the change
+    read, the suite run (1746), one mutation run again (speed 5:
+    3 failed, put back).
+
+- [x] **LZA4a. Laser dot: the tests of the win take what it shows from one place** (done 2026-11-30, by agent `logic`; round 62; phase C; first part of LZA4; tests only)
+  - Why: the win is to play the pounce (five ticks) where it
+    plays the land (two). 16 test functions of
+    `tests/test_cat.py` write the land and its two ticks by hand;
+    turned all at once with the source they are too much for one
+    item.
+  - Files: `tests/test_cat.py`.
+  - Steps: as decided above.
+  - Tests: none new is needed; the tests that exist hold what
+    they held, by `WIN`. The full suite passes with no line of
+    the source changed. The named mutations of `cat.py` fail
+    before and after.
+  - Done when: the full suite passes; only the one file changed.
+  - Done: above `winner` in `tests/test_cat.py`: `WIN = "land"`,
+    `WIN_FRAMES = ANIMATIONS[WIN].frames`, `WIN_TICKS =
+    len(WIN_FRAMES)`. The tests of the win hold the name, each
+    frame in turn and the ticks by these; a count over a longer
+    run is written as `WIN_TICKS - 1` ticks of the win and then
+    the sitting. A fall's land is still written "land" by hand;
+    the test of "no win" holds that neither `WIN` nor "land"
+    shows. 13 names set right (for one,
+    `test_the_land_of_a_win_is_over_after_a_fifth_of_a_second_and_the_cat_then_sits`
+    is now
+    `test_the_win_is_over_after_a_tenth_of_a_second_for_each_of_its_frames_and_the_cat_then_sits`;
+    the others say "wins", "its win", "the win" where they said
+    "lands", "the land"). No test added or removed (201 in the
+    file before and after), no line of the source changed. The
+    agent's check that every count holds for another win: a
+    made-up win of 5, of 3 and of 1 frame, played once, put in
+    inside the test run only: 201 pass each time. The six named
+    mutations of `cat.py` fail the same tests before and after
+    (27, 20, 17, 10, 4 and 2 cases). Checked by the main agent:
+    the change read, the suite run (1746), one mutation run again
+    (the cat not sat down after its win: failed, put back), and
+    the try for LZA4b below.
+  - Known and left, from the agent: `tests/test_loop.py` writes
+    the win's "land" by hand in five lines (LZA4b); older rounds
+    of this checklist name the old names of the tests (left: they
+    were the names then).
+
+Round 62 ended 2026-11-30 with LZA3b and LZA4a done (1746 tests).
+LZA3 is whole: "pounce" is in the table, five frames at ten a
+second, played once, and nothing plays it yet. The tests of the
+win in `tests/test_cat.py` are ready for another win.
+
+Tried on a copy by the main agent at the end of the round (the
+one name in `Cat._show` and `WIN = "pounce"`, then put back): 5
+tests fail and no other, where 21 did before LZA4a. In
+`tests/test_loop.py`:
+`test_a_bad_answer_through_all_of_the_minute_raises_nothing_and_the_cat_wins_where_it_stood`,
+`test_chase_on_for_a_cat_that_chases_does_not_begin_its_minute_again_and_shows_it_all_the_same`,
+`test_chasing_is_the_cats_own_asked_each_time_and_false_before_start_and_after_quit`,
+`test_the_pointer_is_asked_on_the_tick_the_minute_ends_and_not_after_it`.
+In `tests/test_menu.py`:
+`test_after_a_chase_that_ended_by_itself_a_choice_starts_a_new_one_once_the_cat_has_landed`.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZA4b.** The win plays the pounce: in `Cat._show` `"pounce"
+  if self._won else "land"`, `WIN = "pounce"` in
+  `tests/test_cat.py`, the five tests named above, and the words
+  in `cat.py` that say the cat lands when it has won (`logic`;
+  needs LZA3b and LZA4a). The try again first. Also to look at:
+  line 736 of `tests/test_loop.py` holds that the land's first
+  frame is never drawn, which no longer says much.
+- **LZA2w.** Words only, in `sprites.py`: above "run" in the
+  table "nothing plays it yet" (the chasing cat plays it); after
+  LZA4b the same words above "pounce" and above `POUNCE`
+  (`platform`; best after LZA4b, so that it is one reading).
+- **LZD.** Phase D, the main agent, docs only: the lines for W3k
+  (with S1n) and the spec's section 5 in full.
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a test that every leg of the pounce is closed.
+
+### Round 63 (2026-11-30, chat `fun-shi-v2-next`): LZA4b
+
+Asked by the owner: "LZA4B for logic and only one agent this
+time". One item, for `logic` alone; `platform` gets nothing in
+this round.
+
+Looked at for its size first: one name in the source, one line
+and its neighbours in `tests/test_cat.py`, five tests in two
+other files and one more that would hold nothing after. One
+thing; it goes out whole.
+
+Decided for LZA4b before it went out:
+- In `Cat._show` the branch for a landing cat gives "pounce" when
+  the land is the one of a win (`self._won`) and "land"
+  otherwise. Nothing else in the cat changes: the flags, what
+  "busy" is, when the cat sits, what a hand or a click does.
+- So the win lasts as long as the pounce plays: five frames at
+  ten a second, half a second (it was a fifth). The cat is busy
+  for that long and sits on the tick the pounce is over.
+- The pounce faces the way the cat faces, as the land did.
+- A real fall shows "land" as before, also for a cat that won
+  earlier.
+- `WIN = "pounce"` in `tests/test_cat.py`; the tests of the win
+  there were made for it in LZA4a.
+- The words in `cat.py` that say the cat lands when it has won
+  say what is true after (the class's own, the ones at `_won`, in
+  `tick`, in `_think`, in `pick_up`). The names of the flags stay
+  (`_landing` is "busy after coming down or winning"); a comment
+  says so where it is set for a win.
+- Tried on a copy by the main agent right before it went out
+  (the one name and `WIN = "pounce"`, then put back): 5 tests
+  fail and no other. In `tests/test_loop.py`:
+  `test_a_bad_answer_through_all_of_the_minute_raises_nothing_and_the_cat_wins_where_it_stood`,
+  `test_chase_on_for_a_cat_that_chases_does_not_begin_its_minute_again_and_shows_it_all_the_same`,
+  `test_chasing_is_the_cats_own_asked_each_time_and_false_before_start_and_after_quit`,
+  `test_the_pointer_is_asked_on_the_tick_the_minute_ends_and_not_after_it`.
+  In `tests/test_menu.py`:
+  `test_after_a_chase_that_ended_by_itself_a_choice_starts_a_new_one_once_the_cat_has_landed`
+  (it also waits two ticks for the land to be over; the pounce
+  takes five).
+- A sixth test passes and would hold nothing:
+  `test_chase_off_stops_the_cat_and_shows_it_at_once` in
+  `tests/test_loop.py` holds "no win" by the land's first frame
+  never being drawn. It holds the pounce's first frame too after.
+- Left for a later item, words only: `deskcat/menu.py` says "a
+  cat that is held, falls or lands is not sent" (a cat in its win
+  is not sent either), and `sprites.py` says "nothing plays it
+  yet" above "run", above "pounce" and above `POUNCE` (LZAw).
+
+- [x] **LZA4b. Laser dot: the win plays the pounce** (done 2026-11-30, by agent `logic`; round 63; phase C; second part of LZA4; needs LZA3b and LZA4a)
+  - Why: "pounce" stands in the table and nothing plays it; a cat
+    that has won the dot shows the land of a fall.
+  - Files: `deskcat/cat.py`, `tests/test_cat.py`,
+    `tests/test_loop.py`, `tests/test_menu.py`.
+  - Steps: the one name in `Cat._show`, as decided above; the
+    words; `WIN = "pounce"`.
+  - Tests: on the tick its minute ends the cat shows "pounce",
+    its first frame, then each of the five for one tick, facing
+    the way it faces, and sits on the tick the pounce is over; it
+    is busy for all of it (a click, the menu's Sleep and a new
+    chase do nothing); a cat taken in it is put down standing; a
+    chase ended by anything but its minute shows neither the
+    pounce nor a land; a cat that falls shows "land" and never
+    "pounce", also one that won before; no cat shows "land" for a
+    win. The five named tests change (and the sixth holds both
+    frames), names that say "landed" for the win are set right,
+    and no other test changes. A mutation check for each rule.
+  - Done when: the full suite passes; only the four files
+    changed.
+  - Done: in `Cat._show` a landing cat shows `"pounce" if
+    self._won else "land"`; the words of the class, at the two
+    flags, in `tick`, in `_think` and in `pick_up` say the pounce
+    (and that `_landing` is the cat's "busy" for both). The agent
+    ran the try again first: the same five tests. `WIN =
+    "pounce"` in `tests/test_cat.py`, and nothing else there had
+    to change. `tests/test_loop.py` and `tests/test_menu.py` take
+    `WIN`, `WIN_FRAMES`, `WIN_TICKS` from `test_cat` and do not
+    write the name by hand: the four tests of the loop expect
+    `WIN` (one waits `WIN_TICKS`),
+    `test_chase_off_stops_the_cat_and_shows_it_at_once` holds
+    that neither the pounce's first frame nor the land's is
+    drawn, and the menu's test is now
+    `test_after_a_chase_that_ended_by_itself_a_choice_starts_a_new_one_once_the_win_is_over`
+    and chooses on every tick of the win (a little more than
+    asked: busy for all of it). No new test, none removed. 12
+    mutation checks by the agent ("land" back for a win; "pounce"
+    for every landing cat; the two the other way round; `_won`
+    or `_landing` not cleared in `pick_up`; the pounce never
+    mirrored; the win not begun; not sat down after it; a stopped
+    chase is a win, at once or a tick later; a click reaching a
+    cat in its win; a cat in its win not busy), each seen to fail
+    and put back. Checked by the main agent: the change read, the
+    suite run (1746), one mutation run again ("pounce" for every
+    landing cat: 11 failed, put back).
+  - Known and left, from the agent: `deskcat/menu.py` says "held,
+    falling or landing" in two places (about lines 120 and 146),
+    which leaves out the pounce (LZAw below).
+  - For the owner's look (W3k): the win now takes half a second.
+    Whether the pounce can be seen at all at ten frames a second,
+    and whether the cat that sits right after reads as "caught
+    it".
+
+Round 63 ended 2026-11-30 with LZA4b done (1746 tests). LZA4 is
+whole and so is phase C of the laser dot: the cat runs with the
+run's frames and pounces when it has won. `platform` had no item
+in this round, on the owner's word.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZAw.** Words only, no code: in `deskcat/sprites.py` "nothing
+  plays it yet" above "run", above "pounce" and above `POUNCE`;
+  in `deskcat/menu.py` "held, falls or lands" and "held, falling
+  or landing" (a cat in its win is busy too). To be sized first:
+  two files; checked by a checksum of each file's code without
+  its comments and docstrings.
+- **LZD.** Phase D, the main agent, docs only: the lines for W3k
+  (with S1n) and the spec's section 5 in full.
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a test that every leg of the pounce is closed.
+- After the laser dot, phase 2's order has furniture next; it
+  needs its plan first, as the laser dot did.
+
+### Round 64 (2026-11-30, chat `fun-shi-v2-next`): LZAw1, LZAw2
+
+Asked by the owner: "work on that next one", which is LZAw, the
+next in the list above. Looked at for its size first: words only,
+but in two files, so it is two items, one file each, and each
+file goes to the agent whose it is. Side by side, no file shared.
+- LZAw1 (`platform`, which drew the pounce and put it in the
+  table): `deskcat/sprites.py`.
+- LZAw2 (`logic`): `deskcat/menu.py`.
+
+Decided before they went out:
+- Words only: comments and docstrings. No line of code changes,
+  no test changes, none is added.
+- `sprites.py`, three places that say "nothing plays it yet":
+  the words above `POUNCE` (about line 410), above "run" in the
+  table (about 454) and above "pounce" in the table (about 466).
+  True now: the cat that chases the dot plays "run" on a tick in
+  which it ran, and the cat that has won plays "pounce" once and
+  then sits (`Cat._show` in `cat.py`). What they say of the
+  speeds being a guess until seen on a PC stays.
+- `menu.py`, two places: "a cat that is held, falls or lands is
+  not sent" (about line 120) and "Ignored by the cat itself while
+  it is held, falling or landing" (about 146). True now: a cat in
+  the pounce of its win is busy too, as it is in the land of a
+  fall (the words of `Cat` in `cat.py` say it).
+- Each agent reads all of its file for other words that are no
+  longer true and names what it finds; it mends them only if
+  they are about the run, the pounce or the win.
+- Checked by the main agent with a checksum of each file's code
+  without its comments and docstrings, taken before the items
+  went out: `sprites.py` c6bc5d416ad6f8ab, `menu.py`
+  3a8e8b29a3019170. Each must be the same after.
+
+- [x] **LZAw1. Laser dot: the words in `sprites.py` made true** (done 2026-11-30, by agent `platform`; round 64; phase C; words only)
+  - Why: three places say nothing plays the run or the pounce.
+    The chasing cat plays the one and the cat that has won the
+    other.
+  - Files: `deskcat/sprites.py`.
+  - Steps: as decided above.
+  - Tests: none new. The full suite passes as it is.
+  - Done when: the full suite passes; only the one file changed,
+    and in it only words.
+  - Done: above `POUNCE`: "and a cat that has won the dot's chase
+    plays it once"; above "run" in the table: the chasing cat
+    "plays this on a tick in which it ran, and idle on one in
+    which it stood"; above "pounce" in the table: "when the
+    chase's minute is over it plays this where it stands, once,
+    like the land, and then sits". The words about the speeds are
+    as they were. No test touched. Checked by the main agent: the
+    three places read; the checksum of the file's code is the one
+    taken before (c6bc5d416ad6f8ab); the suite run (1746).
+  - Known and left, from the agent: above "pounce" the words "as
+    all that moves in this table goes" at ten are loose, since
+    "dragged" swings at five (the main agent's own words from
+    round 62); in `cat.py`, in `_think`, "nothing is drawn for
+    it" means no number is drawn and now reads as if no frame
+    were (LZAw3 below).
+
+- [x] **LZAw2. Laser dot: the words in `menu.py` made true** (done 2026-11-30, by agent `logic`; round 64; phase C; words only)
+  - Why: two places say what a cat ignores "while it is held,
+    falling or landing". A cat in the pounce of its win ignores
+    it too.
+  - Files: `deskcat/menu.py`.
+  - Steps: as decided above.
+  - Tests: none new. The full suite passes as it is.
+  - Done when: the full suite passes; only the one file changed,
+    and in it only words.
+  - Done: in the words of `choose`: "a cat that is held, falls,
+    lands or is in the pounce of its win is not sent"; at the
+    Sleep entry: "Ignored by the cat itself while it is held,
+    falling, landing or in the pounce of its win." The agent read
+    the rest of the file and found nothing else behind. No test
+    touched. Checked by the main agent: the two places read; the
+    checksum of the file's code is the one taken before
+    (3a8e8b29a3019170); the suite run (1746).
+
+Round 64 ended 2026-11-30 with LZAw1 and LZAw2 done (1746 tests).
+The words of `sprites.py` and `menu.py` say what the chasing cat
+and the cat that has won show. No code changed in this round.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZAw3.** Words only, two small places found in round 64: in
+  `sprites.py` above "pounce" in the table "as all that moves in
+  this table goes" (dragged swings at five); in `cat.py`, in
+  `_think`, "nothing is drawn for it" (no number is drawn; a
+  frame is). One file each if it goes to two agents.
+- **LZD.** Phase D, the main agent, docs only: the lines for W3k
+  (with S1n) and the spec's section 5 in full.
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a test that every leg of the pounce is closed.
+- After the laser dot, phase 2's order has furniture next; it
+  needs its plan first, as the laser dot did.
+
+### Round 65 (2026-11-30, chat `fun-shi-v2-next`): LZAw3
+
+Asked by the owner: "LZAW 32, and only one ... not two agents for
+this turn" (dictated; read as LZAw3). One item, for `logic`
+alone; `platform` gets nothing in this round.
+
+Looked at for its size first: two sentences in comments, one in
+each of two files. With one agent only and no file shared with
+anybody, that is one small thing and goes out whole (in round 64
+the two files went to two agents because two were at work, not
+for their size).
+
+Decided for LZAw3 before it went out:
+- Words only: comments. No line of code changes, no test
+  changes, none is added.
+- `deskcat/sprites.py`, above "pounce" in the table: "Ten a
+  second, as all that moves in this table goes" is loose, since
+  "dragged" swings at five. It says: ten a second, as the walk,
+  the run, the fall and the land go.
+- `deskcat/cat.py`, in `_think`, at the win: "The cat pounces
+  where it stands, and nothing is drawn for it" meant that no
+  random number is drawn, and reads now as if no frame were. It
+  says: no random number is drawn for it.
+- The other place in `cat.py` that says "drawn" (in `pick_up`,
+  "picked up with nothing drawn") is read too and set right the
+  same way if it means a number.
+- Names of tests that say "nothing_is_drawn" stay: a name is
+  code, and in the tests the generator is right there.
+- Checked by the main agent with the checksum of each file's
+  code, taken before the item went out: `sprites.py`
+  c6bc5d416ad6f8ab, `cat.py` 0ce3c439d2966ad0.
+
+- [x] **LZAw3. Laser dot: two loose places in words** (done 2026-11-30, by agent `logic`; round 65; phase C; words only)
+  - Why: found in round 64's reading: one comment says more than
+    is so, one can be read two ways since the pounce is drawn.
+  - Files: `deskcat/sprites.py`, `deskcat/cat.py`.
+  - Steps: as decided above.
+  - Tests: none new. The full suite passes as it is.
+  - Done when: the full suite passes; only the two files
+    changed, and in them only comments.
+  - Done: in `sprites.py` above "pounce": "Ten a second, as the
+    walk, the run, the fall and the land go"; in `cat.py`, in
+    `_think`: "and no random number is drawn for it"; in
+    `pick_up`: "picked up with no random number drawn" (it meant
+    a number too). The two other "drawn" in comments, both in
+    `sprites.py`, mean the art and stay. No test touched. Checked
+    by the main agent: the three places read; each file's code
+    has the checksum taken before (c6bc5d416ad6f8ab,
+    0ce3c439d2966ad0); the suite run (1746).
+
+Round 65 ended 2026-11-30 with LZAw3 done (1746 tests). No code
+changed. `platform` had no item in this round, on the owner's
+word. Nothing is known to be behind in the words of the laser
+dot's source.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **LZD.** Phase D, the main agent, docs only: the lines for W3k
+  (with S1n) and the spec's section 5 in full. To be sized first:
+  the lines for W3k are collected from "For the owner's look" in
+  the S1 and LZ items, which is one thing; the spec's section is
+  another.
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a test that every leg of the pounce is closed.
+- After the laser dot, phase 2's order has furniture next; it
+  needs its plan first, as the laser dot did (a reading-only
+  report by `logic`, then the picks by the main agent).
+
+### Round 66 (2026-11-30, chat `fun-shi-v2-next`): LZD1
+
+Asked by the owner: "LCD" (dictated; read as LZD, the next in the
+list above). The main agent's own item, docs only; no agent got
+anything in this round.
+
+Looked at for its size first: LZD is three things, and is cut:
+- LZD1 (done in this round): the lines for W3k about "Start at
+  login". This is S1n, which has stood in the lists since round
+  45.
+- LZD2 (not done): the lines for W3k about the laser dot, from
+  "For the owner's look" in LZP1 to LZP6, LZ7b, LZA1a, LZA3a and
+  LZA4b.
+- LZD3 (not done): the spec's section 5 on the laser dot, in
+  full.
+
+- [x] **LZD1. Start at login: the lines for the owner's look on a PC** (done 2026-11-30, by the main agent; round 66; docs only; this is S1n)
+  - Why: eight items of "Start at login" each left a thing only a
+    PC can show, under "For the owner's look", and none of it
+    stood in W3k, the one list the owner goes through.
+  - Files: `TODO_CHECKLIST.md` (the item W3k).
+  - Steps: each "For the owner's look" of S1a, S1b, S1c, S1d,
+    S1g, S1i, S1l and S1m read again, and written into W3k as
+    lines that say what to do and what to look for.
+  - Tests: none; no code. The numbers in the lines were tried
+    with the code first.
+  - Done when: every one of the eight is in a line of W3k, or it
+    is said here why not.
+  - Done: W3k has lines 34 to 41 (it had 33): the entry and its
+    place for the tick (S1i, S1m); on and off against Task
+    Manager (S1b, S1d, S1l, S1m); a login with the tick set
+    (S1c, S1g); a cat switched off in Task Manager (S1a, S1b,
+    S1d, S1l); a `%` in the folder's name (S1c); a mapped drive
+    (S1c, S1g); a long path (S1b); a moved folder. The sum for
+    line 40 was done with `login_command(folder)`: a folder path
+    of 107 characters gives a command of 259 and is taken, 108
+    gives none, so the entry is grey from 108 on. Line 41 is not
+    from an item: `starts_at_login()` says of the value "What the
+    text says is not looked at", so a moved cat shows a tick for
+    a command that names the old place.
+  - Left out, and why: "whether a greyed-out switch shows its
+    tick" (S1i). With the real switch it cannot be seen: the
+    entry is grey only when the cat does not start at login and
+    has no good command, and then it has no tick.
+
+Round 66 ended 2026-11-30 with LZD1 done (1746 tests, no code
+changed). W3k has 41 lines.
+
+Not done yet (in order):
+- **LZD2.** The lines for W3k about the laser dot (the main
+  agent, docs only). About 18 notes to read; to be looked at for
+  its size again before it is begun.
+- **LZD3.** The spec's section 5 on the laser dot, in full (the
+  main agent, docs only).
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a test that every leg of the pounce is closed; a
+  moved cat shows a tick for the old place (W3k line 41).
+- After the laser dot, phase 2's order has furniture next; it
+  needs its plan first, as the laser dot did (a reading-only
+  report by `logic`, then the picks by the main agent).

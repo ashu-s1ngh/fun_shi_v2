@@ -10,23 +10,25 @@ from deskcat.needs import Energy
 class Cat:
     """One tick() for the app to call, and the few things a hand can do to a cat.
 
-    A cat that is held, in the air or landing is busy: its brain waits, and a
-    click, the menu's Sleep or being told to chase does nothing until it is
-    standing again.
+    A cat that is held, in the air, landing or in the pounce of its win is
+    busy: its brain waits, and a click, the menu's Sleep or being told to
+    chase does nothing until it is standing or sitting again.
 
     A cat can be told to chase and to stop. The chase is the brain's, and
     its minute is too: here it is only asked for and asked about. Picking
     the cat up ends a chase; a click does nothing to one. A chasing cat runs
     toward the pointer that tick() is handed, and stands when it is there:
-    it shows the walk on a tick in which it ran and idle on one in which it
-    stood.
+    it shows the run on a tick in which it ran and idle on one in which it
+    stood, and never the walk.
 
-    When the chase's minute is over the cat has won: it lands once, where it
-    stands, busy for it as after a fall, and then sits, as any sitting cat
-    does: until a click, a walk, sleep or a new chase has it up. Only the
-    minute's end is a win: a chase that was stopped, or ended by a hand or
-    by the menu's Sleep, shows no land and sits no cat. Nor does the land of
-    a fall, and a cat taken in the land of its win is put down standing.
+    When the chase's minute is over the cat has won: it pounces once, where
+    it stands, busy for it as it is for the land of a fall, and then sits, as
+    any sitting cat does: until a click, a walk, sleep or a new chase has it
+    up. Only the minute's end is a win: a chase that was stopped, or ended by
+    a hand or by the menu's Sleep, shows no pounce and no land and sits no
+    cat. A fall shows the land and never the pounce, and its land sits no
+    cat, also not one that won before. A cat taken in the pounce of its win
+    is put down standing, with nothing more of the pounce.
     """
 
     # How often a walk ends with the cat sitting down, since idle is "stand or sit".
@@ -53,9 +55,10 @@ class Cat:
         self._energy = Energy(energy)
         self._player = Player()
         self._held = False
+        # Busy with what plays once: the land of a fall, or the pounce of a win.
         self._landing = False
-        # Whether the land that shows is the one of a win: that one ends with
-        # the cat sitting, the one of a fall does not.
+        # Which of the two: set, it is the pounce of a win, which ends with
+        # the cat sitting; the land of a fall does not.
         self._won = False
         self._sitting = False
         # Whether the cat ran in the tick just gone: what a chasing cat shows.
@@ -143,9 +146,9 @@ class Cat:
         self._energy.tick(seconds, self.asleep)
         if self._landing and self._player.finished:
             self._landing = False
-            # Here and not in _think, which is reached only when the land is
-            # over: a cat that won sits down, and not before, so it is never
-            # called sitting while it shows the land.
+            # Here and not in _think, which is reached only when the pounce
+            # is over: a cat that won sits down, and not before, so it is
+            # never called sitting while it shows the pounce.
             if self._won:
                 self._sitting = True
                 self._won = False
@@ -174,8 +177,10 @@ class Cat:
         elif brain.state == CHASE and pointer_x is not None:
             self._run_toward(pointer_x, seconds)
         # The win: in a chase before the brain's tick and idle after it is the
-        # end of the chase's minute and nothing else here. The cat lands where
-        # it stands, and nothing is drawn for it.
+        # end of the chase's minute and nothing else here. The cat pounces
+        # where it stands, and no random number is drawn for it. `_landing`
+        # is the cat's "busy" for the pounce as well as for a land; `_won`
+        # says that it is the pounce.
         if chased and brain.state == IDLE:
             self._landing = True
             self._won = True
@@ -210,16 +215,19 @@ class Cat:
         elif not self._world.on_ground:
             name = "fall"
         elif self._landing:
-            name = "land"
+            # Of a win or of a fall: a fall never shows the pounce, and a win
+            # never the land.
+            name = "pounce" if self._won else "land"
         elif self._brain.state == WANDER:
             name = "walk"
         elif self._brain.state == SLEEP:
             name = "sleep"
         elif self._brain.state == CHASE and self._ran:
-            # The walk's frames, until the run has frames of its own. Both are
-            # asked: what is left of a run from a chase that has ended must not
-            # show, so a cat stopped in mid-run shows what it then is, at once.
-            name = "walk"
+            # The run's own frames; the walk is only a wandering cat's. Both
+            # are asked: what is left of a run from a chase that has ended must
+            # not show, so a cat stopped in mid-run shows what it then is, at
+            # once.
+            name = "run"
         else:
             # Also a chasing cat on a tick in which it stood: at the dot, at an
             # edge with the dot beyond it, or with no dot to run to. It is
@@ -237,12 +245,12 @@ class Cat:
             return
         self._held = True
         self._landing = False
-        # A cat taken in the land of its win does not sit when it is put down,
-        # nor after a fall later on.
+        # A cat taken in the pounce of its win does not sit when it is put
+        # down, and a fall later on shows the land and sits no cat.
         self._won = False
         self._sitting = False
         # Each one is ignored by the brain in any state but its own, so a cat
-        # that was only standing is picked up with nothing drawn.
+        # that was only standing is picked up with no random number drawn.
         self._brain.wake()
         self._brain.arrived()
         self._brain.end_chase()

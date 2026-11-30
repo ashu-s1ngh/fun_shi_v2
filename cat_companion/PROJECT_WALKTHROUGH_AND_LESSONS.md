@@ -34,13 +34,13 @@ shared logic were preferred because the logic is where the work is.
 
 ```
 deskcat/            plain Python, no system imports, fully tested
-  sprites.py        frames as text grids + palettes; the table of animations (v1's seven, and "run", which nothing plays yet)
+  sprites.py        frames as text grids + palettes; the table of animations (v1's seven; "run", which the chasing cat plays; "pounce", five frames played once, which the cat that has won plays)
   animation.py      which frame shows at a given time
   needs.py          energy
   personality.py    three traits (lazy, playful, shy), rolled once and kept
   brain.py          idle / wander / sleep state machine; a chase for a minute when asked (the menu's "Laser dot" asks)
   world.py          screen bounds, walking, falling
-  cat.py            ties the above together: Cat.tick(seconds, now, pointer_x=None); a chasing cat runs to the pointer it is handed and shows the walk while it runs
+  cat.py            ties the above together: Cat.tick(seconds, now, pointer_x=None); a chasing cat runs to the pointer it is handed and shows the run while it runs; when its minute is over it pounces once and sits
   store.py          save and restore as JSON
   loop.py           restore, tick, push to "a window", save (no system code); takes a pointer for the laser dot, starts and stops a chase and asks the pointer on each tick of one
   hand.py           drag or click, worked out from pointer positions (no system code)
@@ -2633,4 +2633,231 @@ Lessons:
 Known and left: nothing plays "run" (LZA2); no pounce (LZA3,
 LZA4); an error in a later step of the dot's timer goes into Tk;
 phase D's lines.
+
+## 82. The chasing cat shows the run; five pounce frames (items LZA2 and LZA3a, 2026-11-30)
+
+Round 61, one item for each agent, the two the owner named, side
+by side. LZA2 went out whole; LZA3 was cut and its first part
+went out.
+
+| Item | What it holds | Where |
+|---|---|---|
+| LZA2 | In `Cat._show` a chasing cat that ran in the tick shows "run" (it was "walk") | `deskcat/cat.py`, `tests/test_cat.py`, `tests/test_loop.py` |
+| LZA3a | `POUNCE`: five frames of one leap on the spot, and `_lifted(frame, lift)`; in no table, used by nothing | `deskcat/sprites.py`, `tests/test_sprites.py` |
+
+Decisions and why:
+
+- One name in the source is one item, even with 12 test
+  functions behind it: they cannot move apart from it, and eight
+  of them hang on one helper (`in_mid_run`).
+- The run has the walk's count and speed (six frames, ten a
+  second), so every test that counts frames by ticks kept its
+  sums and only the name changed.
+- The pounce moves the whole cat, the head too. The window stays
+  where it is while an animation plays, so the leap is up and
+  down inside the cat's own 32 rows: three rows low, one up,
+  three up, one up, two low. The standing cat leaves four rows
+  free above its ears; that is the room there is.
+- The eyes stay open. The land's first frame is the same crouch
+  with the eyes shut, and the two must not be one frame.
+- What the tests hold of a drawing is what can be counted: how
+  high its top is, which half of the bottom row is clear, the
+  eyes. That it looks like a pounce is for the eye.
+- The art went to `platform`: nothing of its own is left in the
+  laser dot, and the open work is spread over both.
+
+Lessons:
+
+- A try right before sending gave the exact list (37 cases, 12
+  functions); the agent ran it again and got the same. An item
+  with a true list goes through without a question.
+- Words about a thing live in other files too: "nothing plays it
+  yet" stands above "run" in `sprites.py`, the other agent's file
+  in this round. It is a named item (LZA2w), not a thing slipped
+  in.
+
+Known and left: the words above "run" in the table (LZA2w); the
+pounce is in no table (LZA3b) and the win plays the land (LZA4);
+no test holds that the pounce's legs are closed; an error in a
+later step of the dot's timer goes into Tk; phase D's lines. On a
+PC: whether the run and the pounce read as what they are.
+
+## 83. "pounce" in the table; the win's tests made ready (items LZA3b and LZA4a, 2026-11-30)
+
+Round 62, one item for each agent, the two the owner named, side
+by side. LZA3b went out whole; LZA4 was cut and its first part, a
+change of tests only, went out.
+
+| Item | What it holds | Where |
+|---|---|---|
+| LZA3b | `"pounce": Animation(POUNCE, fps=10, loops=False)` at the end, after "land" | `deskcat/sprites.py`, `tests/test_sprites.py` |
+| LZA4a | `WIN`, `WIN_FRAMES`, `WIN_TICKS` above `winner`; the tests of the win hold name, frames and ticks by them | `tests/test_cat.py` |
+
+Decisions and why:
+
+- Ten frames a second for the pounce: all that moves in the
+  table goes at ten, and the cat is busy while its win shows, so
+  half a second is long enough. A guess until it is seen.
+- The win was to change in one name of the source, and the try
+  said 21 test functions in three files, many counting the
+  land's two ticks by hand. So the tests went first: one place
+  says what the win shows, with nothing changed in the cat. After
+  it the same try says 5.
+- A change of tests only is checked by mutations of the source
+  run before and after: the same ones must fail the same tests.
+  And by a made-up win of another length put in for one run: the
+  counts hold for one, three and five frames.
+- A fall's land keeps its own name in the tests. The win and the
+  fall share a flag in the cat, not a meaning.
+
+Lessons:
+
+- When one small change of the source moves many tests, the cut
+  is not in the source: make the tests say the thing in one
+  place first, as its own item, and the change after is small.
+- The try is run twice: before the cut, to see the size, and
+  after the first part, to see that the cut did what it was for.
+- Two agents side by side with mutation checks see each other's
+  broken moments. Each was told which files are the other's and
+  to run again; neither stopped for it.
+
+Known and left: nothing plays "pounce" and the win plays the land
+(LZA4b: five tests of the loop and the menu move); the words
+above "run" in the table (LZA2w); no test holds that the pounce's
+legs are closed; an error in a later step of the dot's timer goes
+into Tk; phase D's lines.
+
+## 84. The win plays the pounce (item LZA4b, 2026-11-30)
+
+Round 63, one item and one agent, on the owner's word: `logic`
+alone. It went out whole.
+
+| Item | What it holds | Where |
+|---|---|---|
+| LZA4b | In `Cat._show` a landing cat shows `"pounce" if self._won else "land"`; `WIN = "pounce"` in the tests | `deskcat/cat.py`, `tests/test_cat.py`, `tests/test_loop.py`, `tests/test_menu.py` |
+
+Decisions and why:
+
+- The win and the land of a fall keep sharing the flag
+  `_landing`: it is the cat's "busy with what plays once", and
+  `_won` says which of the two it is. A second flag would have
+  had to be asked in every place the first one is.
+- So the win lasts as long as its animation: half a second now.
+  Nothing counts it; the player says when it is finished.
+- The tests of the loop and the menu take `WIN` from the cat's
+  tests. What the win shows is written by hand once.
+- A test that held "no win" by the land's first frame never
+  being drawn would have gone on passing and held nothing. It
+  holds both frames now. A try shows what fails, not what stops
+  meaning anything: that takes reading for the old name.
+
+Lessons:
+
+- After the tests went first (section 83) the change was one
+  name and one line, and the agent's try matched the main
+  agent's to the test.
+- An agent that does a little more than asked says so in its
+  report (the menu's test chooses on every tick of the win). It
+  was read and kept.
+
+Known and left: words in `sprites.py` ("nothing plays it yet",
+three places) and in `menu.py` ("held, falls or lands", two
+places) are behind (LZAw); no test holds that the pounce's legs
+are closed; an error in a later step of the dot's timer goes into
+Tk; phase D's lines. On a PC: whether the pounce can be seen in
+half a second.
+
+## 85. The words after the art (items LZAw1 and LZAw2, 2026-11-30)
+
+Round 64, words only, one file for each agent, side by side.
+
+| Item | What it holds | Where |
+|---|---|---|
+| LZAw1 | Three places said "nothing plays it yet"; they say who plays the run and the pounce | `deskcat/sprites.py` |
+| LZAw2 | Two places said "held, falling or landing"; they name the pounce of a win too | `deskcat/menu.py` |
+
+Decisions and why:
+
+- Two files are two items, also for words. Each went to the
+  agent whose file it is.
+- Checked by a checksum of each file's code without its comments
+  and docstrings, taken before the items went out. A words-only
+  change that moved one token would show.
+
+Lessons:
+
+- Words go stale in the files next to the one that changed. The
+  agent that changes a thing names them in its report; they are
+  collected and done after the last change, in one reading.
+- The reading found two more loose places, one of them the main
+  agent's own words from the round before. They are listed, not
+  slipped in.
+
+Known and left: two loose places in words (LZAw3); no test holds
+that the pounce's legs are closed; an error in a later step of
+the dot's timer goes into Tk; phase D's lines.
+
+## 86. Two loose places in words (item LZAw3, 2026-11-30)
+
+Round 65, words only, one item and one agent on the owner's word.
+
+| Item | What it holds | Where |
+|---|---|---|
+| LZAw3 | "as the walk, the run, the fall and the land go" for "as all that moves"; "no random number is drawn" for "nothing is drawn", in two places | `deskcat/sprites.py`, `deskcat/cat.py` |
+
+Decisions and why:
+
+- Whole, to one agent: three sentences in comments. Round 64's
+  two files went to two agents because two were at work, not
+  for their size.
+- "Drawn" has two meanings in this project since the cat has
+  art for its win: a frame is drawn, a random number is drawn.
+  Where a number is meant the words say "random number".
+- Names of tests keep "nothing_is_drawn": a name is code, and
+  the generator stands next to it in the test.
+
+Lessons:
+
+- A word that was plain when written can turn double when a
+  later item brings its other meaning into the same place.
+
+Known and left: no test holds that the pounce's legs are closed;
+an error in a later step of the dot's timer goes into Tk; phase
+D's lines.
+
+## 87. The owner's list gets "Start at login" (item LZD1, 2026-11-30)
+
+Round 66, the main agent's own item, docs only. LZD was cut in
+three; the first part is the lines that had waited as "S1n" since
+round 45.
+
+| Item | What it holds | Where |
+|---|---|---|
+| LZD1 | Lines 34 to 41 of W3k: what to do on a PC for "Start at login", and what to look for | `TODO_CHECKLIST.md`, item W3k |
+
+Decisions and why:
+
+- A note under "For the owner's look" is a question; a line of
+  W3k is a thing to do with a thing to see. Each note was turned
+  into that, and several notes about Task Manager became one
+  line that walks through it.
+- A number in a line is tried with the code first: a folder path
+  of 107 characters still gives a command, 108 gives none.
+- One note was left out with its reason: a grey switch with a
+  tick cannot come about with the real switch.
+- One line is new and from no item: the switch does not look at
+  what the value says, so a cat that was moved shows a tick for
+  the old place.
+
+Lessons:
+
+- Lines for the owner's look that are put off round after round
+  pile up: S1n stood in twenty lists before it was done. Notes
+  are best written into W3k with the item that brings them, as
+  F2b and F4b did.
+
+Known and left: the laser dot's lines for W3k (LZD2); the spec's
+section 5 (LZD3); a moved cat's tick; no test holds that the
+pounce's legs are closed; an error in a later step of the dot's
+timer goes into Tk.
 
