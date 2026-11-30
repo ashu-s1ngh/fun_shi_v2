@@ -15,10 +15,11 @@ class Cat:
     # How often a walk ends with the cat sitting down, since idle is "stand or sit".
     SIT_CHANCE = 1 / 3
 
-    def __init__(self, world, rng, energy=100.0):
+    def __init__(self, world, rng, energy=100.0, personality=None):
         self._world = world
         self._rng = rng
-        self._brain = Brain(rng)
+        # The brain is the one that keeps it, and the one that refuses a wrong thing.
+        self._brain = Brain(rng, personality)
         self._energy = Energy(energy)
         self._player = Player()
         self._held = False
@@ -45,6 +46,11 @@ class Cat:
     @property
     def energy(self):
         return self._energy.value
+
+    @property
+    def personality(self):
+        """Who this cat is, as its brain was told; None for a cat without one."""
+        return self._brain.personality
 
     @property
     def asleep(self):

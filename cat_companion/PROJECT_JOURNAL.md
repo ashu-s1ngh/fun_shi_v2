@@ -1732,3 +1732,221 @@ Append only. Newest entry at the bottom.
   that rule was not changed. Its section 2 still asks for a 3-bullet
   list after a setup turn, while section 1 asks for one line; the one
   line was followed.
+
+## 2026-11-30: Windows only, and no other directories (chat `fun-shi-v2`)
+
+- The owner set two rules, both written into `../PREFERENCES.md` the
+  same turn (sections 4 and 11, date at the top):
+  - Windows only: "we are not going to do anything for Mac. Let's just
+    work for the Windows one." No work for macOS from here on. Read as:
+    the macOS code (`deskcat/macos/`, `run_cat.command`) and its tests
+    stay untouched and nothing is deleted; that reading was told to the
+    owner.
+  - Never look into other directories: no other project's folder, no
+    other checkout and no other chat's folder or history. Only this
+    repo's own folder.
+- `TODO_CHECKLIST.md`: a note above phase 1; 11d and 14d (the look and
+  the 30-minute run on a Mac) marked parked, not deleted. Boxes are as
+  before: 88 ticked, 8 open.
+- What is open for v1 now: W3k (the owner's look on a Windows PC), with
+  W3, W3i and W3j hanging on it. The later-phase list is not split.
+- No code changed, so no test run; this checkout has no `.venv` yet.
+  Nothing committed, nothing running.
+
+## 2026-11-30: round 34 begun, phase 2 opened (chat `fun-shi-v2`)
+
+- The owner: "get two agents fired up as we said and assign tasks to
+  them". With nothing left in v1 that can be done without a PC, this
+  was read as opening phase 2, and said so in the reply.
+- This checkout had no `.venv`: made one inside `cat_companion/`
+  (Python 3.15.2, pytest 9.2.0, pip with no cache and no config file).
+  First run: 734 passed, 1 failed, `test_launcher_can_be_double_clicked`:
+  `run_cat.command` is in Git without its "can be run" mark. The mark
+  was set (`chmod +x`, nothing in the file changed) so that the suite
+  is green for the agents: 735 passed. This is the one touch on a
+  macOS file, for the suite and not for the Mac.
+- `TODO_CHECKLIST.md`: a new section "Phase 2: opened 2026-11-30
+  (Windows only)" at the end, with the decisions taken first (what a
+  personality is, how it is saved, what it does to the weights; how
+  Windows is asked about full screen, with the Microsoft Learn page
+  read today as its source) and four items: P1, P2, P3, F1. P4, P5 and
+  F2 are named and not cut yet.
+- The two agents were started once: `logic` and `platform`. Round 34:
+  `logic` P1 then P2; `platform` F1 then P3. Each gets its second item
+  only after its first is checked here, and P3 only after P1 is.
+
+## 2026-11-30: round 34 done, items P1, P2, P3 and F1
+
+- `logic`: P1 (`deskcat/personality.py`: the three traits, their roll,
+  to and from a dict), then P2 (`Brain.weights` takes a personality:
+  sleep times 0.5 + lazy, wander times 0.5 + playful).
+- `platform`: F1 (`deskcat/windows/fullscreen.py`:
+  `app_is_full_screen()`, never run on Windows), then P3 (the save
+  file keeps `"traits"`; outside its role, sent after P1 was checked).
+- Each item was read and the suite run here before the next went out.
+  Tests: 735 to 881, none that existed changed. The agents' mutation
+  checks are listed in the checklist items.
+- Not wired in yet: a cat started today behaves as before. Named for
+  later and not cut: P4, P5a, P5b, F2a, F2b.
+- Docs: the four items ticked with their notes; walkthrough section 55
+  and two lines in its file map; one row in the spec's section 13
+  (Windows only from 2026-11-30).
+- Nothing committed. Git shows changed: `../PREFERENCES.md`, the three
+  docs, `CAT_COMPANION.md`, `deskcat/brain.py`, `deskcat/store.py`,
+  `tests/test_brain.py`, `tests/test_store.py`, `run_cat.command` (its
+  mark only); new: `deskcat/personality.py`,
+  `deskcat/windows/fullscreen.py`, `tests/test_personality.py`,
+  `tests/test_windows_fullscreen.py`. Both agents are idle, nothing is
+  running, no routine exists, no scratch files.
+
+## 2026-11-30: round 35, items P4, P5a, F2a and F2b
+
+- The owner: "let the logic handle the task of brain carrying the
+  personality and all, whatever you mentioned, and also let the
+  platform one handle the task you mentioned". The four items were
+  written into the checklist first, with the decisions above them; F2
+  was cut anew (F2a the window can be hidden, F2b the app asks and
+  hides), since asking with nothing done about the answer is no piece
+  of work.
+- `logic`: P4 (`Brain(rng, personality=None)`, handed to `weights` on
+  every tick, a wrong thing refused as the brain is made), then P5a
+  (`Cat(..., personality=None)` hands it on; `cat.personality`).
+- `platform`: F2a (`hide(window)` in the window's file), then F2b (the
+  app asks once a second and hides or shows on a change; a held cat
+  stays).
+- One change to an item, accepted: F2a asked for a method
+  `CatWindow.hide()`; the agent made a function `hide(window)`,
+  because a test holds the two windows to the same public methods and
+  the macOS one is not touched any more.
+- Each item was read and the suite run here before the next went out.
+  Tests: 881 to 910, none that existed changed.
+- Docs: the four items ticked with their notes; W3k has lines 27 to
+  31 for the owner's look at the hiding; walkthrough section 56 and
+  its file map; one line in the spec's section 2.
+- Not done: nothing rolls a personality yet (P5b), so a cat started
+  today has none. Named and not cut: P5b, F3 (a hidden cat rests).
+- Nothing committed. Changed since the last entry's list:
+  `deskcat/cat.py`, `deskcat/windows/app.py`,
+  `deskcat/windows/window.py`, `tests/test_cat.py`,
+  `tests/test_windows_app.py`, `tests/test_windows_window.py`. Both
+  agents are idle, nothing is running, no routine exists, no scratch
+  files.
+
+## 2026-11-30: round 36, items P5b and F3
+
+- The owner named one task for each agent: the first start rolls the
+  personality (`logic`), the hidden cat rests (`platform`).
+- Before it went out the roll was tried here on a copy of
+  `deskcat/loop.py`, put back afterwards (the file was the same as
+  before, and the suite at 910): six tests that exist fail with it.
+  So the task was cut in two and only the first part sent: P5b, the
+  saved personality reaches the cat. The roll is P5c, with the tests
+  it changes named. The owner was told in the reply.
+- `logic`: P5b, one line in `Loop.start`, 9 test cases.
+- `platform`: F3, the app's tick timer stops while the window is
+  hidden and one tick comes before it is shown again. One test of F2b
+  that held the opposite was rewritten and renamed; 4 new tests.
+- Both read and the suite run here: 910 to 923.
+- Docs: both items ticked with their notes; W3k line 27 reworded (the
+  cat comes back where it was); walkthrough section 57; one line in
+  the spec's section 11. Named and not cut: P5c, F4 (the cat rests
+  while the screen is locked).
+- Seen at the end: one `pytest` run that was not started here was
+  going for a few seconds and ended by itself; it was not touched.
+- Nothing committed. Changed since the last entry's list:
+  `deskcat/loop.py`, `tests/test_loop.py`. Both agents are idle,
+  nothing is running, no routine exists, no scratch files.
+
+## 2026-11-30: round 37, items P5c and F4a
+
+- The owner named one task for each agent: the first start rolls the
+  personality (`logic`), the cat rests while the screen is locked
+  (`platform`). The second was cut in two before it went out and only
+  the question sent (F4a); the owner was told in the reply.
+- `logic`, P5c: stopped once with its change taken back out and the
+  suite green, because a test not on the item's list failed (P5b's
+  test on bad traits, six cases). The list had been made by a try in
+  round 36, before P5b's tests existed: missed here. The test was
+  named in the item, leave was given, and the roll went in: `_rolled`
+  in `deskcat/loop.py`, seven test functions changed by the
+  personality they now find (two of them renamed), 5 new tests.
+- `platform`, F4a: `screen_is_locked()` beside `app_is_full_screen()`,
+  the asking shared in `_state()`; 29 new tests. Not wired.
+- Both read and the suite run here: 923 to 957.
+- Docs: both items ticked with their notes; walkthrough section 58
+  (with the whole path of a personality from file to weights); three
+  lines in the spec's section 6. Named and not cut: F4b, E1 (a tired
+  cat walks slower).
+- Nothing committed. Changed since the last entry's list:
+  `tests/test_menu.py`, `tests/test_windows_fullscreen.py` (new since
+  round 34, changed again). Both agents are idle, nothing is running,
+  no routine exists, no scratch files.
+
+## 2026-11-30: round 38, items F4b and E1a
+
+- The owner named one task for each agent: the app rests the cat on a
+  locked screen (`platform`), a tired cat walks slower (`logic`). The
+  second was cut in two before it went out and only the first part
+  sent (E1a, the world can walk at a pace); the owner was told in the
+  reply.
+- `platform`, F4b: `watch` asks "full screen or locked"; a yes to
+  either sends the cat away as F2b and F3 built it. 8 new tests.
+- `logic`, E1a: `World.walk_toward(target_x, seconds, pace=1.0)`. 38
+  new test cases. Nothing uses the pace yet.
+- Both read and the suite run here: 957 to 1003, none that existed
+  changed.
+- Docs: both items ticked with their notes; W3k has lines 32 and 33;
+  walkthrough section 59 and its file map; the spec's section 11 line
+  brought up to date. Named and not cut: E1b (with a try for the
+  tests it moves right before it goes out), S1 (start with the
+  computer).
+- Nothing committed. Changed since the last entry's list:
+  `deskcat/world.py`, `tests/test_world.py`. Both agents are idle,
+  nothing is running, no routine exists, no scratch files.
+
+## 2026-11-30: chat `fun-shi-v2` wrapped up
+
+- Asked by the owner: wrap up, close anything running or scheduled,
+  and keep any promise left open.
+- Promises: none was open. The "next" named at the end of each reply
+  is information and was not started.
+- Running or scheduled: no routine exists on the account, this chat
+  has no background task and no monitor, and the two agents (`logic`,
+  `platform`) are idle. One `pytest` run of another project (it names
+  `tests/test_security`, which this repo does not have) was seen in
+  the process list; it is not this chat's and was left alone.
+- Checked once more: 1003 tests pass; the names the checklist and the
+  walkthrough (sections 55 to 59) give for this chat's work are in
+  the code (`Personality`, `_rolled`, `Brain`/`Cat` with
+  `personality=None`, `walk_toward` with `pace=1.0`, `hide`,
+  `app_is_full_screen`, `screen_is_locked`); 102 boxes ticked, 8
+  open; W3k has 33 lines.
+- Done in this chat (rounds 34 to 38): the owner's two new rules
+  (Windows only; never look into other directories) written into
+  `../PREFERENCES.md`; phase 2 opened; the personality from roll to
+  weights (P1, P2, P3, P4, P5a, P5b, P5c); on Windows the cat goes
+  away and rests for a full-screen app and for a locked screen (F1,
+  F2a, F2b, F3, F4a, F4b); the walk can take a pace (E1a).
+- Nothing is committed (the last commit is a4e9ddc). Git shows 21
+  files changed and 4 new: `../PREFERENCES.md`, the three docs,
+  `CAT_COMPANION.md`, `run_cat.command` (its "can be run" mark only),
+  in `deskcat/`: `brain.py`, `cat.py`, `loop.py`, `store.py`,
+  `world.py`, `windows/app.py`, `windows/window.py`, new
+  `personality.py` and `windows/fullscreen.py`; in `tests/`:
+  `test_brain.py`, `test_cat.py`, `test_loop.py`, `test_menu.py`,
+  `test_store.py`, `test_windows_app.py`, `test_windows_window.py`,
+  `test_world.py`, new `test_personality.py` and
+  `test_windows_fullscreen.py`. No scratch files, no `data/` folder.
+- For whoever goes on: named and not cut are E1b (the cat picks its
+  pace from its energy; the rule is decided in the checklist, and a
+  try for the tests it moves comes right before it goes out) and S1
+  (the Windows cat starts with the computer; how Windows is told is
+  decided first). Waiting for the owner: the look on a Windows PC
+  (W3k, 33 lines; W3, W3i and W3j hang on it). Parked: the macOS
+  items 11d and 14d.
+- The two agents live only in this chat; another chat starts its own
+  two once. `../PREFERENCES.md` says two items for each agent in a
+  round; rounds 34 and 35 were two each, and in rounds 36 to 38 the
+  owner named one each, so that rule was not changed. A fresh
+  checkout needs its `.venv` made and `chmod +x run_cat.command`
+  before the suite is green.

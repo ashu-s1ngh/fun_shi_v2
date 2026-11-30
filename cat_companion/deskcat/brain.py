@@ -2,6 +2,8 @@
 
 import math
 
+from deskcat.personality import Personality
+
 IDLE = "idle"
 WANDER = "wander"
 SLEEP = "sleep"
@@ -34,9 +36,19 @@ class Brain:
     IDLE_WEIGHT = 2.0
     WANDER_WEIGHT = 2.0
 
-    def __init__(self, rng):
+    def __init__(self, rng, personality=None):
+        # Told once who it is, and refused here, before anything is drawn:
+        # weights never meets a wrong thing in the middle of a tick.
+        if personality is not None and not isinstance(personality, Personality):
+            raise ValueError(f"personality must be a Personality or None, not {personality!r}")
+        self._personality = personality
         self._rng = rng
         self._idle()
+
+    @property
+    def personality(self):
+        """Who this cat is, for as long as the brain lives; None for a cat without one."""
+        return self._personality
 
     @property
     def state(self):
@@ -53,10 +65,15 @@ class Brain:
         return self._remaining
 
     @classmethod
-    def weights(cls, energy, hour):
+    def weights(cls, energy, hour, personality=None):
         """How strongly each state pulls. The edges are rules, not long odds:
         a tired cat has nothing but sleep to pick, and a rested cat by day
-        gives sleep no weight at all."""
+        gives sleep no weight at all.
+
+        A personality pulls a lazy cat towards sleep and a playful one
+        towards a walk, each from half to one and a half times. The two
+        rules hold for every cat. Without one the weights are as they were.
+        """
         energy = _number("energy", energy)
         if not 0 <= _number("hour", hour) < 24:
             raise ValueError(f"hour must be at least 0 and below 24, not {hour!r}")
@@ -69,7 +86,12 @@ class Brain:
             # 1 at energy 80, 4 at energy 20. Above 100 counts as 100, the
             # way Energy keeps it, so the weight never goes below zero.
             sleep = (100 - min(energy, 100)) / 20 * (1 if day else 2)
-        return {IDLE: cls.IDLE_WEIGHT, WANDER: cls.WANDER_WEIGHT, SLEEP: sleep}
+        wander = cls.WANDER_WEIGHT
+        if personality is not None:
+            # Times one at 0.5, the middle. A sleep weight of zero stays zero.
+            sleep *= 0.5 + personality.lazy
+            wander *= 0.5 + personality.playful
+        return {IDLE: cls.IDLE_WEIGHT, WANDER: wander, SLEEP: sleep}
 
     def tick(self, seconds, energy, hour, bounds):
         """Let time pass. Time going backwards is ignored.
@@ -80,7 +102,7 @@ class Brain:
         """
         # Checked on every tick, so a bad value is reported at once and not
         # only on the tick where a state happens to end.
-        weights = self.weights(energy, hour)
+        weights = self.weights(energy, hour, self._personality)
         left, right = (_number("bounds", edge) for edge in bounds)
         if left > right:
             raise ValueError(f"bounds must run from left to right, not {bounds!r}")

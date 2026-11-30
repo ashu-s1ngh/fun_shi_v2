@@ -72,20 +72,27 @@ class World:
         """Where the cat may stand: what Brain.tick takes as its bounds."""
         return self._bounds[:2]
 
-    def walk_toward(self, target_x, seconds):
+    def walk_toward(self, target_x, seconds, pace=1.0):
         """Walk along the ground, never past the target; True once the cat is there.
 
         A target outside the bounds counts as the nearest edge. A cat in the
         air does not walk, and time going backwards is ignored.
+
+        The walk is multiplied by `pace`: 1.0 is the walk as it is, below it
+        is slower and above it faster. It must be above 0, since a cat at pace
+        0 would never arrive; a bad one is refused on every call, also when
+        the cat does not walk.
         """
         left, right, _ = self._bounds
         target = min(right, max(left, _number("target", target_x)))
+        if not _number("pace", pace) > 0:
+            raise ValueError(f"pace must be above 0, not {pace!r}")
         if not seconds > 0 or not self.on_ground:
             return False
         distance = target - self._x
         if distance:
             self._facing = RIGHT if distance > 0 else LEFT
-        step = self.WALK_SPEED * min(seconds, sys.float_info.max)
+        step = self.WALK_SPEED * pace * min(seconds, sys.float_info.max)
         self._x = target if step >= abs(distance) else self._x + math.copysign(step, distance)
         return self._x == target
 

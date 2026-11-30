@@ -6,10 +6,12 @@ when the screen does and quit(now) at the end. `now` is always the local date
 and time, handed in: nothing here reads the clock.
 """
 
+import random
 from datetime import timedelta
 
 from deskcat import store
 from deskcat.cat import Cat
+from deskcat.personality import Personality
 from deskcat.sprites import ORANGE_TABBY, to_rgba
 from deskcat.world import World
 
@@ -24,6 +26,19 @@ SAVE_SECONDS = 60
 # step. A slow tick is 1 s; anything longer than this is the computer asleep,
 # an open menu or a stalled app, and the cat stood still on screen meanwhile.
 LONGEST_TICK = 2.0
+
+
+def _rolled(rng):
+    """A personality for a cat that has none, from a generator of its own.
+
+    Its seed is one number from a twin of the loop's generator, so the same
+    seed still gives the same cat, while the loop's own generator is not moved:
+    every draw after the roll is what it was before there were traits, and the
+    traits are not the very numbers the cat's first idle is drawn from.
+    """
+    twin = random.Random()
+    twin.setstate(rng.getstate())
+    return Personality.roll(random.Random(twin.getrandbits(64)))
 
 
 class Loop:
@@ -74,8 +89,14 @@ class Loop:
         if self._cat is not None:
             return
         state = store.load(self._path, now)
-        # World clamps a position saved on a bigger screen.
-        cat = Cat(World(self._window.bounds(), state.x, state.y), self._rng, state.energy)
+        if state.personality is None:
+            # Rolled once, at the first start (or after a file without good
+            # traits). Kept in the state, so the next save writes it and the
+            # next start finds it; nothing is saved here.
+            state.personality = _rolled(self._rng)
+        # World clamps a position saved on a bigger screen. The cat is who the
+        # file says it is, or who it was just rolled to be.
+        cat = Cat(World(self._window.bounds(), state.x, state.y), self._rng, state.energy, state.personality)
         cat.catch_up(store.seconds_away(state, now))
         self._state = state
         self._cat = cat

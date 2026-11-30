@@ -16,6 +16,12 @@ Rules for every item:
 - Time and randomness are passed in (a clock value, a seeded `random.Random`),
   so tests never sleep and never depend on luck.
 
+Windows only (set by the owner 2026-11-30): no work is done for macOS. The
+macOS items still open (11d and 14d, and 11 and 14 that are ticked with them)
+are parked, not deleted; the macOS code and its tests stay untouched. What is
+open for v1 is the Windows part: W3k, and W3, W3i and W3j that hang on it.
+No other directory is read, listed or searched: only this repo's own folder.
+
 ## Phase 1: v1
 
 - [x] **1. Project setup** (done 2026-11-28)
@@ -569,7 +575,7 @@ Rules for every item:
     completed]" unless Settings > Profiles > Shell > "When the shell
     exits" says otherwise. Not seen on a screen.
 
-- [ ] **11d. First look on a real screen** (the owner, by hand)
+- [ ] **11d. First look on a real screen** (the owner, by hand; parked 2026-11-30: a macOS item, and the owner set Windows only)
   - Why: nothing so far has opened a real window; every claim about how
     macOS behaves is unchecked until this.
   - Steps: run `python -m deskcat` (or double-click `run_cat.command`) and
@@ -2952,6 +2958,33 @@ unchecked until then.
         to Notepad? (Added by item 14a; for W3j.)
     26. While the name window is open: is there a button in the
         taskbar or an entry in Alt-Tab? (Added by item 14a.)
+    27. Make a video full screen (a player, or F11 in a browser): the
+        cat is gone within about a second. End it: the cat is back
+        within about a second, where it was (it rests while it is
+        away, item F3), on top of other windows, with no pink round
+        it. The same with a
+        slide show and with a game. (Added by items F1 and F2b.)
+    28. When the cat comes back: does typing still go to the app in
+        front? (Added by item F2a; for W3j.)
+    29. With nothing full screen that one can see: does the cat ever
+        go away by itself? Note what was open. (Added by item F1:
+        Windows may say "busy" for a full-screen window that cannot
+        be seen.)
+    30. Hold the cat with the mouse while a video goes full screen
+        (with a key): it stays in the hand, and is gone about a second
+        after it is put down. (Added by item F2b.)
+    31. Full screen begins while the cat's menu or its name window is
+        open: what happens to them, and is the cat back afterwards?
+        (Added by item F2b.)
+    32. Lock the screen (Windows key and L) for a few minutes and
+        unlock: the cat is back within about a second, where it was,
+        on top and with no pink round it. The same after a screen
+        saver. (Added by items F4a and F4b.)
+    33. Hold the cat with the mouse and lock the screen with the
+        keys. After unlocking: is the cat still in the hand, and does
+        it fall when let go? (Added by item F4b: a held cat is not
+        sent away, and the letting-go may have been lost behind the
+        lock.)
   - Done when: the owner has gone through it; W3 is ticked with it.
 
 - [ ] **14. v1 check against the spec** (cut 2026-11-29 into 14a to 14d before it went out: a read through the spec and a run by hand are different things, and the read is two agents' worth. Ticked with 14d)
@@ -3327,7 +3360,7 @@ unchecked until then.
     `deskcat/loop.py` and against `V1_SPEEDS` in
     `tests/test_sprites.py`. No code changed; 735 tests pass.
 
-- [ ] **14d. The run by hand: 30 minutes, CPU and memory** (the owner, by hand, with 11d; part of 14)
+- [ ] **14d. The run by hand: 30 minutes, CPU and memory** (the owner, by hand, with 11d; part of 14; parked 2026-11-30 with 11d: it is the run on a Mac, and the owner set Windows only)
   - Why: spec section 11 sets "under 1% CPU on average and under 100
     MB of memory", measured at the end of v1. It needs a real screen:
     here `python -m deskcat` says "no screen is attached" and ends.
@@ -3363,3 +3396,658 @@ Added 2026-11-29 (item 14e; spec section 4):
 Suggested order when phase 1 is done, cheapest and most visible first:
 personality (no new art), laser dot (reuses run and pounce), furniture, bond,
 diary, then the rest. Split into items then.
+
+## Phase 2: opened 2026-11-30 (Windows only)
+
+Opened on the owner's word ("get two agents fired up ... and assign tasks
+to them") with nothing left in v1 that can be done without a PC. Two
+features to begin with, each cut small: the cat's personality (the first
+in the suggested order above; no new art, and it runs on any system), and
+the Windows cat hiding while an app is full screen (spec section 2).
+Nothing here touches `deskcat/macos/`, `run_cat.command` or the macOS
+tests. Round 34: `logic` takes P1 then P2; `platform` takes F1 then P3
+(P3 is outside its role: `platform` has no second Windows item that is
+ready, and P3 needs P1 to be checked first).
+
+Decided before the items went out (design is the main agent's to decide):
+- A personality is three numbers from 0.0 to 1.0: `lazy`, `playful`,
+  `shy`. 0.5 is the cat as it is today, so a cat with no personality
+  and a cat with 0.5 everywhere behave the same, and no test that
+  exists has to change.
+- Rolled once with the generator handed in (three `rng.random()` calls,
+  in the order lazy, playful, shy), so a seed gives the same cat.
+- In the save file: `"traits": {"lazy": 0.31, "playful": 0.8, "shy": 0.5}`.
+  A file without it, or with a bad one, gives no personality (None); the
+  three are one roll, so one bad number drops all three and the cat is
+  rolled again (item P5) rather than half kept.
+- What the traits do for now: `lazy` scales the pull of sleep and
+  `playful` the pull of a walk, each by (0.5 + trait), so from half to
+  one and a half times. `shy` is kept and does nothing until hiding
+  exists. The two rules stay rules for every cat: a tired cat has only
+  sleep to pick, and a rested cat by day gives sleep no weight.
+- Full screen on Windows is asked of Windows itself with
+  `SHQueryUserNotificationState` (shell32), which answers with one
+  number. Source, read by the main agent on 2026-11-30: Microsoft Learn,
+  "QUERY_USER_NOTIFICATION_STATE (shellapi.h)": 1 not present (locked or
+  screen saver), 2 busy ("a full-screen application is running or
+  Presentation Settings are applied"), 3 a full-screen Direct3D
+  application, 4 presentation mode, 5 accepts notifications, 6 quiet
+  time, 7 a Windows Store app. Full screen for the cat is 2, 3 and 4
+  (the spec's "video, games, presentations"). Chosen over measuring the
+  window in front against the screen: one call, no window of another
+  app is looked at, and nothing to get wrong with several screens.
+
+- [x] **P1. Personality: three traits and their roll** (done 2026-11-30, by agent `logic`; round 34)
+  - Why: spec section 6, "three traits rolled once at first run and
+    saved: lazy, playful, shy". This is only the thing itself and its
+    roll; nothing uses it yet.
+  - Files: new `deskcat/personality.py`, new `tests/test_personality.py`.
+    No other file.
+  - Steps: a small frozen class `Personality(lazy, playful, shy)`; each
+    must be a real number from 0.0 to 1.0 (not a bool, not nan, not
+    infinite), else `ValueError` naming the trait, in the way
+    `brain._number` refuses. `roll(rng)` returns one from three
+    `rng.random()` calls in the order lazy, playful, shy. `to_dict()`
+    gives `{"lazy": .., "playful": .., "shy": ..}`. `from_dict(found)`
+    gives a `Personality`, or None for anything that is not a dict
+    holding three good numbers under those names (other keys are
+    ignored); it never raises.
+  - Tests: the same seed gives the same cat and two seeds differ; every
+    rolled trait is inside 0.0 to 1.0; each bad value is refused for
+    each trait (below 0, above 1, nan, infinity, True, a string, None);
+    `from_dict(to_dict())` gives an equal cat; `from_dict` gives None
+    for a missing key, a bad number, a list, None, and does not raise;
+    the class cannot be changed after it is made. The test that keeps
+    window libraries out of the logic picks the new file up by itself.
+  - Done when: the full suite passes and no file outside the two was
+    touched.
+  - Done: `Personality` is a frozen dataclass; `roll` and `from_dict`
+    are classmethods (`Personality.roll(rng)`, `Personality.from_dict(found)`),
+    `to_dict()` a method; the names of the traits are in `TRAITS`. The
+    whole numbers 0 and 1 are taken and kept as given. One question,
+    `0 <= value <= 1`, refuses nan and the infinities too. 90 new tests
+    (735 to 825); 11 mutation checks by the agent, each seen to fail
+    and put back. Checked by the main agent: both files read, the
+    suite run (846 with F1's tests).
+
+- [x] **P2. Personality: the weights listen to the traits** (done 2026-11-30, by agent `logic`; round 34, after P1 was checked)
+  - Why: a lazy cat naps more and a playful one walks more (spec
+    section 6). Only the weights here; the brain carrying its
+    personality from tick to tick is item P4.
+  - Files: `deskcat/brain.py` (`Brain.weights` only), `tests/test_brain.py`.
+  - Steps: `Brain.weights(energy, hour, personality=None)`. With None the
+    result is exactly as today. With one: the sleep weight is times
+    (0.5 + lazy) and the wander weight times (0.5 + playful); idle is
+    as it is; `shy` changes nothing. The two rules come first and are
+    not scaled: energy below `TIRED` gives sleep alone, and a rested
+    cat by day gives sleep 0.0. `tick` is not changed.
+  - Tests: None and a 0.5 cat give the same weights as today, at
+    several energies and hours; lazy 1.0 gives one and a half times the
+    sleep weight and lazy 0.0 half; the same for playful and wander;
+    shy 0.0 and 1.0 change nothing; the tired rule and the rested-by-day
+    rule hold for the laziest and the least lazy cat; every test that
+    exists passes unchanged.
+  - Done when: the full suite passes; only the two files changed.
+  - Done: `Brain.weights(energy, hour, personality=None)`; 13 new test
+    cases, none that existed changed; 8 mutation checks by the agent
+    (lazy unused, playful unused, the two swapped, shy used, 1 + trait,
+    idle scaled, the tired rule scaled, lazy added), each seen to fail
+    and put back. Checked by the main agent: the change read, the suite
+    run (881 passed).
+  - Left as it is: `weights` does not ask whether what it is handed is
+    a `Personality`; a wrong thing raises `AttributeError`. P4 decides
+    where that is asked.
+
+- [x] **P3. Personality: kept in the save file** (done 2026-11-30, by agent `platform`, outside its role; round 34, after P1 was checked and after F1)
+  - Why: the roll happens once, so it has to be remembered (spec
+    sections 6 and 10).
+  - Files: `deskcat/store.py`, `tests/test_store.py`.
+  - Steps: `State.personality: Personality | None = None`. `load` reads
+    `"traits"` with `Personality.from_dict` (missing or bad: None, the
+    other fields kept, nothing raised). `save` writes `"traits"` with
+    `to_dict()`, or leaves the key out when there is none. `VERSION`
+    stays 1: an old file loads as before.
+  - Tests: save then load gives the same personality; a file without
+    `"traits"` loads with None and all other fields as before; a bad
+    `"traits"` (a list, a string, one trait missing, one out of range,
+    NaN in the file) gives None and keeps the other fields; a state
+    with no personality is saved without the key; the state handed to
+    `save` is not changed.
+  - Done when: the full suite passes; only the two files changed.
+  - Done: `State.personality`; `load` reads `"traits"` through
+    `Personality.from_dict`; `save` writes `"traits"` last in the file
+    and leaves it out for a cat without one. 22 new tests; mutation
+    checks by the agent (load not reading, load trusting the file, save
+    writing null, save never writing, save changing the state), each
+    seen to fail and put back. Checked by the main agent: the change
+    read, the suite run.
+  - Left as it is: a whole number in the file (0 or 1) stays a whole
+    number; a state holding something that is not a `Personality`
+    makes `save` raise before anything is written (no test: nothing
+    can put one there).
+  - Seen while checking, for P5: `Loop` keeps the loaded state and
+    saves that same one, so a personality in it is written again by
+    itself on every save; only the roll is missing.
+
+- [x] **F1. Windows: is an app full screen?** (done 2026-11-30, by agent `platform`; round 34; never run on Windows)
+  - Why: spec section 2, "hides automatically when an app is full
+    screen (video, games, presentations)". This is only the question;
+    the cat acting on the answer is item F2.
+  - Files: new `deskcat/windows/fullscreen.py`, new
+    `tests/test_windows_fullscreen.py`. No other file; nothing is wired.
+  - Steps: `app_is_full_screen()` returns True or False. It calls
+    `ctypes.windll.shell32.SHQueryUserNotificationState` with a
+    `ctypes.c_int` by reference; the call's own result is 0 when it
+    worked. True for the states 2, 3 and 4 (named constants, with the
+    list above in a comment); False for every other state, and False
+    when the call says it failed or cannot be made (`OSError`,
+    `AttributeError`). It never raises: it will run inside a Tk
+    callback, and a cat that cannot tell stays on screen.
+  - Tests: with a made-up `windll` in place of the real one (the way
+    `tests/test_windows_window.py` stands in for Windows; no test may
+    need a PC): each of the states 1 to 7 gives the answer above; a
+    failed call gives False; a `windll` without `shell32`, and a call
+    that raises `OSError`, give False; the number is asked for again on
+    every call (nothing is remembered).
+  - Done when: the full suite passes on this Mac; no file outside the
+    two was touched. Never run on Windows: a line for the owner's look
+    is added to W3k by the main agent with item F2.
+  - Done: `app_is_full_screen()` in `deskcat/windows/fullscreen.py`,
+    with the states named (`_BUSY`, `_DIRECT3D_FULL_SCREEN`,
+    `_PRESENTATION_MODE`). 21 new tests; mutation checks by the agent
+    for the failed call, the `AttributeError`, the `OSError`, state 4
+    and remembering the answer, each seen to fail and put back. Checked
+    by the main agent: both files read, the suite run (846 passed).
+  - Believed until a PC shows it, for the line in W3k (with F2): a
+    misspelt name of the call would give False for ever and no error;
+    what Windows leaves in the number after a failed call is not
+    known; state 2 may also come from a full-screen window that cannot
+    be seen (an overlay), which would hide the cat for no reason one
+    can see.
+
+Round 34 ended 2026-11-30 with P1, P2, P3 and F1 done (881 tests).
+Round 35, on the owner's word the same day ("let the logic handle the
+task of brain carrying the personality ... and the platform one handle
+the task you mentioned"): `logic` takes P4 then P5a; `platform` takes
+F2a then F2b. No file is shared between the two.
+
+Decided before round 35 went out:
+- The brain is told once who it is, when it is made, and asks nobody
+  again. What it is handed must be a `Personality` or None; anything
+  else is refused there with `ValueError`, so `weights` never meets a
+  wrong thing in the middle of a tick (the question left open by P2).
+- F2 was first named as "the app asks and keeps the answer" and "the
+  cat hides". Asking with nothing done about the answer is no piece of
+  work, so the cut is now: F2a the window can be hidden (the window's
+  file), F2b the app asks once a second and hides or shows (the app's
+  file).
+- Hidden means the window is taken off the screen (`withdraw`) and
+  put back with `show()`. The cat goes on living meanwhile: it is
+  ticked and saved as always. Pausing a hidden cat (spec section 11)
+  is a later item.
+- A cat that is held is not hidden: its window would go from under
+  the pointer and the letting-go would never arrive. It is hidden a
+  second after it is put down.
+- The question rides on the look the app already takes once a second
+  (`watch` in `deskcat/windows/app.py`), after the stop file: a cat
+  asked to go, goes, hidden or not.
+
+- [x] **P4. Personality: the brain carries it** (done 2026-11-30, by agent `logic`; round 35)
+  - Why: `Brain.weights` listens to a personality (P2), but `tick`
+    never hands it one. After this a brain made with a personality
+    draws its next state with it, every time.
+  - Files: `deskcat/brain.py`, `tests/test_brain.py`.
+  - Steps: `Brain(rng, personality=None)`; kept, and readable as
+    `brain.personality`. Anything that is neither None nor a
+    `Personality` is refused with `ValueError` as the brain is made.
+    `tick` passes it to `weights`. Nothing else changes: `Brain(rng)`
+    draws exactly as before.
+  - Tests: a brain without one, and one with 0.5 everywhere, go
+    through the same states with the same times as before for the
+    same seed; `tick` hands the brain's own personality to `weights`
+    (seen directly, not guessed from luck); over the same seeds the
+    laziest cat sleeps more often than the least lazy one, and the
+    most playful one walks more often than the least; a wrong thing
+    (a dict, a number, a string) is refused when the brain is made;
+    every test that exists passes unchanged.
+  - Done when: the full suite passes; only the two files changed.
+  - Done: `Brain(rng, personality=None)`, `brain.personality` (read
+    only), the refusal before anything is drawn, and the one call in
+    `tick`. 10 new test cases; the tests that existed are untouched
+    (their helpers `brain`, `after_idle` and `run` take a personality
+    now, with None as before). 7 mutation checks by the agent (refusal
+    off, refused only after the first draw, a dict let in, `tick` not
+    handing it over, not kept, one more draw as it is made, settable
+    later), each seen to fail and put back. Checked by the main agent:
+    the change read, the suite run (896 passed).
+
+- [x] **P5a. Personality: the cat hands it to its brain** (done 2026-11-30, by agent `logic`; round 35, after P4 was checked)
+  - Why: the app makes a `Cat`, never a `Brain`. This is the one step
+    between the two; the roll at the first start is item P5b.
+  - Files: `deskcat/cat.py`, `tests/test_cat.py`.
+  - Steps: `Cat(world, rng, energy=100.0, personality=None)` hands it
+    to its `Brain`; readable as `cat.personality`. Nothing else
+    changes: a cat made as before behaves as before.
+  - Tests: the cat's brain has the personality the cat was given, and
+    None when none was given; `cat.personality` says the same; a wrong
+    thing is refused when the cat is made (the brain's refusal comes
+    through); every test that exists passes unchanged.
+  - Done when: the full suite passes; only the two files changed.
+  - Done: `Cat(world, rng, energy=100.0, personality=None)`;
+    `cat.personality` reads the brain's, so there is one keeper. 5 new
+    test cases, none that existed changed; that the brain has it is
+    shown by the weights it offers at its first choice, not by reading
+    inside the cat. 5 mutation checks by the agent (not handed on, kept
+    by the cat only, the refusal swallowed, always None, settable
+    later), each seen to fail and put back. Checked by the main agent:
+    the change read, the suite run.
+
+- [x] **F2a. Windows: the cat's window can be hidden** (done 2026-11-30, by agent `platform`; round 35; never run on Windows)
+  - Why: to hide while an app is full screen (spec section 2) the
+    window must be able to go and come back. Only the window here.
+  - Files: `deskcat/windows/window.py`, `tests/test_windows_window.py`.
+  - Steps: `CatWindow.hide()` takes the window off the screen
+    (`withdraw`); `show()` brings it back as it does today. Nothing
+    else is lost by hiding: the frame, the place, the hand and the
+    menu are as they were. Hiding twice, and hiding a window that was
+    never shown, do no harm.
+  - Tests (against the fake tkinter of that test file): `hide()`
+    withdraws; `show()` after it brings the window back; the frame
+    already shown is not drawn again after hide and show; `move_to`
+    and `show_frame` still work while hidden; hide twice and hide
+    before show raise nothing.
+  - Done when: the full suite passes; only the two files changed.
+    Never run on Windows.
+  - Done, with one change to the steps, accepted by the main agent:
+    hiding is a function of the file, `hide(window)`, and not a method
+    `CatWindow.hide()`. A test that exists holds the Windows window to
+    the same public methods as the macOS one, and the macOS window is
+    not touched any more; `tk_root(window)` is a function for the same
+    reason. `show()` is as it was. 5 new tests, none that existed
+    changed; mutation checks by the agent (hide doing nothing, making
+    an icon of it, forgetting the frame, forgetting hand and menu,
+    skipping a second hide, being a method), each seen to fail and put
+    back. Checked by the main agent: the change read, the suite run.
+  - For the owner's look (W3k, with F2b): the cat coming back may
+    take the keyboard; whether it is still on top and see-through
+    after it was away.
+
+- [x] **F2b. Windows: the cat hides while an app is full screen** (done 2026-11-30, by agent `platform`; round 35, after F2a was checked; never run on Windows)
+  - Why: spec section 2, "hides automatically when an app is full
+    screen (video, games, presentations)".
+  - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
+  - Steps: in `watch` (once a second), after the stop file is dealt
+    with: ask `app_is_full_screen()` (F1). When the answer turns to
+    yes and the cat is not held (`loop.cat.held`), `hide(window)`
+    (the function of F2a);
+    when it turns to no, `window.show()`. Only on a change: a cat that
+    is hidden is not hidden again every second, and a cat that is
+    there is not shown again. A held cat is hidden at the first look
+    after it is put down. The cat is ticked and saved as always while
+    hidden. The look at the work area goes on as before, hidden or
+    not.
+  - Tests (with the fakes of that test file, and `app_is_full_screen`
+    replaced; no test needs a PC): full screen is seen within a second
+    and the window hidden once, however long it lasts; when it ends
+    the window is shown once; a held cat stays until it is put down
+    and is hidden then; a stop file is obeyed while the cat is hidden,
+    with the save; the ticks go on while hidden; with no full screen
+    ever, hide is never called and every test that exists passes
+    unchanged.
+  - Done when: the full suite passes; only the two files changed.
+    Never run on Windows: the main agent adds a line to W3k with it.
+  - Done: `watch` asks after the stop file and before the work area,
+    and hides or shows only on a change; `loop.cat.held` is read only
+    when full screen is seen. Chosen by the agent where the item left
+    it open, and accepted: the question comes before the return for a
+    work area that cannot be read, so a screen that is changing for
+    that very app neither keeps the cat on top nor keeps it away. 9
+    new tests, none that existed changed; ten mutation checks by the
+    agent (never hides, hides every second, a held cat hidden, shown
+    every second, never comes back, the question before the stop file,
+    the question after the work area, among them), each seen to fail
+    and put back. Checked by the main agent: the change read, the
+    suite run (910 passed). Lines 27 to 31 of W3k are the owner's look
+    at it.
+
+Round 35 ended 2026-11-30 with P4, P5a, F2a and F2b done (910 tests).
+The Windows cat now hides for a full-screen app. A personality is
+still not rolled by anything: a cat started today has none and
+behaves as before.
+
+Round 36, on the owner's word the same day ("first start rolls the
+personality ... for logic and the hidden cat rests ... for platform"):
+one item each, the two the owner named. `logic` takes P5b, `platform`
+takes F3. No file is shared.
+
+Decided before round 36 went out:
+- "The first start rolls a personality" is two things, and was cut in
+  two before it went out: the saved personality reaches the cat (P5b,
+  now), and a cat without one is rolled (P5c, next). Tried by the main
+  agent first, on a copy put back afterwards: with the roll in
+  `Loop.start`, six tests that exist fail, each because it compares a
+  whole saved state and now finds a personality in it (four in
+  `tests/test_loop.py`, counting one with two cases as two; one in
+  `tests/test_menu.py`). Changing tests that exist is a piece of work
+  of its own and goes with P5c, where they are named.
+- For P5c, which generator rolls: one of its own, seeded from a twin
+  of the loop's generator (a copy of its state), so the loop's own is
+  not moved by the roll and every draw after it is as before, the same
+  seed still gives the same cat, and the traits are not the very
+  numbers the cat's first idle is drawn from.
+- A hidden cat rests by not being ticked. Nothing new is needed in the
+  loop: a gap between two ticks longer than `LONGEST_TICK` is already
+  counted as rest (`Loop.tick`), then one ordinary tick follows. So
+  the app only has to stop its tick timer while the window is away and
+  tick once as it comes back, before it is shown, so that the cat is
+  drawn where it is and not where it was.
+- The look once a second (`watch`) goes on while hidden: it is what
+  brings the cat back, and what obeys the stop file. Nothing is saved
+  by the clock while hidden (nothing changes); the save at the end
+  comes as always.
+
+- [x] **P5b. Personality: the saved one reaches the cat** (done 2026-11-30, by agent `logic`; round 36; first part of "the first start rolls", cut in two on 2026-11-30 before it went out)
+  - Why: the file can keep a personality (P3) and the cat can take
+    one (P5a), but `Loop.start` hands none over. After this a cat
+    whose file has traits is that cat again on every start.
+  - Files: `deskcat/loop.py`, `tests/test_loop.py`.
+  - Steps: in `Loop.start`, the loaded `state.personality` goes to
+    `Cat(...)`. Nothing is rolled: a file without traits gives a cat
+    without a personality, as today, and its file stays without the
+    key. Nothing else changes.
+  - Tests: a file with traits gives a cat with exactly those
+    (`loop.cat.personality`); a file without, or no file, gives None;
+    the traits are still in the file after a save by the clock, after
+    a new name and after quit, and a second loop on that file has the
+    same cat; bad traits in the file give a cat without one and stop
+    nothing; every test that exists passes unchanged.
+  - Done when: the full suite passes; only the two files changed.
+  - Done: one line in `Loop.start`. 9 new test cases, none that
+    existed changed; 4 mutation checks by the agent (not handed to the
+    cat, a cat without one given one, always the same one whatever
+    the file says, the traits dropped from what is saved), each seen
+    to fail and put back. Checked by the main agent: the change read,
+    the suite run.
+  - For P5c: the new test
+    `test_a_file_without_traits_and_no_file_give_a_cat_without_a_personality_and_none_is_rolled`
+    holds that nothing is rolled, so it is a seventh test the roll
+    will change.
+
+- [x] **F3. Windows: a hidden cat rests** (done 2026-11-30, by agent `platform`; round 36; never run on Windows)
+  - Why: spec section 11, "pauses completely when hidden". Since F2b
+    the hidden cat is still worked out and drawn ten times a second
+    behind a video or a game, for nobody.
+  - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
+  - Steps: when `watch` hides the window, the tick that is waiting is
+    taken back and none is set. A `set_timer` from the driver while
+    hidden sets none either, but its rate is the one used afterwards.
+    When the window comes back: one tick first (the loop counts the
+    time away as rest and puts the cat where it is), then `show()`,
+    and from then on exactly one tick is waiting again, as before.
+    `watch` itself goes on every second while hidden. The cat's own
+    files are not changed: no new method on the loop or the driver.
+  - Tests (with the fakes of that test file): no tick comes while
+    hidden, however long; `watch` still comes every second, and a
+    stop file is obeyed while hidden, with the save; a `set_timer`
+    while hidden sets no tick; on the way back the tick comes before
+    `show()`, and after it there is exactly one tick waiting, never
+    two or none, at the rate the cat asks for; with the real loop, a
+    cat hidden for ten minutes has rested (more energy) and has not
+    walked ten minutes' worth. One test of F2b says the opposite, that
+    the ticks go on while hidden: that one is rewritten to say this,
+    and named in the report. Every other test that exists passes
+    unchanged.
+  - Done when: the full suite passes; only the two files changed.
+    Never run on Windows.
+  - Done: on hiding, `watch` takes the waiting tick back; `set_timer`
+    while hidden keeps the rate and sets no tick; on the way back
+    `hidden` is cleared, then one tick, then `show()`. Chosen by the
+    agent and accepted: `hidden` is cleared before that tick, so a
+    rate the driver asks for during it does set a timer. The F2b test
+    `test_a_hidden_cat_is_ticked_moved_drawn_and_saved_as_always` is
+    now `test_a_hidden_cat_is_not_ticked_moved_drawn_or_saved_however_long_it_lasts`;
+    4 new tests, no other test changed; nine mutation checks by the
+    agent (ticks going on while hidden, a timer set while hidden, show
+    before the tick, two timers on the way back, among them), each
+    seen to fail and put back. Checked by the main agent: the code
+    read, the suite run (923 passed).
+  - Worth knowing: a cat hidden for under two seconds (`LONGEST_TICK`)
+    has not rested, the gap is played as one step; the tick on the way
+    back also saves if a minute has passed. With this the note under
+    F2b, "the cat goes on living meanwhile", is no longer so, and line
+    27 of W3k was reworded: the cat comes back where it was.
+
+Round 36 ended 2026-11-30 with P5b and F3 done (923 tests).
+
+Round 37, on the owner's word the same day ("logic is going to get
+... first start rolls the personality and platform ... cat rests
+while the screen is locked"): one item each. `logic` takes P5c,
+`platform` takes F4a. No file is shared.
+
+Decided before round 37 went out:
+- The roll is saved with the next save, as everything is (within a
+  minute by the clock, at a new name, at quit), and not at once: a
+  save inside `start` would be a new thing with tests of its own. A
+  cat that dies in its first minute is rolled again at the next
+  start; nobody has met it yet.
+- The generator of the roll, as decided in round 36: a twin of the
+  loop's generator is made from its state, one number is taken from
+  the twin, and a fresh generator seeded with that number rolls. The
+  loop's own generator is not moved. This asks that the loop's
+  generator is a `random.Random` (it has `getstate`); both apps hand
+  it one.
+- "The cat rests while the screen is locked" is two things and was
+  cut in two before it went out: the question (F4a, the file that
+  asks Windows), and the app acting on it (F4b, the app's file). Only
+  the question now.
+- Locked is state 1 of F1's list ("a screen saver is displayed, the
+  machine is locked, or a nonactive Fast User Switching session is in
+  progress"; Microsoft Learn, read 2026-11-30). It is a question of
+  its own, `screen_is_locked()`, beside `app_is_full_screen()`, which
+  keeps its meaning and its tests. For F4b: the app treats a yes to
+  either the same way, the window away and no ticks (F2b and F3), so
+  nothing new is built for the rest itself.
+
+- [x] **P5c. Personality: a cat without one is rolled at its start** (done 2026-11-30, by agent `logic`; round 37; second part of "the first start rolls", cut off 2026-11-30)
+  - Why: spec section 6, "three traits rolled once at first run and
+    saved". Everything else is there (P1 to P5b); this is the roll.
+  - Files: `deskcat/loop.py`, `tests/test_loop.py`, and
+    `tests/test_menu.py` for the one test named below.
+  - Steps: in `Loop.start`, when the loaded state has no personality,
+    one is rolled with the generator decided above and put into the
+    state before the cat is made, so the cat has it and the next save
+    writes it. A state that has one is left as it is. The loop's own
+    generator must draw exactly what it drew before.
+  - Tests that exist and change, only by the personality they now
+    find (nothing else in them is touched, and each is named in the
+    report): in `tests/test_loop.py`
+    `test_a_save_happens_after_a_minute_by_the_clock_and_not_before`
+    (two cases), `test_quit_saves_and_the_file_reloads_to_the_same_cat`,
+    `test_a_new_name_is_kept_and_saved_at_once_and_survives_a_restart`,
+    `test_a_new_name_before_start_or_after_quit_does_nothing`, and
+    P5b's `test_a_file_without_traits_and_no_file_give_a_cat_without_a_personality_and_none_is_rolled`
+    (it now says the opposite: one is rolled); in `tests/test_menu.py`
+    `test_settings_asks_with_the_name_it_has_and_keeps_and_saves_the_one_typed`.
+    If any other test fails, stop and say which.
+    Added the same day, after the agent stopped and said which: an
+    eighth, P5b's
+    `test_bad_traits_in_the_file_give_a_cat_without_a_personality_and_stop_nothing`
+    (six cases). It holds that bad traits give a cat without a
+    personality; with the roll such a cat is rolled again, as decided
+    when phase 2 was opened ("one bad number drops all three and the
+    cat is rolled again"). It now says that, and still that nothing is
+    stopped. Missed by the main agent: the try in round 36 was made
+    before P5b's tests existed.
+  - New tests: a first start (no file, and a file without traits)
+    gives a cat with a personality; the same seed gives the same one
+    and another seed another; it is in the file after the next save
+    and a second loop on that file has the same cat, not a new roll;
+    a file with traits is never rolled over; the loop's generator
+    draws the same numbers after `start` as it did before this item
+    (a start with traits in the file and one without leave it in the
+    same place); the traits are not the first numbers the loop's
+    generator gives.
+  - Done when: the full suite passes; only the three files changed.
+  - Done: `_rolled(rng)` in `deskcat/loop.py` (the twin, one number
+    from it, a fresh generator seeded with that) and the roll in
+    `Loop.start`; nothing is saved there. The agent stopped once, with
+    the roll taken back out and the suite green, to say that an eighth
+    test failed, and went on when it was named above. Tests changed,
+    each only by the personality it now finds:
+    `test_a_save_happens_after_a_minute_by_the_clock_and_not_before`,
+    `test_quit_saves_and_the_file_reloads_to_the_same_cat`,
+    `test_a_new_name_is_kept_and_saved_at_once_and_survives_a_restart`,
+    `test_a_new_name_before_start_or_after_quit_does_nothing` (it now
+    starts from a file with traits, so its byte-for-byte comparison
+    still holds), P5b's two, renamed
+    `..._give_a_cat_that_is_rolled_a_personality` and
+    `..._are_rolled_over_whole_and_stop_nothing`, and in
+    `tests/test_menu.py`
+    `test_settings_asks_with_the_name_it_has_and_keeps_and_saves_the_one_typed`
+    (one line). 5 new tests. 8 mutation checks by the agent (no roll,
+    rolled over traits that are there, rolled with the loop's own
+    generator, rolled with the twin itself, the seed taken from the
+    loop's generator, the twin not set, a constant seed, not put into
+    the state), each seen to fail and put back. Checked by the main
+    agent: the changes read, the suite run (957 passed).
+
+- [x] **F4a. Windows: is the screen locked?** (done 2026-11-30, by agent `platform`; never run on Windows; round 37; first part of "the cat rests while the screen is locked", cut in two on 2026-11-30 before it went out)
+  - Why: spec section 11, "pauses completely when hidden or when the
+    screen is locked". Only the question here; the app acting on it is
+    F4b.
+  - Files: `deskcat/windows/fullscreen.py`,
+    `tests/test_windows_fullscreen.py`. Nothing is wired.
+  - Steps: `screen_is_locked()` returns True for state 1 and False
+    for every other, and False when Windows cannot be asked or says
+    the call failed; it never raises and remembers nothing, like
+    `app_is_full_screen()`. The asking is shared by the two so that
+    it is written once; `app_is_full_screen()` answers exactly as
+    before. State 1 gets a name, and the file's opening words say
+    that it now asks two things.
+  - Tests: each of the states 1 to 7 (and a number Windows never
+    gives) gets the right answer from `screen_is_locked()`; a failed
+    call, no `windll`, no `shell32`, no such call and an `OSError`
+    give False; asked again on every call; no state is both locked
+    and full screen; every test that exists passes unchanged.
+  - Done when: the full suite passes; only the two files changed.
+    Never run on Windows.
+  - Done: the asking is in one private `_state()` (the number, or
+    None when Windows could not be asked); `screen_is_locked()` and
+    `app_is_full_screen()` both read it; state 1 is `_NOT_PRESENT`.
+    29 new tests; the 21 of F1 untouched. Seven mutation checks by the
+    agent (the failed call, the `AttributeError`, the `OSError`,
+    locked for busy too, never locked, None taken for locked, the
+    state remembered), each seen to fail and put back. Checked by the
+    main agent: the file read, the suite run.
+  - For the owner's look (W3k, with F4b): state 1 is also a screen
+    saver and another user's session, not only a lock.
+
+Round 37 ended 2026-11-30 with P5c and F4a done (957 tests). The
+personality is complete as far as it can act today: rolled at the
+first start, saved, kept, and heard by the brain (lazy: more naps;
+playful: more walks; shy: nothing until hiding exists). "Adopt a new
+cat" (spec section 6) is not built.
+
+Round 38, on the owner's word the same day ("the platform is going
+to get app rests the cat on a lock screen and the logic ... the tired
+cat walks slower"): one item each. `platform` takes F4b, `logic`
+takes E1a. No file is shared.
+
+Decided before round 38 went out:
+- A locked screen is treated exactly like a full-screen app: the
+  window away, no ticks, one tick and `show()` on the way back (F2b
+  and F3). One question in `watch` becomes "full screen or locked";
+  nothing else is built. Hiding the window behind a lock screen
+  changes nothing one can see; it is done so that there is one path
+  and not two.
+- "A tired cat walks slower" is two things and was cut in two before
+  it went out: the world can walk at a pace (E1a, now), and the cat
+  picks the pace from its energy (E1b, next). The second will move
+  where cats stand in tests that exist, wherever one walks with
+  little energy; which tests is found by a try right before E1b goes
+  out, not now (the lesson of P5c).
+- The pace is a number the walk is multiplied by: 1.0 is the walk as
+  it is. It must be a real number above 0: a pace of 0 would be a cat
+  that never arrives. Above 1 is allowed; a run and a kitten will
+  want it later.
+- For E1b: full pace at energy 50 and above, falling evenly to 0.6 at
+  energy 20 (`Brain.TIRED`) and below. Not lower: the slowest walk,
+  0.6 x 60 = 36 points a second, must stay above `Brain.WANDER_PACE`
+  (30), or a walk across all of the ground would not arrive in its
+  time (item 14h).
+
+- [x] **F4b. Windows: the cat rests while the screen is locked** (done 2026-11-30, by agent `platform`; never run on Windows; round 38; second part, needs F4a)
+  - Why: spec section 11, "pauses completely when hidden or when the
+    screen is locked". A cat ticked ten times a second behind a lock
+    screen works for nobody.
+  - Files: `deskcat/windows/app.py`, `tests/test_windows_app.py`.
+  - Steps: in `watch`, the one question "is an app full screen?"
+    becomes "is an app full screen, or is the screen locked?"
+    (`screen_is_locked()` of F4a). Everything after it is as it is:
+    hidden once, no ticks, a held cat stays, one tick and `show()` on
+    the way back. Going from locked straight to full screen, or the
+    other way, is no change: the cat stays away and nothing is hidden
+    or shown twice. The comments say both reasons.
+  - Tests (with the fakes of that file, both questions replaced): a
+    locked screen is seen within a second, the window is hidden once
+    and no tick comes; when it is unlocked, one tick, then `show()`,
+    and one timer again; locked then full screen then neither hides
+    once and shows once; a stop file is obeyed while locked, with the
+    save; with the real loop a cat locked away for ten minutes has
+    rested; with neither ever, nothing is hidden. Every test that
+    exists passes unchanged.
+  - Done when: the full suite passes; only the two files changed.
+    Never run on Windows: the main agent adds a line to W3k with it.
+  - Done: `watch` asks `app_is_full_screen() or screen_is_locked()`
+    and calls the answer `away`; the rest is F2b and F3 as they were.
+    Chosen by the agent and accepted: the lock is asked only when full
+    screen says no, so Windows is asked at most twice a second. 8 new
+    tests, none that existed changed; six mutation checks by the agent
+    (the lock not asked, only the lock asked, "and" for "or", "the two
+    differ", a held cat hidden when locked, ticks going on behind a
+    lock), each seen to fail and put back. Checked by the main agent:
+    the change read, the suite run (1003 passed). Lines 32 and 33 of
+    W3k are the owner's look at it.
+  - Worth knowing: one of the agent's mutation checks passed the first
+    time on a compiled file left from the run before, and failed as it
+    should when done again. Two edits of a file within the same second
+    can leave Python running the old one.
+
+- [x] **E1a. The world can walk at a pace** (done 2026-11-30, by agent `logic`; round 38; first part of "a tired cat walks slower", cut in two on 2026-11-30 before it went out)
+  - Why: spec section 6, energy, "effect when low: sleeps more, walks
+    slower". v1 built the sleep. For the walk the world must first be
+    able to walk at something other than its one speed. Nothing uses
+    it yet.
+  - Files: `deskcat/world.py`, `tests/test_world.py`.
+  - Steps: `World.walk_toward(target_x, seconds, pace=1.0)`: the step
+    is `WALK_SPEED * pace * seconds`. `pace` must be a real number
+    above 0 (not a bool, not nan, not infinite), else `ValueError`, in
+    the way `_number` refuses; it is checked on every call, also when
+    the cat is in the air or no time passes. Without it the walk is
+    exactly as it is.
+  - Tests: at pace 0.5 the cat covers half the ground in the same
+    time, and at 2.0 twice; it still never passes the target and still
+    says True on arriving; many small steps and one large step at the
+    same pace end in the same place; pace 1.0 and no pace are the
+    same; each bad pace is refused (0, below 0, nan, infinity, True, a
+    string, None), also in the air; every test that exists passes
+    unchanged.
+  - Done when: the full suite passes; only the two files changed.
+  - Done: `World.walk_toward(target_x, seconds, pace=1.0)`; a bad pace
+    is refused on every call. 38 new test cases, none that existed
+    changed; 7 mutation checks by the agent (the pace unused, the pace
+    dividing, 0 let in, only the kind checked, only "above 0" checked,
+    no check, checked only when the cat walks), each seen to fail and
+    put back. Checked by the main agent: the change read, the suite
+    run.
+
+Round 38 ended 2026-11-30 with F4b and E1a done (1003 tests).
+
+Not sent yet, and to be cut small before they are:
+- **S1.** Windows: the cat can start with the computer (spec section
+  9, "start at login"), switched from the menu. Several parts; to be
+  cut, and how Windows is told is decided first. (`platform`.)
+- **E1b.** The cat picks its pace from its energy, as decided above,
+  and hands it to the walk (`deskcat/cat.py`; where the rule for the
+  pace lives is decided then). A try right before it goes out names
+  the tests that exist and move. (`logic`; needs E1a.)

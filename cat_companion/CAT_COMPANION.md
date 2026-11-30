@@ -22,6 +22,7 @@ stays out of the way. This file lists everything it should have. Items marked
 - Can stand and sit on top of other windows' title bars, and falls if that
   window moves or closes.
 - Hides automatically when an app is full screen (video, games, presentations).
+  Built for Windows on 2026-11-30 (checklist items F1, F2a, F2b); never run on a PC.
 - **[v1]** Does not appear in the Dock or the app switcher; lives in the menu bar
   instead. On Windows: no taskbar button; the right-click menu is the way in,
   and a tray icon comes later.
@@ -129,6 +130,9 @@ Personality, growth and bond (all later):
   shy. They shift how often behaviours are picked (a lazy cat naps more, a
   playful one chases more, a shy one hides more), so no two cats act the same.
   "Adopt a new cat" in settings starts over with a fresh roll.
+  Built on 2026-11-30 (checklist items P1 to P5c): rolled at the first start,
+  saved and kept; lazy and playful act on naps and walks; shy waits for hiding;
+  "adopt a new cat" is not built.
 - Growth: starts as a kitten and becomes an adult after four real weeks. The
   kitten is smaller, faster and clumsier. A setting can keep it a kitten or
   start it as an adult.
@@ -201,6 +205,8 @@ Personality, growth and bond (all later):
   it sleeps. Each animation has a speed of its own, in frames a second: walk,
   fall and land 10, dragged 5, idle 2, sit and sleep 1.
 - Pauses completely when hidden or when the screen is locked.
+  Built for Windows on 2026-11-30 for a cat hidden by a full-screen app (checklist item F3)
+  and for a locked screen or a screen saver (items F4a, F4b); never run on a PC.
 - **[v1]** Never takes keyboard focus, even when clicked or dragged.
 - Later: keeps clear of the text cursor and of items being dragged.
 - Needs no special permissions for v1. Features that read other apps (window
@@ -226,6 +232,7 @@ Personality, growth and bond (all later):
 | No speech or AI chat | Keeps it light, private and cheap to run. |
 | Emote bubbles instead of notifications | Stays in character and never interrupts work. |
 | macOS and Windows | Asked for both. One logic, two thin window layers, so every behaviour is written and tested once. macOS is built first because it is the machine at hand; the Windows layer can only be tried by hand on a Windows PC. |
+| Windows only from 2026-11-30 | The owner's word: nothing more is done for macOS. What was built for it stays as it is, untouched; everything new is for the logic and the Windows layer. Where this file says macOS, it tells what was planned or built before that day. |
 | Windows layer uses tkinter | It comes with Python on Windows, so no extra install, and it has a borderless, always-on-top window with a see-through key colour. Price: no partial transparency, so every sprite colour is fully opaque or fully clear. Unchecked until run on Windows. |
 | Python with PyObjC (AppKit) | Native transparent, always-on-top, click-through windows and a menu bar item on macOS with one small dependency, and the logic stays plain Python that pytest can check without a screen. |
 | Bond never goes down | Same reason as the needs: time away must not cost anything. |

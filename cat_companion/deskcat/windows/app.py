@@ -33,8 +33,9 @@ from deskcat.driver import Driver
 from deskcat.hand import Hand
 from deskcat.loop import Loop
 from deskcat.menu import Menu
+from deskcat.windows.fullscreen import app_is_full_screen, screen_is_locked
 from deskcat.windows.menu import CatMenu, ask_name
-from deskcat.windows.window import CatWindow, tk_root
+from deskcat.windows.window import CatWindow, hide, tk_root
 
 NO_START = "The cat could not start:"
 
@@ -52,7 +53,9 @@ LOCK = "cat.lock"
 STOP = "cat.stop"
 
 # Milliseconds between two looks at the work area. Tk tells nobody when the
-# taskbar moves or the screen changes size, so the app asks.
+# taskbar moves or the screen changes size, so the app asks. Whether an app
+# has the whole screen, and whether the screen is locked, is asked with the
+# same look.
 WATCH_MS = 1000
 
 # Ctrl-C, the end request that Python has on every system (Windows itself
@@ -163,8 +166,9 @@ def _stay(path, clock, stop):
         return 1
 
     code = 0
-    waiting = None  # Tk's name for the `after` that brings the next tick
+    waiting = None  # Tk's name for the `after` that brings the next tick; None while the cat is hidden
     delay = None  # milliseconds between two ticks
+    hidden = False  # the window is off the screen while an app has all of it or the screen is locked
 
     def own(act):
         """For what Tk calls here that is not the driver's: no error goes
@@ -191,12 +195,15 @@ def _stay(path, clock, stop):
     def set_timer(rate):
         """The driver's: tick this many times a second from now on. An
         `after` fires once, so the one that is waiting is taken back and a
-        new one set."""
+        new one set. A hidden cat is not ticked, so none is set then: the
+        rate is kept for the tick that brings the cat back."""
         nonlocal waiting, delay
         if waiting is not None:
             root.after_cancel(waiting)
+            waiting = None
         delay = round(1000 / rate)  # a whole number: Tk takes no other
-        waiting = root.after(delay, tick)
+        if not hidden:
+            waiting = root.after(delay, tick)
 
     @own
     def tick():
@@ -210,7 +217,7 @@ def _stay(path, clock, stop):
 
     @own
     def watch():
-        nonlocal bounds
+        nonlocal bounds, hidden, waiting
         root.after(WATCH_MS, watch)
         if os.path.exists(stop):
             # Asked to go. Ending the main loop is enough, as for Quit: the
@@ -221,6 +228,38 @@ def _stay(path, clock, stop):
                 os.remove(stop)
             root.quit()
             return
+        # No cat over a video, a game or a presentation, and none behind a
+        # locked screen, where nobody sees it. The two are one thing here,
+        # "away": from one straight to the other is no change, and the cat
+        # stays away. Behind a lock nothing is seen either way; the window
+        # goes all the same, so that there is one path and not two.
+        # After the stop file: a cat asked to go, goes, hidden or not. Before
+        # the work area: a screen that cannot be read just now (it may be
+        # changing for that very app, or locked) keeps no cat on top of it,
+        # and none away. Only on a change, so the window is not hidden or
+        # shown again every second.
+        away = app_is_full_screen() or screen_is_locked()
+        # A cat that is held stays: its window would go from under the
+        # pointer, and the letting-go would never arrive. It is asked about
+        # again in a second, so it goes once it is put down.
+        if away and not hidden and not loop.cat.held:
+            hide(window)
+            hidden = True
+            # A hidden cat rests: nothing is worked out or drawn for nobody
+            # behind a video, a game or a lock. Only its ticks stop; this look
+            # goes on every second, to bring it back and to find the stop file.
+            if waiting is not None:
+                root.after_cancel(waiting)
+                waiting = None
+        elif hidden and not away:
+            # Before the tick: the driver may set a new timer during it, and
+            # that one is to wait. The tick sets the next one itself, so one
+            # is waiting again from here on. The loop takes a long time away
+            # for rest and then puts the cat where it is, so the window is
+            # right before it is seen and not a tick later.
+            hidden = False
+            tick()
+            window.show()
         try:
             seen = window.bounds()
         except OSError:

@@ -1,13 +1,16 @@
 import json
 import random
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 
 import pytest
 
 from deskcat import store
 from deskcat.brain import IDLE, SLEEP, WANDER
+from deskcat.cat import Cat
 from deskcat.loop import ASLEEP_RATE, AWAKE_RATE, LONGEST_TICK, SAVE_SECONDS, Loop
 from deskcat.needs import Energy
+from deskcat.personality import Personality
 from deskcat.sprites import ANIMATIONS, ORANGE_TABBY, to_rgba
 from deskcat.store import State
 from deskcat.world import World
@@ -205,11 +208,12 @@ def test_a_save_happens_after_a_minute_by_the_clock_and_not_before(path, ticks, 
     now = run(loop, NOON, ticks - 1, step)
     assert not path.exists() and SAVE_SECONDS == 60
     now = run(loop, now, 1, step)
-    assert store.load(path, now) == State("Mochi", loop.cat.energy, 500, 0, NOON.date(), NOON + MINUTE)
+    rolled = loop.cat.personality
+    assert store.load(path, now) == State("Mochi", loop.cat.energy, 500, 0, NOON.date(), NOON + MINUTE, rolled)
     now = run(loop, now, ticks - 1, step)
     assert store.load(path, now).saved_at == NOON + MINUTE
     now = run(loop, now, 1, step)
-    assert store.load(path, now) == State("Mochi", loop.cat.energy, 500, 0, NOON.date(), NOON + 2 * MINUTE)
+    assert store.load(path, now) == State("Mochi", loop.cat.energy, 500, 0, NOON.date(), NOON + 2 * MINUTE, rolled)
 
 
 def test_quit_saves_and_the_file_reloads_to_the_same_cat(path):
@@ -219,7 +223,7 @@ def test_quit_saves_and_the_file_reloads_to_the_same_cat(path):
     pet = loop.cat
     assert (pet.x, pet.energy) != (300, 40) and loop.save_error is None
     # The name and the first-run date are the ones that were loaded.
-    assert store.load(path, LATER) == State("Tama", pet.energy, pet.x, pet.y, date(2026, 1, 2), now)
+    assert store.load(path, LATER) == State("Tama", pet.energy, pet.x, pet.y, date(2026, 1, 2), now, pet.personality)
     again, window = started(path, now=now)
     assert (again.cat.x, again.cat.y, again.cat.energy) == (pet.x, pet.y, pet.energy)
     assert window.calls[2] == ("move", pet.x, pet.y)
@@ -349,7 +353,7 @@ def test_a_new_name_is_kept_and_saved_at_once_and_survives_a_restart(path):
     pet = loop.cat
     assert loop.name == "Momo" and loop.save_error is None and len(window.calls) == calls
     # The whole cat as it is now, not only the name.
-    assert store.load(path, LATER) == State("Momo", pet.energy, pet.x, pet.y, date(2026, 1, 2), now)
+    assert store.load(path, LATER) == State("Momo", pet.energy, pet.x, pet.y, date(2026, 1, 2), now, pet.personality)
     loop.quit(now + TICK)
     assert started(path, now=LATER)[0].name == "Momo"
 
@@ -387,7 +391,8 @@ def test_a_new_name_that_cannot_be_saved_does_not_raise_and_goes_in_with_the_nex
 
 
 def test_a_new_name_before_start_or_after_quit_does_nothing(path):
-    store.save(path, TAMA, NOON)
+    # A cat that has its traits, so that start and quit leave the file as it was.
+    store.save(path, LAZY_TAMA, NOON)
     before = path.read_bytes()
     loop = Loop(FakeWindow(), path, random.Random(0))
     assert loop.rename("Momo", NOON) is False
@@ -428,3 +433,110 @@ def test_a_second_start_and_every_call_after_quit_do_nothing(path):
     loop.start(LATER)
     assert (path.read_bytes(), window.calls) == (saved, calls)
     assert loop.cat is pet and pet.energy == 40
+
+
+TRAITS = {"lazy": 0.31, "playful": 0.8, "shy": 0.5}
+LAZY_TAMA = replace(TAMA, personality=Personality(**TRAITS))
+
+
+def in_file(path):
+    """When the file was last written, and the traits in it (None when it has none)."""
+    record = json.loads(path.read_text())
+    return datetime.fromisoformat(record["saved_at"]), record.get("traits")
+
+
+def test_a_file_with_traits_gives_a_cat_with_exactly_those(path):
+    loop, _ = started(path, LAZY_TAMA)
+    assert loop.cat.personality == Personality(lazy=0.31, playful=0.8, shy=0.5)
+    assert (loop.name, loop.cat.x, loop.cat.energy) == ("Tama", 300, 40)
+
+
+def test_a_file_without_traits_and_no_file_give_a_cat_that_is_rolled_a_personality(path, tmp_path):
+    loop, _ = started(path, TAMA)
+    first_run, _ = started(tmp_path / "new.json")
+    assert isinstance(loop.cat.personality, Personality) and first_run.cat.personality == loop.cat.personality
+    # Nothing is saved by the start itself.
+    assert in_file(path) == (NOON, None) and not (tmp_path / "new.json").exists()
+    loop.quit(LATER)
+    first_run.quit(LATER)
+    assert in_file(path) == in_file(tmp_path / "new.json") == (LATER, loop.cat.personality.to_dict())
+
+
+def test_the_traits_stay_in_the_file_through_every_save_and_the_next_start_has_the_same_cat(path):
+    loop, _ = started(path, LAZY_TAMA)
+    by_the_clock = run(loop, NOON, 600)
+    assert in_file(path) == (by_the_clock, TRAITS)
+    assert loop.rename("Momo", by_the_clock + TICK) is True
+    assert in_file(path) == (by_the_clock + TICK, TRAITS)
+    loop.quit(LATER)
+    assert in_file(path) == (LATER, TRAITS) and loop.save_error is None
+    again, _ = started(path, now=LATER)
+    assert again.cat.personality == loop.cat.personality == Personality(**TRAITS)
+    assert again.name == "Momo"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        [0.31, 0.8, 0.5],
+        "lazy",
+        None,
+        {"lazy": 0.31, "playful": 0.8},
+        {**TRAITS, "shy": 1.5},
+        {**TRAITS, "lazy": float("nan")},
+    ],
+)
+def test_bad_traits_in_the_file_are_rolled_over_whole_and_stop_nothing(path, tmp_path, bad):
+    path.parent.mkdir()
+    path.write_text(json.dumps({"name": "Tama", "energy": 40, "x": 300, "y": 0, "traits": bad}))
+    loop, window = started(path)
+    # The cat a first run rolls with this seed: nothing of the bad traits is kept.
+    rolled = started(tmp_path / "new.json")[0].cat.personality
+    assert isinstance(rolled, Personality) and loop.cat.personality == rolled
+    assert (loop.name, loop.cat.x, loop.cat.energy) == ("Tama", 300, 40) and window.calls[-1] == "show"
+    run(loop, NOON, 10)
+    loop.quit(LATER)
+    assert loop.save_error is None and store.load(path, LATER).name == "Tama"
+    assert in_file(path) == (LATER, rolled.to_dict())
+
+
+def test_the_same_seed_rolls_the_same_cat_and_another_seed_another(tmp_path):
+    def rolled(seed, file):
+        return started(tmp_path / file, rng=random.Random(seed))[0].cat.personality
+
+    assert rolled(1, "a.json") == rolled(1, "b.json") != rolled(2, "c.json")
+
+
+def test_a_rolled_cat_is_in_the_file_after_the_next_save_and_is_not_rolled_again(path):
+    loop, _ = started(path)
+    rolled = loop.cat.personality
+    assert not path.exists()
+    by_the_clock = run(loop, NOON, 600)
+    assert in_file(path) == (by_the_clock, rolled.to_dict())
+    # Another seed, so a second roll would be seen.
+    again, _ = started(path, rng=random.Random(1), now=by_the_clock)
+    assert again.cat.personality == rolled
+
+
+def test_a_file_with_traits_is_never_rolled_over(path):
+    store.save(path, LAZY_TAMA, NOON)
+    for seed in range(5):
+        loop, _ = started(path, rng=random.Random(seed))
+        loop.quit(LATER)
+        assert loop.cat.personality == Personality(**TRAITS) and in_file(path) == (LATER, TRAITS)
+
+
+def test_the_roll_does_not_move_the_loops_generator(path, tmp_path):
+    with_traits, rolled, only_a_cat = (random.Random(0) for _ in range(3))
+    started(path, LAZY_TAMA, with_traits)
+    started(tmp_path / "new.json", rng=rolled)
+    # All that a start draws is what making the cat draws, as before there were traits.
+    Cat(World(BOUNDS), only_a_cat)
+    assert rolled.getstate() == with_traits.getstate() == only_a_cat.getstate() != random.Random(0).getstate()
+
+
+def test_the_traits_are_not_the_numbers_the_loops_generator_gives_next(path):
+    loop, _ = started(path)
+    fresh = random.Random(0)
+    numbers = {fresh.random() for _ in range(10)}
+    assert not numbers & set(loop.cat.personality.to_dict().values())

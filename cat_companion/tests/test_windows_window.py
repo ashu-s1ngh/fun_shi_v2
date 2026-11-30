@@ -186,6 +186,59 @@ def test_nothing_is_on_screen_until_show(win):
     assert win.tkinter.log[len(names) :] == [("Tk.deiconify", (), {})]
 
 
+def test_hide_takes_the_window_off_the_screen_and_show_brings_it_back(win):
+    window = win.CatWindow()
+    window.show()
+    before = len(win.tkinter.log)
+    win.hide(window)
+    assert win.tkinter.log[before:] == [("Tk.withdraw", (), {})]
+    window.show()
+    assert win.tkinter.log[before:] == [("Tk.withdraw", (), {}), ("Tk.deiconify", (), {})]
+    # Like tk_root: the macOS window has nothing like it, so it is no method.
+    assert not hasattr(win.CatWindow, "hide")
+
+
+def test_hiding_twice_or_before_the_first_show_only_withdraws_and_raises_nothing(win):
+    window = win.CatWindow()
+    before = len(win.tkinter.log)
+    win.hide(window)  # never shown
+    win.hide(window)
+    window.show()
+    names = [name for name, _, _ in win.tkinter.log[before:]]
+    assert names == ["Tk.withdraw", "Tk.withdraw", "Tk.deiconify"]  # one show is enough after two hides
+
+
+def test_the_frame_shown_before_hiding_is_still_there_after_and_is_not_drawn_again(win):
+    window = win.CatWindow()
+    window.show()
+    window.show_frame(SOLID)
+    first = shown(win)
+    win.hide(window)
+    assert shown(win) is first  # still held: Tk shows nothing once the image is dropped
+    window.show()
+    window.show_frame(SOLID)
+    assert shown(win) is first and len(said(win, "Label.configure")) == 1
+    assert len(said(win, "PhotoImage")) == 2
+
+
+def test_a_hidden_window_is_still_moved_and_drawn_and_comes_back_that_way(win):
+    window = win.CatWindow()
+    window.show()
+    window.show_frame(SOLID)
+    win.hide(window)
+    window.move_to(310.4, 120)
+    window.show_frame(frame_of(1, 2, 3, 255))
+    assert said(win, "Tk.geometry")[-1] == ((f"+310+{1040 - 120 - SIDE}",), {})
+    assert rows_of(shown(win))[0][0] == "#010203" and len(said(win, "Label.configure")) == 2
+    assert window.bounds() == (62, 1920 - SIDE, 1040 - 30 - SIDE)
+    before = len(win.tkinter.log)
+    window.show()
+    # Nothing is set again on the way back: the place and the frame are what they were made while it was away.
+    assert win.tkinter.log[before:] == [("Tk.deiconify", (), {})]
+    window.show_frame(frame_of(1, 2, 3, 255))
+    assert len(said(win, "Label.configure")) == 2
+
+
 def test_show_frame_paints_clear_pixels_in_the_key_colour_and_solid_ones_in_their_own(win):
     frame = bytearray(SOLID)
     frame[4:8] = (9, 9, 9, 0)  # top row, second pixel: clear, whatever its colour
@@ -541,6 +594,30 @@ def test_a_right_click_beside_the_cat_or_with_no_menu_opens_nothing_and_raises_n
     window.set_menu(menu)
     click(at(300, 500, x=7, y=4))
     assert menu.opened == [(300, 500)]
+
+
+def test_the_hand_and_the_menu_are_kept_through_hide_and_show_and_nothing_is_bound_again(win):
+    window, hand = small_window(win)
+    menu = Menu()
+    window.set_menu(menu)
+    window.show()
+    win.hide(window)
+    window.show()
+    bound(win, "<ButtonPress-1>")(at(300, 500, x=7, y=4))  # the frame is kept too: this is on the cat
+    bound(win, "<Button-3>")(at(300, 500, x=7, y=4))
+    assert (hand.asked, menu.opened) == ([("press", 300, 540)], [(300, 500)])
+    assert len(said(win, "Label.bind")) == 4
+
+    # Handed in while it is away, they are there when it is back.
+    other, later = Hand(), Menu()
+    win.hide(window)
+    window.set_hand(other)
+    window.set_menu(later)
+    window.show()
+    bound(win, "<ButtonPress-1>")(at(300, 500, x=7, y=4))
+    bound(win, "<Button-3>")(at(300, 500, x=7, y=4))
+    assert (other.asked, later.opened) == ([("press", 300, 540)], [(300, 500)])
+    assert len(hand.asked) == 1 and len(menu.opened) == 1
 
 
 def test_the_left_button_never_opens_the_menu(win):

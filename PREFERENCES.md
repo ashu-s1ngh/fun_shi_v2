@@ -4,7 +4,7 @@ Every rule and preference the owner has given for this work, in one place.
 Anyone (person or agent) working in this repo follows them, in every project
 folder. When the owner
 gives a new one or changes one, this file is updated in the same turn.
-Last updated: 2026-11-29.
+Last updated: 2026-11-30.
 
 ## 1. Replies
 
@@ -52,6 +52,12 @@ Last updated: 2026-11-29.
   top because it holds for all of them.
 - Work strictly inside the repo root: read and create nothing outside it.
   Temp files included (`TMPDIR` points into the project's own `.venv/tmp`).
+- Never, ever look into other directories (set 2026-11-30: "never, never
+  ever try to look up other directories, other project ones, or other chat
+  ones"). That means no other project's folder, no other checkout of this
+  project and no other chat's folder or history: not to read, not to list,
+  not to search. Only this repo's own folder is used. Agents are told the
+  same.
 - Commands for a project are run from inside its folder.
 - No scratch files, stray changes or unrelated edits left behind.
 
@@ -116,7 +122,13 @@ Last updated: 2026-11-29.
 
 ## 11. The cat companion (`cat_companion/`)
 
-- The cat runs on macOS and Windows: one logic, two thin window layers.
-- A one-click launcher for each: `run_cat.command` and `run_cat.bat`.
+- Windows only (set 2026-11-30: "we are not going to do anything for Mac.
+  Let's just work for the Windows one"). No work is done for macOS: no new
+  code, tests, fixes or checks by hand for it. All work goes to the logic
+  and the Windows layer (`deskcat/windows/`, `run_cat.bat`).
+- The macOS code that exists (`deskcat/macos/`, `run_cat.command`) and its
+  tests stay as they are, untouched: nothing is deleted unless the owner
+  says so. (Before 2026-11-30 the rule was: macOS and Windows, one logic,
+  two thin window layers.)
 - Later-phase features the owner asked for are in the spec and in the
   checklist's phase 2 list.

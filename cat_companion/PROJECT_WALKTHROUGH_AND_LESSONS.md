@@ -37,6 +37,7 @@ deskcat/            plain Python, no system imports, fully tested
   sprites.py        frames as text grids + palettes
   animation.py      which frame shows at a given time
   needs.py          energy
+  personality.py    three traits (lazy, playful, shy), rolled once and kept
   brain.py          idle / wander / sleep state machine
   world.py          screen bounds, walking, falling
   cat.py            ties the above together: Cat.tick(seconds, now)
@@ -56,6 +57,7 @@ deskcat/            plain Python, no system imports, fully tested
     window.py       borderless topmost window with a see-through key colour
     app.py          the Tk main loop; makes the timer for driver.py, wires in mouse, menu and name window
     menu.py         right-click menu, the name window
+    fullscreen.py   asks Windows whether an app has the whole screen or the screen is locked; app.py sends the cat away on a yes
 ```
 
 Only `deskcat/__init__.py`, `deskcat/sprites.py` (all v1 art: 22 frames in 7
@@ -1439,3 +1441,237 @@ purpose.
 
 With this, every part of the v1 check that needs no screen is done.
 Known and left: the owner's 11d, 14d and W3k.
+
+## 55. Windows only; phase 2 begins: a personality, and "is an app full screen?" (items P1, P2, P3 and F1, 2026-11-30)
+
+The owner set two rules on 2026-11-30: Windows only (nothing more is
+done for macOS; its code and tests stay as they are, untouched), and
+no other directory is ever read, listed or searched. Both are in
+`../PREFERENCES.md` (sections 11 and 4). The macOS items 11d and 14d
+are parked in the checklist. Sections above that speak of macOS
+describe what was built and are left as written.
+
+With v1 waiting only for the owner's look on a PC (W3k), phase 2 was
+opened with two features, each cut small. Round 34:
+
+| Item | What it holds | Where |
+|---|---|---|
+| P1 | `Personality(lazy, playful, shy)`, each 0.0 to 1.0, frozen; `Personality.roll(rng)` draws three numbers in that order; `to_dict()`; `Personality.from_dict(found)` gives None for anything bad and never raises | `deskcat/personality.py`, `tests/test_personality.py` |
+| P2 | `Brain.weights(energy, hour, personality=None)`: sleep times (0.5 + lazy), wander times (0.5 + playful); idle and shy as they were; the tired rule and the rested-by-day rule are not scaled | `deskcat/brain.py`, `tests/test_brain.py` |
+| P3 | `State.personality`; the file's `"traits"` read through `from_dict`, written only when there is one; `VERSION` stays 1 | `deskcat/store.py`, `tests/test_store.py` |
+| F1 | `app_is_full_screen()`: asks `SHQueryUserNotificationState`; True for the states 2, 3 and 4; False when it cannot ask; never raises | `deskcat/windows/fullscreen.py`, `tests/test_windows_fullscreen.py` |
+
+Decisions and why:
+
+- 0.5 is the cat as it was. So a cat without a personality and a cat
+  in the middle act the same, and not one test that existed had to
+  change (735 tests before, 881 after, none edited).
+- The three traits are one roll. One bad number in the file drops all
+  three, and the cat is rolled again, rather than half a cat kept.
+- A file without `"traits"` is an old file, and it loads as before. A
+  cat without a personality is saved without the key, not with null.
+- The rules stay rules for every cat: the laziest cat by day, rested,
+  still gives sleep no weight, and the least lazy one, worn out, has
+  only sleep to pick.
+- Full screen is asked of Windows in one call and not measured from
+  the window in front: no other app's window is looked at, and
+  several screens cannot get it wrong. The meaning of the seven
+  numbers was read on Microsoft Learn on 2026-11-30 by the main agent
+  and written into the checklist before the item went out; the agents
+  work offline.
+
+Not wired in yet: nothing rolls a personality, the brain does not
+carry one from tick to tick, and nothing acts on full screen. A cat
+started today behaves as it did (items P4, P5a, P5b, F2a and F2b in
+the checklist).
+
+Lessons:
+
+- Two agents, four items, no file shared: each item named its two
+  files, and the one item that needed another's work (P3 needs P1) was
+  sent only after that work was checked. Each agent saw one test of
+  the other red for a moment, mid-edit, and each said so and left it.
+- A fresh checkout has no `.venv`, and `run_cat.command` comes out of
+  Git without its "can be run" mark, which one test asks for. The mark
+  was set by hand (`chmod +x`); the file's text is unchanged.
+
+Known and left: F1 has never run on Windows. A misspelt name of the
+call would give False for ever with no error; what Windows leaves in
+the number after a failed call is not known; state 2 may also come
+from a full-screen window that cannot be seen. All three go into the
+owner's list (W3k) with F2b.
+
+## 56. The brain carries its personality; the Windows cat hides for a full-screen app (items P4, P5a, F2a and F2b, 2026-11-30)
+
+Round 35, two items for each agent, no file shared:
+
+| Item | What it holds | Where |
+|---|---|---|
+| P4 | `Brain(rng, personality=None)`: kept, read as `brain.personality`, handed to `weights` on every tick; anything that is neither None nor a `Personality` is refused as the brain is made, before a number is drawn | `deskcat/brain.py`, `tests/test_brain.py` |
+| P5a | `Cat(world, rng, energy=100.0, personality=None)` hands it to its brain; `cat.personality` reads the brain's | `deskcat/cat.py`, `tests/test_cat.py` |
+| F2a | `hide(window)` takes the cat's window off the screen; `show()` brings it back; frame, place, hand and menu are kept, and can be set while it is away | `deskcat/windows/window.py`, `tests/test_windows_window.py` |
+| F2b | Once a second, after the stop file and before the work area, the app asks `app_is_full_screen()`; it hides on a yes and shows on a no, only on a change, and never a cat that is held | `deskcat/windows/app.py`, `tests/test_windows_app.py` |
+
+Decisions and why:
+
+- One keeper. The brain keeps the personality and the cat reads it
+  from there, so the two can never disagree.
+- Refused where it is handed in, not where it is used: a wrong thing
+  would otherwise show up in the middle of a tick, inside a callback.
+- `hide` is a function of the file and not a method of the window. A
+  test that exists holds the Windows window to the same public methods
+  as the macOS one, and the macOS window is not touched any more.
+  `tk_root(window)` set the pattern. The agent found this and stopped
+  to say so instead of editing the old test.
+- A held cat is not hidden: the window would go from under the
+  pointer and the letting-go would never arrive. It goes a second
+  after it is put down.
+- The hidden cat goes on living: ticked, saved, and back where it has
+  walked to. Resting while hidden is its own item (F3).
+- The question comes before the look at the work area, which can fail
+  and return early: a screen that is changing for that very app must
+  not keep the cat on top of it.
+
+How the full-screen path runs: `watch` (every `WATCH_MS`, 1000 ms) ->
+stop file? then go -> `app_is_full_screen()` -> `hide(window)` or
+`window.show()` on a change -> the work area as before.
+
+Still not wired: nothing rolls a personality at the first start
+(P5b), so a cat started today has none.
+
+Lesson: an item that says "add a method" can run into a rule that
+came later (Windows only). The check that the two windows match is
+still right to keep: it is what stopped a quiet drift.
+
+Known and left, all in the owner's list (W3k lines 27 to 31): whether
+the cat coming back takes the keyboard; whether it is still on top
+and see-through; whether Windows says "busy" with nothing to see;
+what an open menu or name window does when the cat is hidden.
+
+## 57. The saved personality reaches the cat; a hidden Windows cat rests (items P5b and F3, 2026-11-30)
+
+Round 36, one item for each agent, the two the owner named.
+
+| Item | What it holds | Where |
+|---|---|---|
+| P5b | `Loop.start` hands the loaded `state.personality` to the cat. Nothing is rolled: a file without traits gives a cat without one | `deskcat/loop.py`, `tests/test_loop.py` |
+| F3 | While the window is hidden no tick is waiting; `set_timer` keeps the rate and sets none; on the way back one tick, then `show()` | `deskcat/windows/app.py`, `tests/test_windows_app.py` |
+
+Decisions and why:
+
+- "The first start rolls a personality" was cut in two before it went
+  out. The main agent tried the roll first, on a copy put back
+  afterwards: six tests that exist compare a whole saved state and
+  fail once a personality is in it. Changing old tests is its own
+  piece of work (P5c); handing the saved one over needed none.
+- The roll (P5c) will use a generator of its own, seeded from a twin
+  of the loop's: the loop's own draws stay where they were, a seed
+  still gives the same cat, and the traits are not the numbers the
+  first idle is drawn from.
+- Resting needed nothing new in the loop. `Loop.tick` already takes a
+  gap longer than `LONGEST_TICK` (2 s) for time away and counts it as
+  rest. The app only stops its timer and ticks once before the window
+  is shown, so the cat is drawn where it is.
+- This reverses one sentence of section 56 ("the hidden cat goes on
+  living"): it now stands still and gains energy. The F2b test that
+  held the old behaviour was rewritten, by name, and no other.
+
+Where a personality stands now: kept in the file (P3), handed to the
+cat (P5b), carried by the brain (P4), heard by the weights (P2). The
+one thing missing is the roll: a file gets traits only when someone
+writes them in by hand.
+
+Lesson: try the risky half on a copy before cutting the item. Two
+minutes of trying showed which six tests the roll touches, and that
+the other half touches none.
+
+Known and left: a cat hidden for under two seconds has not rested.
+F3 has never run on Windows (W3k line 27).
+
+## 58. The first start rolls a personality; "is the screen locked?" (items P5c and F4a, 2026-11-30)
+
+Round 37, one item for each agent, the two the owner named. The
+second was cut in two before it went out: the question now (F4a), the
+app acting on it next (F4b).
+
+| Item | What it holds | Where |
+|---|---|---|
+| P5c | In `Loop.start` a state without a personality gets one from `_rolled(rng)` before the cat is made; the next save writes it. Nothing is saved in `start` | `deskcat/loop.py`, `tests/test_loop.py`, one line in `tests/test_menu.py` |
+| F4a | `screen_is_locked()`: True for state 1 (locked, screen saver, another user's session). The asking is in one `_state()` that both questions read | `deskcat/windows/fullscreen.py`, `tests/test_windows_fullscreen.py` |
+
+How a cat gets its personality, start to end:
+
+1. `store.load` reads `"traits"`; missing or bad gives None (P3).
+2. `Loop.start`: None is rolled by `_rolled` (P5c); one that is there
+   is kept (P5b).
+3. `Cat` hands it to its `Brain` (P5a), which keeps it (P4).
+4. On every tick `Brain.weights` scales sleep by 0.5 + lazy and wander
+   by 0.5 + playful (P2).
+5. The next save writes it; from then on step 2 finds it.
+
+Decisions and why:
+
+- The roll has a generator of its own. A twin of the loop's generator
+  is made from its state, one number is taken from the twin, and a
+  fresh generator seeded with it rolls. So the loop's own generator
+  stands where it stood: every draw after the start is what it was
+  before there were traits. The same seed still gives the same cat.
+  And the traits are not the numbers the first idle is drawn from,
+  which rolling with the twin itself would have made them.
+- No save inside `start`. The roll goes out with the next save. A cat
+  that dies in its first minute is rolled again; nobody has met it.
+- Bad traits in the file are rolled over whole, and nothing else in
+  the file is lost.
+- Locked is a question of its own and not a wider "full screen":
+  `app_is_full_screen()` keeps its meaning and its 21 tests.
+
+Lesson: the list of tests an item will change goes stale. The try in
+round 36 named six; by round 37 the item before it had added two
+more that held the old behaviour. The agent was told to stop at a
+test not on the list, did, took its change back out, and said which.
+That cost one message. Run the try again right before the item goes
+out, not a round earlier.
+
+Known and left: "adopt a new cat" is not built. F4a is not wired;
+state 1 is more than a lock (for W3k with F4b).
+
+## 59. The Windows cat rests behind a locked screen; the world can walk at a pace (items F4b and E1a, 2026-11-30)
+
+Round 38, one item for each agent, the two the owner named. "A tired
+cat walks slower" was cut in two before it went out: the world can
+walk at a pace now (E1a), the cat picks the pace from its energy next
+(E1b).
+
+| Item | What it holds | Where |
+|---|---|---|
+| F4b | `watch` asks `app_is_full_screen() or screen_is_locked()`; a yes to either is "away": the window hidden, no ticks, one tick and `show()` on the way back | `deskcat/windows/app.py`, `tests/test_windows_app.py` |
+| E1a | `World.walk_toward(target_x, seconds, pace=1.0)`: the step is `WALK_SPEED * pace * seconds`; a pace that is not a real number above 0 is refused on every call | `deskcat/world.py`, `tests/test_world.py` |
+
+Decisions and why:
+
+- One path for "away", not two. A locked screen and a full-screen app
+  end in the same three things (F2b, F3), so the lock added one
+  question and no new machinery. From one straight to the other is no
+  change.
+- The pace is a multiplier, with 1.0 as the walk that exists, so no
+  test moved. Above 1 is allowed (a run, a kitten); 0 is refused, a
+  cat that never arrives.
+- For E1b, written down before it is built: full pace from energy 50
+  up, falling evenly to 0.6 at energy 20 and below. The floor is not
+  free: 0.6 x 60 = 36 points a second must stay above
+  `Brain.WANDER_PACE` (30), or a walk across all of the ground runs
+  out of time (section 53).
+
+Lessons:
+
+- A mutation check can pass for the wrong reason. One of
+  `platform`'s passed on a compiled file left from the run before:
+  the source was edited twice within a second and Python ran the old
+  one. Done again, it failed as it should. A check that "passes" when
+  it should fail is worth one more run before it is believed.
+- Where the next half will move old tests, say so in the checklist
+  and find out which right before it goes out (section 58).
+
+Known and left: nothing uses the pace yet. F4b has never run on
+Windows; a cat held while the screen is locked may stay held (W3k
+lines 32 and 33).

@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from deskcat.cat import Cat
+from deskcat.personality import Personality
 from deskcat.store import DEFAULT_PATH, NAME_LIMIT, VERSION, State, clean_name, load, save, seconds_away
 from deskcat.world import World
 
@@ -245,6 +246,54 @@ def test_a_saved_cat_comes_back_where_and_how_it_was(path):
     assert (new.x, new.y, new.energy) == (old.x, old.y, old.energy) != (250, 0, 64)
     new.catch_up(seconds_away(state, LATER))
     assert new.energy == 100
+
+
+TRAITS = {"lazy": 0.31, "playful": 0.8, "shy": 0.5}
+
+
+def test_a_personality_comes_back_as_it_was_saved_and_the_state_handed_in_is_not_changed(path):
+    rolled = Personality.roll(random.Random(7))
+    state = State("Tama", 40.0, 300.0, 20.0, date(2026, 1, 2), personality=rolled)
+    before = replace(state)
+    save(path, state, NOW)
+    assert load(path, LATER) == replace(before, saved_at=NOW)
+    assert load(path, LATER).personality == rolled != Personality.roll(random.Random(8))
+    assert state == before and state.personality is rolled
+    assert path.read_bytes().isascii()
+
+
+def test_the_traits_are_written_by_name_and_left_out_for_a_cat_without_a_personality(path):
+    save(path, State(personality=Personality(**TRAITS)), NOW)
+    written = json.loads(path.read_bytes())
+    assert written["traits"] == TRAITS and written["version"] == VERSION == 1
+    # Saved again without one: the key is gone, not null.
+    save(path, State(), NOW)
+    assert "traits" not in json.loads(path.read_bytes())
+    assert load(path, NOW) == replace(DEFAULTS, saved_at=NOW) and DEFAULTS.personality is None
+
+
+def test_a_file_from_before_there_were_traits_loads_as_before_with_no_personality(path):
+    assert "traits" not in GOOD and LOADED.personality is None
+    assert loaded_with(path, "traits", MISSING) == LOADED
+
+
+@pytest.mark.parametrize("more", [{}, {"coat": "black", "brave": 2}])
+def test_good_traits_in_the_file_are_kept_with_every_other_field(path, more):
+    assert loaded_with(path, "traits", {**TRAITS, **more}) == replace(LOADED, personality=Personality(**TRAITS))
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [None, [0.31, 0.8, 0.5], "lazy", 0.5, True, {}, {"lazy": 0.31, "playful": 0.8}]
+    + [{**TRAITS, "shy": wrong} for wrong in (1.5, -0.1, math.nan, math.inf, "0.5", True, None, [0.5], 10**400)],
+)
+def test_bad_traits_give_no_personality_and_keep_the_other_fields(path, bad):
+    assert loaded_with(path, "traits", bad) == LOADED
+
+
+def test_nan_written_in_the_traits_of_the_file_is_refused_and_the_rest_is_kept(path):
+    write(path, b'{"name": "Tama", "traits": {"lazy": NaN, "playful": 0.8, "shy": 0.5}}')
+    assert load(path, NOW) == replace(DEFAULTS, name="Tama")
 
 
 def test_the_default_path_is_inside_the_project_and_is_never_used_unasked():

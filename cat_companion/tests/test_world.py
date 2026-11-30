@@ -106,6 +106,46 @@ def test_a_cat_in_the_air_does_not_walk():
     assert place(cat) == (500, 100, RIGHT, BOUNDS)
 
 
+@pytest.mark.parametrize(("pace", "a_second_later"), [(0.5, 530), (2.0, 620), (2, 620), (1.0, 560)])
+def test_the_pace_multiplies_the_ground_covered_in_one_tick_or_in_ten(pace, a_second_later):
+    once, tenths, back = world(x=500), world(x=500), world(x=500)
+    assert once.walk_toward(1000, 1, pace) is False
+    for _ in range(10):
+        assert tenths.walk_toward(1000, 0.1, pace) is False
+    assert once.x == tenths.x == a_second_later
+    back.walk_toward(0, 1, pace=pace)
+    assert back.x == 1000 - a_second_later
+
+
+@pytest.mark.parametrize("pace", [0.5, 2.0, 1e300])
+def test_at_any_pace_the_cat_never_passes_the_target_and_says_when_it_is_there(pace):
+    big, small = world(x=500), world(x=500)
+    assert big.walk_toward(134.5, 1e308, pace) is True and big.x == 134.5
+    assert big.walk_toward(134.5, 1, pace) is True
+    ticks = 1
+    while not small.walk_toward(134.5, 0.1, pace):
+        ticks += 1
+        assert 134.5 < small.x < 500
+    assert small.x == 134.5
+    assert ticks == math.ceil(365.5 / (World.WALK_SPEED * pace * 0.1))
+
+
+def test_a_pace_of_1_and_no_pace_are_the_same_walk():
+    plain, paced = world(x=500), world(x=500)
+    for target, seconds in ((900, 0.1), (900, 0.37), (0, 2.5), (134.5, 0.1), (134.5, 3600)):
+        assert plain.walk_toward(target, seconds) is paced.walk_toward(target, seconds, 1.0)
+        assert place(plain) == place(paced)
+
+
+@pytest.mark.parametrize("pace", [0, 0.0, -0.5, math.nan, math.inf, -math.inf, 10**400, True, "1", None])
+@pytest.mark.parametrize(("y", "seconds"), [(0, 1), (100, 1), (0, 0)])
+def test_a_pace_that_is_not_a_number_above_0_is_refused_also_when_the_cat_does_not_walk(pace, y, seconds):
+    cat = world(x=500, y=y)
+    with pytest.raises(ValueError, match="^pace must be"):
+        cat.walk_toward(900, seconds, pace)
+    assert place(cat) == (500, y, RIGHT, BOUNDS)
+
+
 def test_a_drop_lands_on_exactly_0_and_reports_the_landing_once():
     cat = world(y=300)
     heights, landings = [cat.y], []

@@ -7,6 +7,7 @@ import pytest
 from deskcat.brain import IDLE, SLEEP, WANDER
 from deskcat.cat import Cat
 from deskcat.needs import Energy
+from deskcat.personality import Personality
 from deskcat.sprites import ANIMATIONS, mirror
 from deskcat.world import World
 
@@ -306,3 +307,49 @@ def test_catch_up_rests_the_cat_and_set_bounds_brings_it_back_on_screen():
     assert pet.energy == 40 + 1.5 * Energy.RISE_PER_MINUTE
     pet.set_bounds((0, 600, 0))
     assert (pet.x, pet.y, pet.animation) == (600, 0, "idle")
+
+
+class Listening(Rigged):
+    """Also writes down the weights the brain offers at each choice."""
+
+    def __init__(self, wants):
+        super().__init__(wants)
+        self.offered = []
+
+    def choices(self, population, weights):
+        self.offered.append(dict(zip(population, weights)))
+        return super().choices(population, weights)
+
+
+def first_offer(*personality):
+    """The weights at the first choice of a cat with 50 energy, by day."""
+    rng = Listening(IDLE)
+    run(Cat(World(BOUNDS), rng, 50, *personality), 70)
+    assert len(rng.offered) == 1
+    return rng.offered[0]
+
+
+def test_the_cats_brain_draws_with_the_personality_the_cat_was_given():
+    plain, lazy_and_playful = first_offer(), first_offer(Personality(lazy=1.0, playful=1.0, shy=0.5))
+    assert plain[WANDER] == 2 and lazy_and_playful[WANDER] == 3
+    assert lazy_and_playful[SLEEP] == 1.5 * plain[SLEEP] > 0
+    assert first_offer(None) == first_offer(Personality(0.5, 0.5, 0.5)) == plain
+
+
+def test_a_cat_says_which_personality_it_was_given_and_keeps_it():
+    lazy = Personality(1.0, 0.5, 0.5)
+    pet = Cat(World(BOUNDS), random.Random(0), personality=lazy)
+    assert pet.personality is lazy
+    assert cat().personality is None
+    with pytest.raises(AttributeError):
+        pet.personality = Personality(0.5, 0.5, 0.5)
+    assert pet.personality is lazy
+
+
+@pytest.mark.parametrize("wrong", [{"lazy": 0.5, "playful": 0.5, "shy": 0.5}, 0.5, "lazy"])
+def test_a_personality_that_is_not_one_is_refused_when_the_cat_is_made(wrong):
+    rng = random.Random(0)
+    before = rng.getstate()
+    with pytest.raises(ValueError, match="^personality must be"):
+        Cat(World(BOUNDS), rng, 100.0, wrong)
+    assert rng.getstate() == before

@@ -106,7 +106,7 @@ def test_settings_asks_with_the_name_it_has_and_keeps_and_saves_the_one_typed(pa
     menu, loop, window, layer = opened(path, "  Momo \n")
     menu.choose("settings", Clock(NOON + TICK))
     assert layer.calls == [("ask", "Tama")] and loop.name == "Momo"
-    assert store.load(path, NOON) == State("Momo", 40.0, 300.0, 0.0, date(2026, 1, 2), NOON + TICK)
+    assert store.load(path, NOON) == State("Momo", 40.0, 300.0, 0.0, date(2026, 1, 2), NOON + TICK, loop.cat.personality)
     assert len(window.calls) == 4
 
 

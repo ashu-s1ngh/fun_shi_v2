@@ -896,6 +896,406 @@ def test_a_stop_file_from_before_that_cannot_be_deleted_says_so_and_no_cat_start
     assert names_in(win) == [] and locks == [] and not (tmp_path / "cat.lock").exists()
 
 
+@pytest.fixture
+def screen(win, monkeypatch):
+    """Windows' answer to "has an app the whole screen?", for a test to set:
+    screen.full. screen.asked counts how often the app asked."""
+    screen = types.SimpleNamespace(full=False, asked=0)
+
+    def app_is_full_screen():
+        screen.asked += 1
+        return screen.full
+
+    monkeypatch.setattr(win, "app_is_full_screen", app_is_full_screen)
+    return screen
+
+
+def hidden_and_shown(win):
+    """(how often the app hid the window, how often it was shown): the
+    window's own withdraw, as it is made, is not counted."""
+    names = names_in(win)
+    return names.count("Tk.withdraw") - 1, names.count("Tk.deiconify")
+
+
+def test_full_screen_is_seen_within_a_second_and_the_window_is_hidden_once_and_shown_once_after(win, real, screen):
+    def during():
+        tk = win.tkinter
+        tk.wait(2500)
+        assert hidden_and_shown(win) == (0, 1)  # the one show is the loop's, at the start
+        screen.full = True
+        tk.wait(499)
+        assert hidden_and_shown(win) == (0, 1)
+        tk.wait(1)
+        assert hidden_and_shown(win) == (1, 1)
+        tk.wait(60000)  # however long it lasts
+        assert hidden_and_shown(win) == (1, 1)
+
+        screen.full = False
+        tk.wait(999)
+        assert hidden_and_shown(win) == (1, 1)
+        tk.wait(1)
+        assert hidden_and_shown(win) == (1, 2)
+        tk.wait(60000)
+        assert hidden_and_shown(win) == (1, 2)
+
+        screen.full = True  # and again: what was shown can be hidden
+        tk.wait(1000)
+        assert hidden_and_shown(win) == (2, 2)
+        assert screen.asked == 125 and due(win, "watch") == [126000]  # once a second, with the look
+
+    assert run(win, during) == 0
+
+
+def test_with_no_full_screen_ever_the_window_is_never_hidden_and_never_shown_again(win, real, screen):
+    def during():
+        win.tkinter.wait(60000)
+        assert hidden_and_shown(win) == (0, 1) and screen.asked == 60
+
+    assert run(win, during) == 0
+
+
+def test_a_held_cat_stays_under_full_screen_until_it_is_put_down_and_is_hidden_then(win, real, screen):
+    def during():
+        tk, cat = win.tkinter, real.loop.cat
+        tk.wait(100)
+        x, y = on_the_cat(win)
+        mouse(win, "<ButtonPress-1>", x, y)
+        mouse(win, "<B1-Motion>", x, y - 4)
+        screen.full = True
+        tk.wait(3300)
+        assert cat.held and screen.asked == 3 and hidden_and_shown(win) == (0, 1)
+        mouse(win, "<ButtonRelease-1>", x, y - 4)
+        assert not cat.held
+        tk.wait(599)
+        assert hidden_and_shown(win) == (0, 1)
+        tk.wait(1)  # the first look after it was put down
+        assert hidden_and_shown(win) == (1, 1)
+
+    assert run(win, during) == 0
+
+
+def test_a_hidden_cat_is_not_ticked_moved_drawn_or_saved_however_long_it_lasts(win, real, screen, saves, tmp_path):
+    path = tmp_path / "state.json"
+
+    def during():
+        tk, cat = win.tkinter, real.loop.cat
+        screen.full = True
+        tk.wait(1000)
+        # The look comes before the tick that is due with it, and takes that one back.
+        assert hidden_and_shown(win) == (1, 1) and real.ticks == [at(ms) for ms in range(100, 1000, 100)]
+        assert due(win, "tick") == [] and len(win.tkinter.waiting) == 1
+        cat.pick_up()
+        cat.drop(cat.x, 300)  # in the air, so any tick would move it
+        before = (place(win), len(said(win, "Label.configure")), len(said(win, "PhotoImage")), cat.y, cat.energy)
+        tk.wait(600000)
+        assert len(real.ticks) == 9 and due(win, "tick") == []
+        after = (place(win), len(said(win, "Label.configure")), len(said(win, "PhotoImage")), cat.y, cat.energy)
+        assert after == before
+        assert names_in(win).count("store.save") == 0 and not path.exists()  # nothing by the clock: nothing changes
+        # The look itself goes on, every second.
+        assert screen.asked == 601 and due(win, "watch") == [602000] and hidden_and_shown(win) == (1, 1)
+
+    assert run(win, during, path=path) == 0
+    assert names_in(win).count("store.save") == 1 and saved_at(path) == "2026-11-28T12:10:01"  # the one at the end
+
+
+def test_a_timer_asked_for_while_hidden_sets_no_tick_and_its_rate_is_used_after(win, loops, screen, monkeypatch):
+    drivers, make = [], win.Driver
+    monkeypatch.setattr(win, "Driver", lambda *args: drivers.append(make(*args)) or drivers[-1])
+
+    def during():
+        tk, loop = win.tkinter, loops.made[0]
+        loop.cat = types.SimpleNamespace(held=False)
+        screen.full = True
+        tk.wait(1000)
+        assert due(win, "tick") == [] and len(said(win, "Tk.after_cancel")) == 1  # the waiting one, taken back
+        loops.wanted = 1
+        drivers[0].follow_rate()  # the driver's set_timer, as after a choice from the menu
+        assert due(win, "tick") == [] and len(said(win, "Tk.after_cancel")) == 1
+        tk.wait(5000)
+        assert len(calls(loop, "tick")) == 9 and due(win, "tick") == []
+
+        screen.full = False
+        tk.wait(1000)
+        assert calls(loop, "tick")[9:] == [("tick", at(7000))]
+        assert due(win, "tick") == [8000] and len(said(win, "Tk.after_cancel")) == 1  # once a second, as asked
+        tk.wait(3000)
+        assert len(calls(loop, "tick")) == 13 and due(win, "tick") == [11000]
+
+    assert run(win, during) == 0
+
+
+def test_on_the_way_back_one_tick_comes_before_the_show_and_exactly_one_is_waiting_after(win, loops, screen):
+    loops.does["tick"] = lambda: win.tkinter.log.append(("loop.tick", (), {}))
+
+    def during():
+        tk, loop = win.tkinter, loops.made[0]
+        loop.cat = types.SimpleNamespace(held=False)
+        for back in (32000, 35000):  # hidden and back twice: never two timers or none
+            ticks = len(calls(loop, "tick"))
+            screen.full = True
+            tk.wait(back - 1000 - tk.ms)
+            assert due(win, "tick") == [] and len(win.tkinter.waiting) == 1
+            screen.full = False
+            tk.wait(999)
+            assert due(win, "tick") == [] and names_in(win)[-1] != "Tk.deiconify"
+            tk.wait(1)
+            # The next tick is set, the cat is ticked once, and only then is it shown.
+            assert names_in(win)[-3:] == ["Tk.after", "loop.tick", "Tk.deiconify"]
+            assert calls(loop, "tick")[-1] == ("tick", at(back)) and due(win, "tick") == [back + 100]
+            tk.wait(1000)
+            assert due(win, "tick") == [back + 1100] and len(win.tkinter.waiting) == 2
+        assert len(calls(loop, "tick")) == ticks + 9 + 1 + 10
+
+    assert run(win, during) == 0
+
+
+def test_a_cat_that_asks_for_another_rate_as_it_comes_back_gets_one_timer_at_that_rate(win, loops, screen):
+    def during():
+        tk, loop = win.tkinter, loops.made[0]
+        loop.cat = types.SimpleNamespace(held=False)
+        screen.full = True
+        tk.wait(1000)
+        loops.wanted = 1  # found by the tick that brings the cat back, which asks for the slow timer itself
+        screen.full = False
+        tk.wait(1000)
+        assert due(win, "tick") == [3000] and len(win.tkinter.waiting) == 2
+        tk.wait(3000)
+        assert calls(loop, "tick")[9:] == [("tick", at(ms)) for ms in (2000, 3000, 4000, 5000)]
+
+    assert run(win, during) == 0
+
+
+def test_a_cat_hidden_for_ten_minutes_has_rested_and_has_not_walked_ten_minutes_worth(win, real, screen, tmp_path):
+    path = tmp_path / "state.json"
+    store.save(path, store.State(energy=85.0), NOON)  # too rested to nap by day, with room left to rest
+
+    def during():
+        tk, cat = win.tkinter, real.loop.cat
+        screen.full = True
+        tk.wait(1000)
+        tired, x = cat.energy, cat.x
+        assert tired < 85 and len(real.ticks) == 9
+        tk.wait(600000)
+        assert (cat.energy, cat.x, len(real.ticks)) == (tired, x, 9)
+
+        screen.full = False
+        tk.wait(1000)
+        assert real.ticks[9:] == [at(602000)]  # one tick for the ten minutes, not six thousand
+        assert cat.energy > 99 > tired
+        assert abs(cat.x - x) <= 6  # one tick's walk at the most: 60 a second
+        # Put where it is and drawn as it is before it is seen, and ticked on from there.
+        assert names_in(win)[-2:] == ["Tk.geometry", "Tk.deiconify"]
+        assert place(win) == f"+{round(cat.x)}+{round(1040 - cat.y - SIDE)}"
+        assert rows_of(shown(win)) == painted(cat.frame)
+        assert due(win, "tick") == [602100] and hidden_and_shown(win) == (1, 2)
+
+    assert run(win, during, path=path) == 0
+
+
+def test_a_stop_file_is_obeyed_while_the_cat_is_hidden_with_the_one_save(win, real, locks, screen, tmp_path):
+    path, stop = tmp_path / "state.json", tmp_path / "cat.stop"
+
+    def during():
+        screen.full = True
+        win.tkinter.wait(2500)
+        assert hidden_and_shown(win) == (1, 1)
+        stop.write_text("")
+        win.tkinter.wait(60000)
+
+    assert run(win, during, path=path, ends=True) == 0
+    names = names_in(win)
+    assert names[-4:-2] == ["Tk.quit", "store.save"] and names.count("store.save") == 1
+    assert saved_at(path) == "2026-11-28T12:00:03" and not stop.exists() and let_go_last(win, locks, tmp_path)
+    assert hidden_and_shown(win) == (1, 1)  # it goes as it is: not brought back first
+
+
+def test_a_cat_asked_to_go_is_not_hidden_first_the_stop_file_comes_before_the_question(win, real, screen, tmp_path):
+    def during():
+        screen.full = True
+        (tmp_path / "cat.stop").write_text("")
+        win.tkinter.wait(60000)
+
+    assert run(win, during, path=tmp_path / "state.json", ends=True) == 0
+    assert screen.asked == 0 and hidden_and_shown(win) == (0, 1)
+
+
+def test_the_work_area_is_looked_at_as_before_while_the_cat_is_hidden(win, loops, screen):
+    def during():
+        tk, loop = win.tkinter, loops.made[0]
+        loop.cat = types.SimpleNamespace(held=False)
+        screen.full = True
+        tk.wait(1000)
+        assert hidden_and_shown(win) == (1, 0) and calls(loop, "screen_changed") == []
+        win.user32.area = (0, 0, 800, 600)
+        tk.wait(1000)
+        assert calls(loop, "screen_changed") == [("screen_changed",)]
+        tk.wait(5000)
+        assert len(calls(loop, "screen_changed")) == 1 and hidden_and_shown(win) == (1, 0)
+
+    assert run(win, during) == 0
+
+
+def test_full_screen_is_asked_about_and_acted_on_while_the_work_area_cannot_be_read(win, loops, screen):
+    def during():
+        tk, loop = win.tkinter, loops.made[0]
+        loop.cat = types.SimpleNamespace(held=False)
+        win.user32.answer = 0  # asked before the work area, so this stops neither the hiding nor the coming back
+        screen.full = True
+        tk.wait(1000)
+        assert hidden_and_shown(win) == (1, 0)
+        screen.full = False
+        tk.wait(1000)
+        assert hidden_and_shown(win) == (1, 1) and screen.asked == 2
+
+    assert run(win, during) == 0
+
+
+def test_the_real_question_is_the_one_asked_and_says_no_where_there_is_no_shell32(win):
+    import deskcat.windows.fullscreen
+
+    assert win.app_is_full_screen is deskcat.windows.fullscreen.app_is_full_screen
+    assert win.app_is_full_screen() is False  # the fake Windows of these tests has only user32
+
+
+@pytest.fixture
+def lock_screen(win, screen, monkeypatch):
+    """Windows' answer to "is the screen locked?", for a test to set:
+    lock_screen.on. With it both questions are replaced: the other one is
+    `screen`. lock_screen.asked counts how often the app asked."""
+    lock_screen = types.SimpleNamespace(on=False, asked=0)
+
+    def screen_is_locked():
+        lock_screen.asked += 1
+        return lock_screen.on
+
+    monkeypatch.setattr(win, "screen_is_locked", screen_is_locked)
+    return lock_screen
+
+
+def test_a_locked_screen_hides_the_window_once_and_stops_the_ticks_and_one_tick_brings_it_back(win, real, lock_screen):
+    def during():
+        tk = win.tkinter
+        tk.wait(2500)
+        lock_screen.on = True
+        tk.wait(499)
+        assert hidden_and_shown(win) == (0, 1) and due(win, "tick") == [3000]
+        tk.wait(1)  # seen within a second, and the tick due with that look is taken back
+        assert hidden_and_shown(win) == (1, 1) and due(win, "tick") == []
+        tk.wait(60000)  # however long it lasts
+        assert hidden_and_shown(win) == (1, 1) and due(win, "tick") == []
+        assert real.ticks == [at(ms) for ms in range(100, 3000, 100)]
+
+        lock_screen.on = False
+        tk.wait(999)
+        assert hidden_and_shown(win) == (1, 1) and len(real.ticks) == 29
+        tk.wait(1)
+        # One tick, which puts the cat where it is, then the show, and one timer again.
+        assert real.ticks[29:] == [at(64000)] and names_in(win)[-2:] == ["Tk.geometry", "Tk.deiconify"]
+        assert hidden_and_shown(win) == (1, 2) and due(win, "tick") == [64100] and len(win.tkinter.waiting) == 2
+        tk.wait(1000)
+        assert len(real.ticks) == 40 and due(win, "tick") == [65100] and hidden_and_shown(win) == (1, 2)
+
+    assert run(win, during) == 0
+
+
+@pytest.mark.parametrize("first, then", [("locked", "full"), ("full", "locked")])
+def test_from_locked_straight_to_full_screen_or_back_is_no_change_and_the_cat_stays_away(
+    win, real, screen, lock_screen, first, then
+):
+    def say(what, yes):
+        setattr(*{"locked": (lock_screen, "on"), "full": (screen, "full")}[what], yes)
+
+    def during():
+        tk = win.tkinter
+        say(first, True)
+        tk.wait(1000)
+        assert hidden_and_shown(win) == (1, 1)
+        say(then, True)  # both for a while
+        tk.wait(3000)
+        say(first, False)  # and only the other one from here
+        tk.wait(3000)
+        assert hidden_and_shown(win) == (1, 1) and len(real.ticks) == 9 and due(win, "tick") == []
+        say(then, False)
+        tk.wait(1000)
+        assert hidden_and_shown(win) == (1, 2) and real.ticks[9:] == [at(8000)] and due(win, "tick") == [8100]
+
+    assert run(win, during) == 0
+
+
+def test_a_stop_file_is_obeyed_while_the_screen_is_locked_with_the_one_save(win, real, locks, lock_screen, tmp_path):
+    path, stop = tmp_path / "state.json", tmp_path / "cat.stop"
+
+    def during():
+        lock_screen.on = True
+        win.tkinter.wait(2500)
+        assert hidden_and_shown(win) == (1, 1)
+        stop.write_text("")
+        win.tkinter.wait(60000)
+
+    assert run(win, during, path=path, ends=True) == 0
+    names = names_in(win)
+    assert names[-4:-2] == ["Tk.quit", "store.save"] and names.count("store.save") == 1
+    assert saved_at(path) == "2026-11-28T12:00:03" and not stop.exists() and let_go_last(win, locks, tmp_path)
+    assert hidden_and_shown(win) == (1, 1) and len(real.ticks) == 9
+
+
+def test_a_cat_locked_away_for_ten_minutes_has_rested_and_has_not_walked_ten_minutes_worth(
+    win, real, lock_screen, tmp_path
+):
+    path = tmp_path / "state.json"
+    store.save(path, store.State(energy=85.0), NOON)  # too rested to nap by day, with room left to rest
+
+    def during():
+        tk, cat = win.tkinter, real.loop.cat
+        lock_screen.on = True
+        tk.wait(1000)
+        tired, x = cat.energy, cat.x
+        assert tired < 85 and len(real.ticks) == 9
+        tk.wait(600000)
+        assert (cat.energy, cat.x, len(real.ticks)) == (tired, x, 9)
+
+        lock_screen.on = False
+        tk.wait(1000)
+        assert real.ticks[9:] == [at(602000)] and cat.energy > 99 > tired
+        assert abs(cat.x - x) <= 6  # one tick's walk at the most: 60 a second
+        assert place(win) == f"+{round(cat.x)}+{round(1040 - cat.y - SIDE)}" and hidden_and_shown(win) == (1, 2)
+
+    assert run(win, during, path=path) == 0
+
+
+def test_a_held_cat_stays_while_the_screen_is_locked_and_goes_once_it_is_put_down(win, real, lock_screen):
+    def during():
+        tk, cat = win.tkinter, real.loop.cat
+        cat.pick_up()
+        lock_screen.on = True
+        tk.wait(3300)
+        assert cat.held and hidden_and_shown(win) == (0, 1) and len(real.ticks) == 33
+        cat.drop(cat.x, 0)
+        tk.wait(700)
+        assert hidden_and_shown(win) == (1, 1) and due(win, "tick") == []
+
+    assert run(win, during) == 0
+
+
+def test_with_no_lock_and_no_full_screen_ever_both_are_asked_every_second_and_nothing_is_hidden(
+    win, real, screen, lock_screen
+):
+    def during():
+        win.tkinter.wait(60000)
+        assert hidden_and_shown(win) == (0, 1) and (screen.asked, lock_screen.asked) == (60, 60)
+        assert len(real.ticks) == 600
+
+    assert run(win, during) == 0
+
+
+def test_the_real_lock_question_is_the_one_asked_and_says_no_where_there_is_no_shell32(win):
+    import deskcat.windows.fullscreen
+
+    assert win.screen_is_locked is deskcat.windows.fullscreen.screen_is_locked
+    assert win.screen_is_locked() is False  # the fake Windows of these tests has only user32
+
+
 def asked(win):
     """For each name window so far: (the text it opened with, what it was over)."""
     return [(text, parent) for _, _, text, parent in win.tkinter.simpledialog.log]

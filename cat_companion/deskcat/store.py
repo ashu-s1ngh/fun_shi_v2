@@ -9,6 +9,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from deskcat.needs import Energy
+from deskcat.personality import Personality
 
 # Worked out from this file's own place, so it does not move with the folder
 # the app happens to be started from.
@@ -30,6 +31,8 @@ class State:
     y: float = 0.0
     first_run: date | None = None
     saved_at: datetime | None = None
+    # None is a cat that has not been rolled yet: a first run, or a file from before there were traits.
+    personality: Personality | None = None
 
 
 def _number(value):
@@ -88,6 +91,8 @@ def load(path, now):
     state.y = max(0.0, _number(found.get("y")) or 0.0)
     state.first_run = _parsed(date, found.get("first_run")) or now.date()
     state.saved_at = _parsed(datetime, found.get("saved_at"))
+    # The three traits are one roll: one that is missing or bad drops them all.
+    state.personality = Personality.from_dict(found.get("traits"))
     return state
 
 
@@ -100,20 +105,21 @@ def save(path, state, now):
     """
     path = Path(path)
     temp = path.with_name(path.name + ".tmp")
-    text = json.dumps(
-        {
-            "version": VERSION,
-            "name": state.name,
-            "energy": state.energy,
-            "x": state.x,
-            "y": state.y,
-            # A state that was never loaded is on its first run.
-            "first_run": (state.first_run or now.date()).isoformat(),
-            "saved_at": now.isoformat(),
-        },
-        allow_nan=False,
-        indent=2,
-    )
+    record = {
+        "version": VERSION,
+        "name": state.name,
+        "energy": state.energy,
+        "x": state.x,
+        "y": state.y,
+        # A state that was never loaded is on its first run.
+        "first_run": (state.first_run or now.date()).isoformat(),
+        "saved_at": now.isoformat(),
+    }
+    # Left out and not written as null when there is none: the file of a cat
+    # without a personality stays what it was before there were traits.
+    if state.personality is not None:
+        record["traits"] = state.personality.to_dict()
+    text = json.dumps(record, allow_nan=False, indent=2)
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with open(temp, "wb") as file:

@@ -200,3 +200,13 @@ def tk_root(window):
     hang on it. A function and not a method of the window: the macOS window
     has nothing like it, and the two keep the same public methods."""
     return window._root
+
+
+def hide(window):
+    """Take a CatWindow off the screen, for the app: no cat over a video, a
+    game or a presentation. show() brings it back as it was: the frame, the
+    place, the hand and the menu are kept, and all of them can be set while it
+    is away. Hiding one that is hidden already, or was never shown, changes
+    nothing. A function and not a method of the window, for the reason tk_root
+    is one."""
+    window._root.withdraw()
