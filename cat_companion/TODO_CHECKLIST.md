@@ -3031,6 +3031,38 @@ unchecked until then.
         login? Choosing the entry off and on again should set it
         right. (Added by item LZD1: the switch does not look at
         what the value says.)
+    42. Choose "Laser dot" in the cat's menu: a red dot rides on
+        the pointer, up-left of its tip. Is the disc whole and
+        round (14 pixels across), with no pink rim at its edge?
+        Do its size and its red look right beside the cat? The
+        same on a display scaled to 125% or 150%. (Added by item
+        LZD2a, from LZP2a: the circle's corners, the size and the
+        red are from memory and guesses.)
+    43. While the dot is out, with Notepad in front: does typing
+        still go to Notepad? With the pointer over the cat: is
+        the dot in front of the cat or behind it? Does the dot
+        show in the taskbar or in Alt-Tab? (Added by item LZD2a,
+        from LZP2b; the first is for W3j.)
+    44. With the dot out, move the pointer into the top-left
+        corner of the screen and along the top and the left
+        edge: the dot slides off the screen there and comes back
+        whole, with no jump and no error. Click a button with the
+        pointer's tip while the dot is out: the click reaches the
+        button, not the dot. (Added by item LZD2a, from LZP2c: a
+        place left of or above the screen is written `+-14+-14`
+        for Tk, from memory, and the dot stands beside the tip so
+        that a click goes past it.)
+    45. With a second screen, while the cat chases: move the
+        pointer onto the other screen. Does the dot follow there?
+        The cat should run to the edge of its own screen on that
+        side and wait there; note if it stands still in the
+        middle of a run instead, or runs to the wrong side. On a
+        display scaled to 125% or 150%: does the cat stop under
+        the dot at the left of the screen and at the right alike?
+        (Added by item LZD2a, from LZP1: Tk may say "not on this
+        screen" for the other screen, or a place below zero, and
+        Tk's pointer and the work area may count in different
+        pixels when scaled.)
   - Done when: the owner has gone through it; W3 is ticked with it.
 
 - [ ] **14. v1 check against the spec** (cut 2026-11-29 into 14a to 14d before it went out: a read through the spec and a run by hand are different things, and the read is two agents' worth. Ticked with 14d)
@@ -8275,3 +8307,811 @@ Not done yet (in order):
 - After the laser dot, phase 2's order has furniture next; it
   needs its plan first, as the laser dot did (a reading-only
   report by `logic`, then the picks by the main agent).
+
+### Round 67 (2026-12-01, chat `fun-shi-v2-lab`): LZD2a, FU0
+
+Asked by the owner: "LZD 2 and the furniture plan for Logic". LZD2
+is the main agent's own item, docs only; the furniture's plan
+goes to `logic`. `platform` got nothing in this round. Both were
+looked at for their size first, and both are cut.
+
+LZD2 is 18 notes "For the owner's look" in the laser dot's items,
+too many for one go. Cut in three by what is looked at:
+- LZD2a (done in this round): the dot by itself, from LZP1,
+  LZP2a, LZP2b and LZP2c (4 notes).
+- LZD2b (not done): the dot that follows and the cat that runs to
+  it, from LZP3a, LZP3b, LZP3d, LZP4a, LZP5a and LZP5b (6 notes).
+- LZD2c (not done): the menu's choice, the time away, and the run
+  and the pounce as they look, from LZ7b, LZP5c, LZA1a, LZP6,
+  LZA3a and LZA4b (6 notes; the two halves of LZP6's and LZA1a's
+  may be one line each).
+
+The furniture's plan is cut as the laser dot's was:
+- FU0 (sent in this round): a reading-only report by `logic`.
+- FU-plan (not done; the main agent, docs only): the picks made
+  and the items written, after the report.
+
+- [x] **LZD2a. Laser dot: the lines for the owner's look, the dot by itself** (done 2026-12-01, by the main agent; round 67; docs only; first part of LZD2)
+  - Why: four items of the dot's window each left a thing only a
+    PC can show, under "For the owner's look", and none of it
+    stood in W3k, the one list the owner goes through.
+  - Files: `TODO_CHECKLIST.md` (the item W3k).
+  - Steps: each "For the owner's look" of LZP1, LZP2a, LZP2b and
+    LZP2c read again, held against the code as it is now
+    (`deskcat/windows/dot.py`, `pointer()` in
+    `deskcat/windows/window.py`, `Cat._run_toward`), and written
+    into W3k as lines that say what to do and what to look for.
+  - Tests: none; no code.
+  - Done when: every one of the four is in a line of W3k, or it
+    is said here why not.
+  - Done: W3k has lines 42 to 45 (it had 41): the disc's shape,
+    rim, size and red (LZP2a); typing, in front of the cat or
+    behind it, taskbar and Alt-Tab (LZP2b); the screen's top-left
+    corner and a click at the tip (LZP2c); a second screen and a
+    scaled display (LZP1). What the cat should do with the
+    pointer on another screen is from the code: a place beyond an
+    edge is chased to that edge (`_run_toward`), and a pointer
+    that Tk calls "not on this screen" leaves the cat standing
+    for that tick.
+  - Left out, and why: "whether a place given while hidden is
+    kept" (LZP2c). By itself it cannot be seen: the app starts
+    the dot and then shows it, so what one would see is a flash
+    at an old place as the dot comes out, which is LZP5b's note
+    and goes into LZD2b's line.
+  - Seen on the way, not changed: the words of `pointer()` and
+    `pointer_x()` in `deskcat/windows/window.py` still say "Only
+    pointer_x() calls it yet" and "Nothing calls it yet"; the app
+    has handed `pointer_x` to the loop since LZP4b. Words only;
+    listed below as LZPw.
+
+- [x] **FU0. Furniture: what is there and what is missing** (done 2026-12-01, by agent `logic`; round 67; first part of the furniture's plan; reading only)
+  - Why: the spec has three lines on it. Section 5: "a bed, a
+    cardboard box and a scratching post, added from the menu and
+    dragged to where they should stand. Each can be put away
+    again." Section 4: the cat "sleeps in the bed, hides in the
+    box and pops out, scratches the post after a nap". Section
+    10: the save file holds "where the furniture stands". None
+    of it is drawn or built. A plan needs the facts first, as the
+    laser dot's did (LZ0).
+  - Files: none changed. Read: `CAT_COMPANION.md`,
+    `deskcat/sprites.py`, `animation.py`, `brain.py`, `cat.py`,
+    `world.py`, `hand.py`, `menu.py`, `loop.py`, `driver.py`,
+    `store.py`, and, for what a second thing on screen costs,
+    `deskcat/windows/dot.py`, `window.py`, `menu.py`, `app.py`.
+  - Steps: report what exists that furniture can stand on, what
+    is missing (art, a thing in the world with a place, a window
+    for each piece and its drag, menu entries, what is saved,
+    what the cat does with each piece), the decisions to make
+    with a pick for each, the smallest first slice that can be
+    seen (one piece), and a list of small items in order, each
+    with its files and tests, marked `logic` or `platform`.
+    Windows only; nothing for macOS.
+  - Tests: none; the suite is run once at the end and passes.
+  - Done when: the report is in; no file changed; the suite still
+    passes.
+  - Done: the report is in, written down below as it came. No
+    file changed by the agent (Git shows the same three files as
+    before it began); the suite passes (1746).
+
+What `logic` reported for the furniture (FU0, 2026-12-01). The
+picks are the agent's proposals; they are made, or changed, when
+the plan is written (FU-plan, the main agent, docs only). Which
+existing tests an item moves is believed from reading; nothing
+was tried.
+
+There is:
+- Art (`sprites.py`): 32x32 text grids shown at 2x (64 px), one
+  palette `ORANGE_TABBY`, alpha 0 or 255 only. `ANIMATIONS` has 9
+  entries; the sprite tests walk `ANIMATIONS` only and hold every
+  letter to `ORANGE_TABBY`.
+- World: `World(bounds, x, y)`; the ground is y = 0 and x is the
+  left corner. It clamps, and has `move_to`, `set_bounds`, `fall`
+  and `walk_toward`. Nothing in it is cat-only.
+- Sleep: the brain draws idle, wander or sleep by weight. `nap()`
+  is one `uniform(60, 300)` draw; the cat sleeps where it stands.
+  `chase()` is the model of a state forced from outside. A nap
+  that ends by itself goes to a draw by weight.
+- Drag: `Hand` calls only `pick_up()`, `drag_to()`, `drop()`,
+  `poke()`, `x` and `y`. Anything with those six can be dragged
+  by it unchanged.
+- Menu: five fixed entries. "Laser dot" (ticked, only when
+  `loop.can_chase`) and "Start at login" are the pattern for a
+  ticked entry that comes and goes.
+- Ticks: 10 a second, 1 asleep; a hidden cat gets none. The loop
+  pushes the frame and the place on every tick.
+- Save: `load` reads each key alone. A missing or bad key falls
+  back; an unknown key is ignored and is gone after the next
+  save. `traits` is left out of the file when there is none.
+- A second window (`dot.py`, `app.py`): a `Toplevel` on the cat's
+  root, made hidden before the loop. The app shows and hides it
+  on a change, and `watch()` hides it with the cat.
+- To be used again in `window.py`: `_colour_rows`, `_is_clear`,
+  `_pointer`, `_work_area`.
+
+Missing:
+- Art for the bed, the box and the post, and colours for them.
+- Cat art for scratching (4 frames in the spec), for sitting in
+  the box and for popping out.
+- A piece in the logic: name, place, standing or put away.
+- A way for the loop to tell the window layer about a piece.
+- A window for each piece, and its mouse.
+- Menu entries, and the key `furniture` in the save file.
+- Brain states: walk to the bed, scratch, hide.
+- Rules for a piece taken while the cat uses it, and for a
+  screen that changes.
+- Hiding the pieces with the cat.
+- Which window is in front.
+
+Proposed picks (16):
+1. The bed first: it needs no new cat art (the sleep frames).
+   Then the post; the box last (a new weight, joined art).
+2. Pieces are plain data in the logic (name, x, standing); the
+   window layer draws. The loop pushes a piece only when it
+   changes, never on each tick, to keep the CPU down.
+3. The ground only. A dragged piece follows the pointer; let go,
+   it is on the ground at once, with no fall. The same 32x32
+   grid, so the cat's bounds are its bounds.
+4. Saved as `"furniture": {"bed": 412.0}`, left out when nothing
+   stands, as `traits` is. `State.furniture` is the last field,
+   with a default, so the test of the exact dict and the
+   `State(...)` tests by position stand.
+5. No random draw for adding or placing. A new piece stands one
+   cat's width right of the cat, or left of it at the right
+   edge. A cat without pieces draws exactly as today.
+6. One of each, named `bed`, `box`, `post`.
+7. One ticked menu entry for each piece, after "Laser dot", only
+   for a loop that was handed `pieces`. No submenu: the Windows
+   menu is flat.
+8. A palette of its own for furniture, capital letters, in a
+   table `PIECES` apart from `ANIMATIONS`, so no sprite test
+   moves.
+9. The cat's window is always in front. "In the bed" is the sleep
+   frames at the bed's x; the bed has a high back rim that shows
+   behind the cat.
+10. A sleep drawn while a bed is out: walk to it (`TO_BED`, no
+    draw), then `nap()`. Sleep from the menu stays at once, where
+    the cat stands.
+11. A piece picked up or put away under a cat that uses it or is
+    on its way to it: the cat stands idle.
+12. A held, falling, landing or chasing cat takes no notice of
+    furniture. Pieces hide and come back with a hidden cat.
+13. A click or a right click on a piece does nothing; putting
+    away is in the cat's menu.
+14. Three windows for pieces made at the start, hidden, with no
+    timer, as the dot is.
+15. Places are saved with the next save (the minute, or quit);
+    no save of their own.
+16. The post: after a nap that ended by itself, a fixed
+    `SCRATCH_SECONDS = 4.0`. The box: a weight only while a box
+    stands, times `0.5 + shy`.
+
+The smallest slice that can be seen: "Bed" in the menu puts a bed
+beside the cat, and choosing it again takes it away (FU1 to FU5
+and FUP1 to FUP6 below). No drag, no save and no cat in it yet.
+
+Proposed items, in order (each one source file and one test
+file; moves no existing test unless said):
+- A. A bed that is seen.
+  - FU1 (`logic`): palette `FURNITURE`, `BED`, table `PIECES`
+    (`sprites.py`, `test_sprites.py`). Needs nothing.
+  - FU2 (`logic`): `Piece(name, bounds)` with `place(x)`,
+    `put_away()`, `x`, `standing`, clamped (new `furniture.py`,
+    new `test_furniture.py`). Needs nothing.
+  - FU3 (`logic`): `Loop(..., pieces=None)`, `can_furnish`,
+    `standing(name)` (`loop.py`, `test_loop.py`). Needs FU2.
+  - FU4 (`logic`): `Loop.furnish(name, on)` places beside the cat
+    or puts away, and tells `pieces.show(name, rgba, x)` or
+    `pieces.hide(name)`. Needs FU1, FU3.
+  - FU5 (`logic`): the entry "Bed" (`menu.py`, `test_menu.py`).
+    Needs FU4.
+  - FUP1 (`platform`): `PieceWindow(root)` as made, hidden (new
+    `windows/piece.py`, new `test_windows_piece.py`). Needs
+    nothing.
+  - FUP2 (`platform`): its `show_frame`.
+  - FUP3 (`platform`): its `move_to`.
+  - FUP4 (`platform`): its `show` and `hide`.
+  - FUP5 (`platform`): `Pieces(root)`, what the loop is handed.
+    Needs FUP1 to FUP4.
+  - FUP6 (`platform`): `app.py` makes it and hands it in. Needs
+    FU5, FUP5. Expected to move in `test_windows_app.py`:
+    `WITH_SWITCH` (with it the "seven entries" test and the "menu
+    that cannot open" test), the "loop gets the window ..." test,
+    and "the app makes one dot ...", which counts exactly one
+    `Toplevel`. A try first.
+- B. It stays.
+  - FU6 (`logic`): `State.furniture` and `load` (`store.py`,
+    `test_store.py`).
+  - FU7 (`logic`): `save` writes the key.
+  - FU8 (`logic`): `Loop.start` brings the pieces back and shows
+    them. Needs FU4, FU6.
+  - FU9 (`logic`): `Loop._save` takes the places. Needs FU7.
+- C. Drag.
+  - FU10 (`logic`): `Piece.pick_up`, `drag_to`, `drop`, `poke`,
+    `y` (`furniture.py`).
+  - FU11 (`logic`): `Loop.piece(name)` and the push of a moved
+    piece.
+  - FUP7 (`platform`): `PieceWindow.set_hand`, clear pixels left
+    out.
+  - FUP8 (`platform`): `app.py` joins a `Hand` for each piece,
+    wrapped by `own`.
+  - FU12 (`logic`): `screen_changed` brings pieces inside.
+  - FUP9 (`platform`): `watch()` hides and shows pieces with the
+    cat.
+- D. The cat sleeps in it.
+  - FU13 (`logic`): `Brain.TO_BED`, `tick(..., bed_x=None)`
+    (`brain.py`).
+  - FU14 (`logic`): the cat walks there and naps on arrival
+    (`cat.py`).
+  - FU15 (`logic`): a bed taken from under the cat stands it up.
+  - FUP10 (`platform`): the cat's window in front.
+  - The lines for W3k (the main agent).
+- E. The post, F. the box: the same steps each (art, brain state,
+  cat, scratch or box frames, menu entry), to be cut when
+  reached. The box's joined frames need the palettes merged in
+  `Loop.refresh`.
+
+Risks the agent named: believed, from memory: which of two
+topmost Tk windows is in front; that a `Toplevel` has no taskbar
+button; that clicks pass through clear pixels. Only the eye can
+tell: whether a cat over a bed reads as "in" it; the sizes and
+the colours.
+
+Round 67 ended 2026-12-01 with LZD2a and FU0 done (1746 tests, no
+code changed). W3k has 45 lines. 157 boxes ticked, 8 open.
+
+Not done yet (in order):
+- **FU-plan.** The furniture's plan (the main agent, docs only):
+  the 16 picks made or changed, and the first items written to
+  be done cold. To be looked at for its size first (the picks are
+  one thing, the items another). No FU or FUP item goes out
+  before it.
+- **LZD2b.** The lines for W3k about the dot that follows and
+  the cat that runs to it, from LZP3a, LZP3b, LZP3d, LZP4a,
+  LZP5a and LZP5b (the main agent, docs only). With it LZP2c's
+  "a place given while hidden".
+- **LZD2c.** The lines for W3k from LZ7b, LZP5c, LZA1a, LZP6,
+  LZA3a and LZA4b (the main agent, docs only).
+- **LZD3.** The spec's section 5 on the laser dot, in full (the
+  main agent, docs only).
+- **LZPw.** Words only, ready for `platform` now:
+  `deskcat/windows/window.py`, the docstrings of `pointer()`
+  ("Only pointer_x() calls it yet") and `pointer_x()` ("Nothing
+  calls it yet") are behind the code since LZP4b. No code
+  changes; checked by a checksum of the file without its words.
+- **LZAt.** Tests only, ready for `logic` now: a test in
+  `tests/test_sprites.py` that every leg of the pounce's five
+  frames is closed (no gap in the outline), as is held for the
+  run. To be looked at first for what "closed" is held by for the
+  run.
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a moved cat shows a tick for the old place (W3k
+  line 41).
+
+### Round 68 (2026-12-01, chat `fun-shi-v2-lab`): FU-plan, LZPw
+
+Asked by the owner: "lodge furniture's plan pics with LZPW for
+platform" (dictated; read as: the furniture's plan, its picks,
+by the main agent, and LZPw to `platform`). `logic` got nothing
+in this round.
+
+FU-plan looked at for its size first: the picks are made here,
+all at once (they hang on each other). The items are not written
+out here: each is written to be done cold right before it goes
+out, as the laser dot's were, so the plan is the picks and the
+order of the phases.
+
+- [x] **FU-plan. Furniture: the plan** (done 2026-12-01, by the main agent; round 68; docs only; second part of the furniture's plan)
+  - Why: FU0 brought 16 proposed picks and a list of items; none
+    of it holds until the picks are made. Design is the main
+    agent's to decide (`../PREFERENCES.md` section 7).
+  - Files: `TODO_CHECKLIST.md` (this round).
+  - Steps: each pick of FU0 held against the code (`store.py`
+    `State`, `Loop.__init__`, `Menu._without_switch`,
+    `ORANGE_TABBY`, `Brain.nap`, the two `-topmost` windows) and
+    taken, changed or put off, with its reason.
+  - Tests: none; no code.
+  - Done when: every pick is decided or put off with a reason,
+    and the order of the phases is fixed.
+  - Done: below.
+
+The furniture's plan (2026-12-01). Windows only.
+
+Picks, by FU0's numbers:
+1. Taken: the bed first, then the post, the box last. The bed
+   needs no new cat art.
+2. Taken: a piece is plain data in the logic (name, x, standing);
+   the window layer draws. The loop tells the window layer of a
+   piece only when it changes, never on each tick.
+3. Taken: the ground only. A piece that is let go stands on the
+   ground at once, with no fall. A piece is drawn on the cat's
+   own 32x32 grid, so the cat's bounds are a piece's bounds.
+4. Changed in one point: saved as `"furniture": {"bed": 412.0}`,
+   the key left out when nothing stands. `State.furniture` is
+   the last field and is a dict that is empty by default (a
+   fresh one for each State), not None: every reader then asks
+   the same thing, and two States with nothing standing are
+   equal, so the tests that compare a whole State stand.
+5. Taken: no random number for adding or placing. A new piece
+   stands one cat's width right of the cat, or left of it when
+   that would be past the right edge. A cat with no piece out
+   draws exactly as today; a test holds that.
+6. Taken: one of each. Keys `bed`, `box`, `post`; titles "Bed",
+   "Box", "Scratching post".
+7. Taken: one ticked entry for each piece, after "Laser dot" and
+   before "Name...", only for a loop that was handed pieces; no
+   submenu. An entry is there for a piece only once that piece
+   is in the table of pick 8, so the menu grows piece by piece.
+8. Taken: a palette of its own, `FURNITURE`, with capital
+   letters (the cat's `ORANGE_TABBY` has only small ones: k, o,
+   d, w, e, p), and a table `PIECES` apart from `ANIMATIONS`, so
+   no sprite test moves.
+9. Taken, with its risk named: pieces stay on top of other
+   windows as the cat does (a bed behind the browser would be
+   lost), and the cat's window is to be in front of the pieces.
+   Which of two topmost Tk windows is in front is from memory
+   only, so the item that sets it (FUP10) brings a line for W3k.
+   "In the bed" is the sleep frames at the bed's x, over a bed
+   with a high back rim.
+10. Taken: a sleep that is drawn while a bed stands is a walk to
+    the bed first (`TO_BED`, no draw), and the nap, with its one
+    draw, begins on arrival. Sleep from the menu stays at once,
+    where the cat stands. With no bed standing the draw is made
+    when it is made today.
+11. Taken: a piece picked up or put away under a cat that uses
+    it or is on its way to it leaves the cat standing idle.
+12. Taken: a held, falling, landing or chasing cat takes no
+    notice of furniture. Pieces go away and come back with a cat
+    that is hidden (full screen, a locked screen).
+13. Taken: a click or a right click on a piece does nothing;
+    putting away is in the cat's menu.
+14. Changed in its wording: one window for each piece in the
+    table, made at the start, hidden, with no timer, as the dot
+    is. With only the bed in the table that is one window.
+15. Taken: a piece's place goes into the file with the next save
+    (the minute, or quit); no save of its own.
+16. Put off: the post's seconds and the box's weight are decided
+    when the post and the box are reached. Nothing of the bed
+    hangs on them.
+
+Phases, in order (the items are FU0's, written to be done cold
+right before each goes out, and cut again then if they are a
+little too big):
+- A. A bed that is seen: FU1 to FU5 (`logic`), FUP1 to FUP6
+  (`platform`). FU1 names two things (the bed drawn, and the
+  table) and is cut when it goes out, as the run's frames were.
+  FUP6 gets a try first.
+- B. It stays: FU6 to FU9 (`logic`).
+- C. Drag: FU10 to FU12 (`logic`), FUP7 to FUP9 (`platform`).
+- D. The cat sleeps in it: FU13 to FU15 (`logic`), FUP10
+  (`platform`), the lines for W3k (the main agent), the spec's
+  lines on furniture (the main agent).
+- E. The post, F. the box: cut when reached.
+The first items that need nothing before them: FU1 (its first
+part, the bed drawn) and FU2 for `logic`, FUP1 for `platform`.
+
+- [x] **LZPw. Windows: the words of `pointer_x()` made true** (done 2026-12-01, by agent `platform`; round 68; words only)
+  - Why: the docstring of `pointer_x()` in
+    `deskcat/windows/window.py` ends "Nothing calls it yet, and
+    it has not run on a Windows PC." Since LZP4b the app,
+    `deskcat/windows/app.py`, hands it to the loop
+    (`functools.partial(pointer_x, window)`), and the loop asks
+    it on each tick of a chase. Words that are behind the code
+    mislead the next reader.
+  - Files: `deskcat/windows/window.py` (that docstring only).
+  - Steps: say who calls it now, in the file's own plain way of
+    writing; keep "it has not run on a Windows PC". The docstring
+    of `pointer()` just above ("Only pointer_x() calls it yet")
+    is read too: it is still so (round 67's note called it stale,
+    which was wrong), and it changes only if "yet" misleads.
+    No code changes and no test.
+  - Tests: none new; the full suite still passes (1746).
+  - Done when: the words are true; the file's code is the same
+    (the main agent's checksum of the file without its
+    docstrings, taken before: a7f320d90a73b3d1).
+  - Done: the one sentence now reads "The app hands it to the
+    loop, which calls it once on each tick of a cat that chases,
+    and it has not run on a Windows PC." `pointer()`'s words
+    were left: `pointer_x()` is still its only caller. Checked
+    by the main agent: the diff is that sentence alone, the
+    file's code has the checksum taken before
+    (a7f320d90a73b3d1), the suite run (1746). The agent found no
+    other words behind the code in the heads of `window.py`,
+    `app.py` and `dot.py`.
+
+Round 68 ended 2026-12-01 with FU-plan and LZPw done (1746 tests,
+no code changed). The furniture's plan stands: 15 picks decided,
+one put off, phases A to D in order. 159 boxes ticked, 8 open.
+The agent `platform` was started in this chat in this round.
+
+Not done yet (in order; each FU and FUP item is written out to be
+done cold right before it goes out):
+- **FU1.** The bed drawn (`logic`; `sprites.py`,
+  `test_sprites.py`; needs nothing). Two things, to be cut when
+  it goes out: FU1a the palette `FURNITURE` and the grid `BED`,
+  FU1b the table `PIECES`.
+- **FUP1.** `PieceWindow(root)` as made, hidden (`platform`; new
+  `deskcat/windows/piece.py`, new `tests/test_windows_piece.py`;
+  needs nothing). To be looked at for its size first; the dot's
+  `__init__` and its test of the order of calls are the model.
+- **FU2.** `Piece(name, bounds)` (`logic`; new
+  `deskcat/furniture.py`, new `tests/test_furniture.py`; needs
+  nothing). Names four things; to be cut.
+- **LZAt.** Tests only, `logic`: every leg of the pounce's five
+  frames is closed, as
+  `test_every_leg_of_the_run_is_closed_by_its_outline_and_joins_the_belly`
+  holds for the run.
+- **LZD2b**, **LZD2c**, **LZD3.** The main agent, docs only (see
+  round 67).
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a moved cat shows a tick for the old place (W3k
+  line 41).
+
+### Round 69 (2026-12-01, chat `fun-shi-v2-lab`): FU1a, FUP1
+
+Asked by the owner: "FU1 for Logic and FUP1 for Platform". One
+item each, side by side: they share no file. Both were looked at
+for their size first.
+- FU1 names two things and is cut: FU1a (sent in this round) the
+  palette and the bed drawn; FU1b (not sent) the table `PIECES`.
+- FUP1 goes out whole: one `__init__` and a new test file, the
+  size LZP2a had.
+
+Decided before they went out (the main agent):
+- The bed on the cat's 32x32 grid, held against the sleep frames:
+  a sleeping cat fills columns 1 to 28 and rows 18 to 31, down to
+  the bottom row. With the cat's window in front (pick 9), a bed
+  on the same grid shows only where the cat is clear. So the bed
+  is as wide as the grid, low at the front, and has a back rim
+  that rises above the sleeping cat's back and ears. The grid
+  stays 32x32 (pick 3): one size for every window is worth more
+  than a wider bed. Whether it reads as "in the bed" only the
+  eye can tell; a line for W3k when the cat sleeps in it.
+- The bed looks the same from both sides (it is its own mirror):
+  a piece has no way it faces.
+- No colour of the furniture is one of the cat's: the cat is to
+  stand out against it. None is (255, 0, 255), which the Windows
+  window takes as see-through and refuses.
+- A piece's window is as large as the cat's (`SIZE * SCALE`,
+  taken from `deskcat/windows/window.py` as the dot takes the
+  key colour), stays on top, and holds a `Label` as the cat's
+  window does, since a piece is a picture as the cat is (the
+  dot's `Canvas` is for a drawn circle). `PieceWindow(root)`
+  takes the root and nothing else.
+
+- [x] **FU1a. Furniture: the palette and the bed drawn** (done 2026-12-01, by agent `logic`; round 69; phase A; first part of FU1)
+  - Why: the first piece of furniture is the bed (the plan's
+    pick 1), and nothing of it is drawn. Furniture gets a palette
+    of its own with capital letters (pick 8), so that no test of
+    the cat's art moves.
+  - Files: `deskcat/sprites.py`, `tests/test_sprites.py`.
+  - Steps: `FURNITURE`, a palette as `ORANGE_TABBY` is one:
+    `CLEAR` clear, every other key one capital letter, three to
+    five solid colours (an outline and at least two fills),
+    alpha 0 or 255 only. `BED`, one grid of 32 rows of 32
+    characters, after the cat's art and before `Animation`: on
+    the bottom row, its top 12 rows clear, its own mirror, and
+    drawn so that it shows round a sleeping cat laid over it
+    (above the cat's back and at both edges of the grid). In no
+    table, used by nothing; `ANIMATIONS` is not touched.
+  - Tests (new, in `tests/test_sprites.py`; no existing test is
+    expected to move): the palette's shape; no letter shared
+    with `ORANGE_TABBY` but `CLEAR`; no solid colour shared with
+    the cat's, and none (255, 0, 255); the bed is 32 by 32 and
+    every character is in `FURNITURE`; `to_rgba(BED, FURNITURE)`
+    is 4096 bytes; bottom row touched, top 12 rows clear;
+    `mirror(BED) == BED`; under each of the four `SLEEP` frames
+    at least 40 pixels of the bed are not covered, some of them
+    above row 18 and some in column 0 and in column 31; the
+    table `ANIMATIONS` holds no frame with a capital letter.
+    Each new test is seen to fail once with its rule broken.
+  - Done when: the suite passes with the new tests; nothing but
+    the two files changed.
+  - Done: `FURNITURE` has four solid colours, a blue-grey bed
+    against the orange cat: `K` outline (38, 48, 82), `B` rim
+    (92, 122, 172), `S` the rim's shaded band (62, 88, 138),
+    `C` cushion (204, 218, 238). `BED` stands after `POUNCE`:
+    rows 12 to 31, as wide as the grid; a back rim (rows 12 to
+    17), a cushion (rows 19 to 24), a front rim (rows 25 to
+    31). Under the four sleep frames 257 to 281 of its pixels
+    show. 8 new test functions (11 cases); no existing test
+    moved; `FRAMES` and `ANIMATIONS` untouched. The agent broke
+    each rule once (17 breaks) and saw its test fail. Checked
+    by the main agent: the diff read; one break of its own (a
+    lopsided row fails the mirror test); the suite (1770).
+  - For the owner's look (W3k, when the bed can be seen): the
+    bed is 20 rows high beside a cat of 28; whether its size,
+    its blue and its shape read as a bed, and whether the
+    sleep's "zzz" in the stripe colour shows on the rim.
+
+- [x] **FUP1. Windows: a piece's window is made** (done 2026-12-01, by agent `platform`; round 69; phase A; never run on Windows)
+  - Why: a piece of furniture is seen in a small window of its
+    own, as the laser dot is (the plan's picks 2, 9 and 14).
+    Nothing of that window exists.
+  - Files: new `deskcat/windows/piece.py`, new
+    `tests/test_windows_piece.py`.
+  - Steps: class `PieceWindow(root)`. `__init__` only, in this
+    order: `tkinter.Toplevel(root)`; `withdraw()` first of all;
+    `overrideredirect(True)`; `attributes("-topmost", True)`;
+    `attributes("-transparentcolor", KEY_COLOUR)`;
+    `configure(bg=KEY_COLOUR)`; `geometry("64x64")` (the side is
+    `SIZE * SCALE`, both taken from `deskcat.windows.window`);
+    a `tkinter.Label` in that window with `bg=KEY_COLOUR, bd=0,
+    highlightthickness=0, padx=0, pady=0`; `pack(fill="both",
+    expand=True)`. Nothing is bound, no picture, no place, no
+    timer, nothing shown; the root is asked nothing. The app
+    does not make one yet.
+  - Tests (new file, on the model of `tests/test_windows_dot.py`:
+    `loaded_window()` with `add_dot_fakes` for the fake
+    `Toplevel`): no other test sees the fake; the window hangs
+    on the very root handed in and no second Tk is made;
+    `withdraw` is the first thing asked; borderless, on top,
+    see-through in the cat's key colour; as large as the cat's
+    window; the label is in the piece's window, fills it, has no
+    border; the order of all the calls; nothing shown, bound or
+    timed, no main loop; the root asked nothing; the exact list
+    of Tk's names against the real tkinter. Each new test is
+    seen to fail once with its rule broken.
+  - Done when: the suite passes with the new tests; nothing but
+    the two new files changed.
+  - Done: `PieceWindow(root)` makes its window with the nine
+    calls in that order and keeps `_window` and `_label`. 11
+    new test functions (13 cases) in the new test file, with
+    `loaded_piece(**changed)` on the model of `loaded_dot()`;
+    the side is held to follow `SIZE * SCALE`. No existing
+    file changed. The agent broke each rule once (27 breaks)
+    and saw its test fail. Checked by the main agent: both
+    files read; one break of its own (no `-topmost` fails two
+    tests); the suite (1770).
+  - For the owner's look (W3k, when the app makes one): whether
+    a label with no picture, all key colour, is seen through.
+
+Round 69 ended 2026-12-01 with FU1a and FUP1 done (1770 tests).
+The bed is drawn and a piece's window can be made; nothing uses
+either. 161 boxes ticked, 8 open.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **FU1b.** The table `PIECES` in `sprites.py`: `"bed"` to its
+  grid, apart from `ANIMATIONS` (`logic`; `sprites.py`,
+  `test_sprites.py`; needs FU1a). To decide first: what the
+  table holds for a piece (the grid alone, or the grid with its
+  palette).
+- **FUP2.** `PieceWindow.show_frame(rgba)`: the picture into the
+  label, as the cat's window does it (`platform`; `piece.py`,
+  `test_windows_piece.py`; needs FUP1). To be looked at for its
+  size first: `_colour_rows` of `window.py` is used again, and
+  the Tk-names test gets `PhotoImage`, `put`, `zoom`.
+- **FU2.** `Piece(name, bounds)` (`logic`; new
+  `deskcat/furniture.py`, new `tests/test_furniture.py`). Names
+  four things; to be cut.
+- **FUP3**, **FUP4**, then the rest of phase A (see round 68).
+- **LZAt**, **LZD2b**, **LZD2c**, **LZD3** (see round 68).
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a moved cat shows a tick for the old place (W3k
+  line 41).
+
+### Round 70 (2026-12-01, chat `fun-shi-v2-lab`): FU1b
+
+Asked by the owner: "FU1B pieces table for logic and just do one,
+this one". One agent only in this round: `logic`; `platform` got
+nothing. Looked at for its size: one name and its tests; it goes
+out whole.
+
+Decided before it went out (the main agent): the table holds the
+grid alone, `PIECES = {"bed": BED}`. Every piece is drawn in the
+one palette `FURNITURE` (the plan's pick 8), so a palette beside
+each grid would say the same thing three times; the picture of a
+piece is `to_rgba(PIECES[name], FURNITURE)`. The keys are the
+plan's names (pick 6), and a piece stands in the table only once
+it is drawn, so the table grows piece by piece and the menu with
+it (pick 7). If the box's joined frames need more than one grid,
+that is decided when the box is reached.
+
+- [x] **FU1b. Furniture: the bed stands in the table of pieces** (done 2026-12-01, by agent `logic`; round 70; phase A; second part of FU1)
+  - Why: the loop and the menu are to learn which pieces there
+    are, and what each looks like, from one place, as the
+    animations are learnt from `ANIMATIONS`. The bed is drawn
+    (FU1a) and stands in no table.
+  - Files: `deskcat/sprites.py`, `tests/test_sprites.py`.
+  - Steps: `PIECES = {"bed": BED}` right after `BED`, apart from
+    `ANIMATIONS`, which is not touched. The words above
+    `FURNITURE` and `BED` that say nothing uses them are made
+    true. Nothing reads the table yet.
+  - Tests (new, in `tests/test_sprites.py`; no existing test is
+    expected to move): the table holds exactly "bed", and its
+    grid is `BED` itself; for every piece in the table: a name
+    of small letters only, 32 by 32, every character in
+    `FURNITURE`, `to_rgba` gives 4096 bytes, something on the
+    bottom row (it stands on the ground); no name of a piece is
+    the name of an animation. Each new test is seen to fail once
+    with its rule broken.
+  - Done when: the suite passes with the new tests; nothing but
+    the two files changed.
+  - Done: `PIECES = {"bed": BED}` stands right after `BED`, with
+    its words; the words above `FURNITURE` and `BED` name the
+    table. Three new test functions; no existing test moved; the
+    grid, the palette and `ANIMATIONS` are as they were. The
+    agent broke each rule once (ten breaks) and saw its test
+    fail. Checked by the main agent: the lines read; one break
+    of its own (a second piece called "walk" fails the table's
+    test and the names' test); the suite (1773).
+
+Round 70 ended 2026-12-01 with FU1b done (1773 tests). FU1 is
+whole: the bed is drawn and stands in the table of pieces.
+Nothing reads the table. 162 boxes ticked, 8 open.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **FUP2.** `PieceWindow.show_frame(rgba)`: the picture into the
+  label, as the cat's window does it (`platform`; `piece.py`,
+  `test_windows_piece.py`; needs FUP1). To be looked at for its
+  size first: `_colour_rows` of `window.py` is used again, and
+  the Tk-names test gets `PhotoImage`, `put`, `zoom`.
+- **FU2.** `Piece(name, bounds)` (`logic`; new
+  `deskcat/furniture.py`, new `tests/test_furniture.py`; needs
+  nothing). Names four things (`place(x)`, `put_away()`, `x`,
+  `standing`); to be cut, the first part being a piece that is
+  made put away and can be placed.
+- **FUP3**, **FUP4**, then the rest of phase A (see round 68).
+- **LZAt**, **LZD2b**, **LZD2c**, **LZD3** (see round 68).
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a moved cat shows a tick for the old place (W3k
+  line 41).
+
+### Round 71 (2026-12-01, chat `fun-shi-v2-lab`): FU2a
+
+Asked by the owner: "a few two-pieces in the logic for Logic 1 and
+... just do one agent again" (dictated; read as FU2, a piece in
+the logic, for `logic`, and one agent only). `platform` got
+nothing in this round.
+
+FU2 names four things and is cut:
+- FU2a (sent in this round): a piece is made put away and can be
+  placed (`name`, `standing`, `x`, `place(x)`).
+- FU2b (not sent): `put_away()`.
+- FU2c (not sent): a name that is no piece in `PIECES` is
+  refused.
+
+Decided before it went out (the main agent):
+- `Piece(name, x_range)` and not `Piece(name, bounds)`: a piece
+  stands on the ground only (the plan's pick 3), so the top of
+  the bounds is nothing to it. `x_range` is `(left, right)`,
+  what `World.x_range` gives: a piece is drawn on the cat's grid
+  and may stand where the cat may stand.
+- A piece that is put away has no place: `x` is None, and
+  `standing` is False. Placing it gives it one. Nothing is
+  remembered of where it stood before (a piece taken out again
+  stands beside the cat, pick 5, which is the loop's to say).
+- A place outside the range is the nearest edge, as a cat's is;
+  a place that is no finite number is refused and leaves the
+  piece as it was. The rule for a number is the world's, written
+  again in `furniture.py`: the world's is a private name.
+- No random number, no clock, no window: plain data.
+
+- [x] **FU2a. Furniture: a piece that is put away and can be placed** (done 2026-12-01, by agent `logic`; round 71; phase A; first part of FU2)
+  - Why: the logic is to know each piece as plain data (the
+    plan's pick 2): a name, a place on the ground, standing or
+    put away. Nothing of that exists.
+  - Files: new `deskcat/furniture.py`, new
+    `tests/test_furniture.py`.
+  - Steps: class `Piece(name, x_range)`. The name is kept as it
+    is given. `x_range` is `(left, right)`, two finite numbers
+    with left <= right, else ValueError. Read-only `name`,
+    `standing` (False when made), `x` (None when made).
+    `place(x)`: a finite number, else ValueError and nothing
+    changes; brought inside the range; the piece stands and `x`
+    is that place as a float. Placing a standing piece moves it.
+    Nothing calls any of it yet.
+  - Tests (new file; no existing test is expected to move): a
+    new piece is put away, with no place and its name; a placed
+    piece stands at the place, a float; a place outside the
+    range is the nearest edge, on both sides; a range one point
+    wide is fine; placing again moves it; a place that is no
+    finite number (nan, both infinities, a text, None, True) is
+    refused and the piece is as it was, put away or standing; a
+    range that makes no sense is refused (left above right, a
+    nan, one number, three, a text); `name`, `standing` and `x`
+    cannot be set from outside. Each new test is seen to fail
+    once with its rule broken.
+  - Done when: the suite passes with the new tests; nothing but
+    the two new files changed.
+  - Done: `Piece(name, x_range)` in the new
+    `deskcat/furniture.py`, with read-only `name`, `standing`
+    and `x`, and `place(x)`. 8 new test functions (48 cases) in
+    the new `tests/test_furniture.py`. No existing file changed.
+    The agent broke each rule once (18 breaks) and saw its test
+    fail. Checked by the main agent: the file read; one break of
+    its own (the right edge one point too far fails five cases);
+    the suite (1821).
+  - Decided by the agent, and taken: `standing` is not kept but
+    worked out from `x` ("x is not None"), so the two cannot
+    disagree; `x_range` may be anything that unpacks to two, and
+    is kept as floats; a whole number too large for a float is
+    refused as a place.
+
+Round 71 ended 2026-12-01 with FU2a done (1821 tests). The logic
+has a piece that can be placed; nothing uses it. 163 boxes
+ticked, 8 open.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **FU2b.** `Piece.put_away()`: the piece has no place again
+  (`logic`; `furniture.py`, `test_furniture.py`; needs FU2a).
+- **FU2c.** A name that is no piece in `PIECES` is refused
+  (`logic`; the same two files; `furniture.py` then imports
+  `sprites`).
+- **FUP2.** `PieceWindow.show_frame(rgba)` (`platform`;
+  `piece.py`, `test_windows_piece.py`; needs FUP1). To be looked
+  at for its size first.
+- **FU3** (the loop takes pieces), **FUP3**, **FUP4**, then the
+  rest of phase A (see round 68).
+- **LZAt**, **LZD2b**, **LZD2c**, **LZD3** (see round 68).
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a moved cat shows a tick for the old place (W3k
+  line 41).
+
+### Round 72 (2026-12-01, chat `fun-shi-v2-lab`): FU2b
+
+Asked by the owner: "FU 2B for logic 1 and you can just do it
+yourself. Again just one agent" (dictated; read as FU2b for
+`logic`, one agent only, the brief and the checks left to the
+main agent). `platform` got nothing in this round. Looked at for
+its size: one method and its tests; it goes out whole.
+
+Decided before it went out (the main agent): putting away takes
+the place with it (`x` is None again, so `standing` is False);
+a piece that is put away already is left as it is, without an
+error, as hiding a hidden window is; nothing is remembered, so
+a piece placed afterwards stands where it is placed.
+
+- [x] **FU2b. Furniture: a piece can be put away** (done 2026-12-01, by agent `logic`; round 72; phase A; second part of FU2)
+  - Why: the spec says of each piece "Each can be put away
+    again" (section 5). A piece can be placed (FU2a) and cannot
+    be taken back.
+  - Files: `deskcat/furniture.py`, `tests/test_furniture.py`.
+  - Steps: `Piece.put_away()`: the piece has no place again and
+    does not stand; one that is put away already stays so, with
+    no error; gives nothing back. The words of the class say it.
+    Nothing calls it yet.
+  - Tests (new, in `tests/test_furniture.py`; no existing test
+    is expected to move): a standing piece that is put away has
+    no place and does not stand, and keeps its name; putting
+    away twice, or a piece that never stood, changes nothing and
+    raises nothing; it gives nothing back; a piece placed after
+    it stands at the new place, with nothing of the old one; the
+    range is kept through it (a place outside is still the
+    nearest edge). Each new test is seen to fail once with its
+    rule broken.
+  - Done when: the suite passes with the new tests; nothing but
+    the two files changed.
+  - Done: `put_away()` takes the place (`x` is None) and gives
+    nothing back; the class's words name it. 5 new test
+    functions (8 cases); no existing test moved. The agent broke
+    each rule once (8 breaks). One break got through at first (a
+    second call that stands the piece again: the test looked
+    only after two calls); the test now looks after each of
+    three calls, and the break fails it. Checked by the main
+    agent: the method read; one break of its own (a
+    `put_away()` that does nothing fails two tests); the suite
+    (1829).
+
+Round 72 ended 2026-12-01 with FU2b done (1829 tests). A piece
+can be placed and put away; nothing uses it. 164 boxes ticked, 8
+open.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **FU2c.** A name that is no piece in `PIECES` is refused
+  (`logic`; `furniture.py`, `test_furniture.py`; `furniture.py`
+  then imports `sprites`). To try first: the tests of FU2a and
+  FU2b make pieces by name, and any name not in the table would
+  move.
+- **FUP2.** `PieceWindow.show_frame(rgba)` (`platform`;
+  `piece.py`, `test_windows_piece.py`; needs FUP1). To be looked
+  at for its size first.
+- **FU3** (the loop takes pieces), **FUP3**, **FUP4**, then the
+  rest of phase A (see round 68).
+- **LZAt**, **LZD2b**, **LZD2c**, **LZD3** (see round 68).
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a moved cat shows a tick for the old place (W3k
+  line 41).

@@ -3183,3 +3183,286 @@ Append only. Newest entry at the bottom.
   fresh checkout needs its `.venv` made and `chmod +x
   run_cat.command` before the suite is green.
 
+
+## 2026-12-01: chat `fun-shi-v2-lab` set up
+
+- A new checkout at commit 9899f70, which holds rounds 61 to 66
+  (committed by the owner's sync). The owner asked for
+  `../PREFERENCES.md` to be read and followed in this chat and
+  the whole environment set up from it. All 11 sections (134
+  lines) were read and are followed from this turn. The file was
+  not changed: no rule is new.
+- Made, inside `cat_companion/` only: `.venv` (Python 3.15.2,
+  pytest 9.2.0 from `requirements-dev.txt`, pip with
+  `--no-cache-dir` and `PIP_CONFIG_FILE=/dev/null`), and
+  `.venv/tmp` as `TMPDIR`. Both are ignored by Git.
+- `chmod +x run_cat.command` was done before the first run (the
+  checkout brings it without its "can be run" mark, and
+  `test_launcher_can_be_double_clicked` fails without it). Git
+  shows that file as changed, the mark only; no line of it or of
+  any source file was edited. The suite: 1746 passed.
+- Where things stand: 155 boxes ticked, 8 open (all eight wait
+  for the owner's look: W3, W3i, W3j, W3k on a Windows PC; 11,
+  11d, 14, 14d parked for macOS).
+- The two agents are not started in this chat yet. Next, not
+  started: LZD2 (the laser dot's lines for W3k) and LZD3 (the
+  spec's section 5), both the main agent's and docs only; then
+  the furniture's plan, which begins with a reading-only report
+  by `logic`. `platform` has no item cut yet: one is to be cut
+  for it from the furniture's plan or from the known points
+  (the dot's timer error that goes into Tk).
+
+## 2026-12-01: round 67 (LZD2a, FU0)
+
+- Asked by the owner: "LZD 2 and the furniture plan for Logic".
+  Both were looked at for their size first and cut; the first
+  part of each was done. `platform` got nothing in this round.
+- LZD2 (the main agent, docs only) is 18 notes; cut in three
+  (LZD2a, LZD2b, LZD2c). LZD2a done: W3k has lines 42 to 45, for
+  the dot by itself, from LZP1, LZP2a, LZP2b and LZP2c (the
+  disc's shape, rim, size and red; typing, in front or behind,
+  taskbar and Alt-Tab; the screen's top-left corner and a click
+  at the tip; a second screen and a scaled display). Each was
+  held against the code first. One note left out with its reason
+  (it goes into LZD2b's line).
+- The furniture's plan is cut as the laser dot's was: FU0, a
+  reading-only report by `logic`, then FU-plan (the main agent).
+  FU0 done: the agent `logic` was started in this chat (once, in
+  the foreground, so nothing ran after the turn) and its report
+  is written down in the checklist's round 67 as it came: what
+  there is, what is missing, 16 proposed picks, the smallest
+  slice that can be seen (a bed from the menu), and items FU1 to
+  FU15 and FUP1 to FUP10 in four phases. It changed no file.
+- No code changed. 1746 passed.
+- Seen on the way and listed, not changed: the words of
+  `pointer()` and `pointer_x()` in `deskcat/windows/window.py`
+  are behind the code (LZPw).
+- Docs: the checklist (W3k and round 67), the walkthrough's
+  section 88.
+- Nothing is committed (the last commit is 9899f70). Changed
+  since then: the three docs and `run_cat.command` (its "can be
+  run" mark only). No new file, no scratch file.
+- Next, not started: FU-plan (the main agent; no FU item goes
+  out before it); ready now are LZPw for `platform` (words) and
+  LZAt for `logic` (a test that the pounce's legs are closed);
+  then LZD2b, LZD2c, LZD3.
+
+## 2026-12-01: round 68 (FU-plan, LZPw)
+
+- Asked by the owner: "lodge furniture's plan pics with LZPW for
+  platform" (dictated; read as the furniture plan's picks, by
+  the main agent, and LZPw to `platform`). `logic` got nothing
+  in this round.
+- FU-plan (the main agent, docs only): the 16 picks of FU0 were
+  held against the code and decided. 13 taken as proposed; two
+  changed (4: `State.furniture` is a dict, empty by default, not
+  None; 14: one window for each piece in the table, so one for
+  the bed); one put off (16: the post's seconds and the box's
+  weight, until they are reached). The phases stand as reported:
+  A a bed that is seen, B it stays, C drag, D the cat sleeps in
+  it; then the post and the box. Items are written to be done
+  cold right before each goes out. All of it is in the
+  checklist's round 68.
+- LZPw (`platform`, words only): the agent `platform` was
+  started in this chat (once, in the foreground). One sentence
+  of `pointer_x()`'s docstring in `deskcat/windows/window.py`
+  now says that the app hands it to the loop. The words of
+  `pointer()` were true and stay; round 67's note that called
+  them stale was wrong, and the item says so. Checked: the diff
+  is that sentence alone; the file's code has the checksum taken
+  before (a7f320d90a73b3d1).
+- No code changed. 1746 passed.
+- Docs: the checklist (round 68), the walkthrough's section 89.
+- Nothing is committed (the last commit is 9899f70). Changed
+  since then: the three docs, `run_cat.command` (its "can be
+  run" mark only), `deskcat/windows/window.py` (words). No new
+  file, no scratch file.
+- Next, not started: FU1 (the bed drawn) for `logic`, FUP1 (the
+  piece's window, made hidden) for `platform`, both to be cut or
+  sized as they go out; then FU2, LZAt; LZD2b, LZD2c and LZD3
+  for the main agent.
+
+## 2026-12-01: round 69 (FU1a, FUP1)
+
+- Asked by the owner: "FU1 for Logic and FUP1 for Platform". One
+  item each, side by side (no file shared). FU1 was cut first
+  (FU1a the palette and the bed drawn, FU1b the table); FUP1
+  went out whole.
+- Decided before they went out, and written above the items: a
+  sleeping cat fills columns 1 to 28 and rows 18 to 31 of the
+  grid, so a bed on the same grid, behind the cat's window,
+  shows only above the cat and at the two ends; the bed is as
+  wide as the grid with a back rim above row 18. The bed is its
+  own mirror. No furniture colour is one of the cat's or the
+  see-through one. A piece's window is as large as the cat's
+  and holds a label.
+- FU1a (`logic`): `FURNITURE` (four solid colours under capital
+  letters: a blue-grey bed) and `BED` (rows 12 to 31) in
+  `deskcat/sprites.py`; 8 new test functions in
+  `tests/test_sprites.py`. No existing test moved.
+- FUP1 (`platform`): new `deskcat/windows/piece.py`,
+  `PieceWindow(root)`, made hidden, on top, see-through, 64 by
+  64, with a label; new `tests/test_windows_piece.py` with 11
+  test functions. No existing file changed.
+- Checked by the main agent: both diffs read; the agents'
+  breaks (17 and 27) reported test by test; one break of its own
+  in each file, seen to fail and put back. 1770 passed (1746
+  before: 11 and 13 new cases).
+- Docs: the checklist (round 69), the walkthrough's file map and
+  section 90.
+- Nothing is committed (the last commit is 9899f70). Changed
+  since then: the three docs, `run_cat.command` (its "can be
+  run" mark only), `deskcat/windows/window.py` (words),
+  `deskcat/sprites.py`, `tests/test_sprites.py`; new:
+  `deskcat/windows/piece.py`, `tests/test_windows_piece.py`. No
+  scratch file.
+- Next, not sent: FU1b (the table `PIECES`) for `logic`, FUP2
+  (the piece's picture) for `platform`.
+
+## 2026-12-01: round 70 (FU1b)
+
+- Asked by the owner: "FU1B pieces table for logic and just do
+  one, this one". One agent only in this round: `logic`;
+  `platform` got nothing.
+- Decided before it went out: the table holds the grid alone,
+  `PIECES = {"bed": BED}`; every piece is drawn in `FURNITURE`,
+  so a piece's picture is `to_rgba(PIECES[name], FURNITURE)`.
+- FU1b (`logic`): the table stands right after `BED` in
+  `deskcat/sprites.py`; three new test functions in
+  `tests/test_sprites.py`, one of them over every piece in the
+  table, so a later piece is held without a new test. No
+  existing test moved. FU1 is whole.
+- Checked by the main agent: the lines read; the agent's ten
+  breaks reported; one break of its own, seen to fail and put
+  back. 1773 passed (1770 before).
+- Docs: the checklist (round 70), the walkthrough's file map and
+  section 91.
+- Nothing is committed (the last commit is 9899f70). Changed
+  since then: the three docs, `run_cat.command` (its "can be
+  run" mark only), `deskcat/windows/window.py` (words),
+  `deskcat/sprites.py`, `tests/test_sprites.py`; new:
+  `deskcat/windows/piece.py`, `tests/test_windows_piece.py`. No
+  scratch file.
+- Next, not sent: FUP2 (the piece's picture) for `platform`, FU2
+  (a piece in the logic; to be cut) for `logic`.
+
+## 2026-12-01: round 71 (FU2a)
+
+- Asked by the owner: "a few two-pieces in the logic for Logic 1
+  and ... just do one agent again" (dictated; read as FU2 for
+  `logic`, one agent only). `platform` got nothing.
+- FU2 was cut in three first: FU2a a piece made put away that
+  can be placed (sent), FU2b `put_away()`, FU2c a name that is
+  no piece is refused.
+- Decided before it went out: `Piece(name, x_range)`, the range
+  being `(left, right)` as `World.x_range` gives it, since a
+  piece stands on the ground only; a piece that is put away has
+  no place (`x` is None); a place outside the range is the
+  nearest edge; one that is no finite number is refused.
+- FU2a (`logic`): new `deskcat/furniture.py` with `Piece`
+  (`name`, `standing`, `x`, `place(x)`); new
+  `tests/test_furniture.py` with 8 test functions (48 cases).
+  No existing file changed. The agent's own picks, taken:
+  `standing` is worked out from `x`; the range is kept as
+  floats.
+- Checked by the main agent: the file read; the agent's 18
+  breaks reported; one break of its own, seen to fail and put
+  back. 1821 passed (1773 before).
+- Docs: the checklist (round 71), the walkthrough's file map and
+  section 92.
+- Nothing is committed (the last commit is 9899f70). Changed
+  since then: the three docs, `run_cat.command` (its "can be
+  run" mark only), `deskcat/windows/window.py` (words),
+  `deskcat/sprites.py`, `tests/test_sprites.py`; new:
+  `deskcat/furniture.py`, `deskcat/windows/piece.py`,
+  `tests/test_furniture.py`, `tests/test_windows_piece.py`. No
+  scratch file.
+- Next, not sent: FU2b (`put_away()`) for `logic`, FUP2 (the
+  piece's picture) for `platform`.
+
+## 2026-12-01: round 72 (FU2b)
+
+- Asked by the owner: "FU 2B for logic 1 and you can just do it
+  yourself. Again just one agent" (dictated; read as FU2b for
+  `logic`, one agent only, the brief and the checks left to the
+  main agent; the reading was said to the owner before the item
+  went out). `platform` got nothing.
+- Decided before it went out: putting away takes the place with
+  it; a piece put away already is left as it is, with no error;
+  nothing is remembered.
+- FU2b (`logic`): `Piece.put_away()` in `deskcat/furniture.py`;
+  5 new test functions (8 cases) in `tests/test_furniture.py`.
+  No existing test moved. One of the agent's breaks got through
+  at first and the test was made to look after each call.
+- Checked by the main agent: the method read; the agent's 8
+  breaks reported; one break of its own, seen to fail and put
+  back. 1829 passed (1821 before).
+- Docs: the checklist (round 72), the walkthrough's file map and
+  section 93.
+- Nothing is committed (the last commit is 9899f70). Changed
+  since then: the three docs, `run_cat.command` (its "can be
+  run" mark only), `deskcat/windows/window.py` (words),
+  `deskcat/sprites.py`, `tests/test_sprites.py`; new:
+  `deskcat/furniture.py`, `deskcat/windows/piece.py`,
+  `tests/test_furniture.py`, `tests/test_windows_piece.py`. No
+  scratch file.
+- Next, not sent: FU2c (a name that is no piece is refused) for
+  `logic`, FUP2 (the piece's picture) for `platform`.
+
+## 2026-12-01: chat `fun-shi-v2-lab` wrapped up
+
+- Asked by the owner: to wrap up, and to fulfil any promise left
+  open. None is open: every reply named what is next, as
+  information, and nothing of it was promised or begun. Nothing
+  runs in the background: no routine was made in this chat, both
+  agents have finished, no command is left running.
+- The suite once more: 1829 passed.
+- The docs against the code: the walkthrough's file map names
+  the two new source files (`deskcat/furniture.py`,
+  `deskcat/windows/piece.py`) and says of `sprites.py` what it
+  holds now; the spec's lines on furniture still say what is
+  wanted and claim nothing built, which is so. Nothing was
+  behind.
+- What this chat did, rounds 67 to 72, on top of commit 9899f70:
+  the owner's list W3k has lines 42 to 45 for the laser dot by
+  itself (LZD2a); the furniture's facts were reported by `logic`
+  (FU0) and its plan decided (FU-plan: the bed first, 15 picks
+  made, one put off, four phases); one sentence of
+  `pointer_x()`'s words made true (LZPw); the furniture's
+  palette and the bed are drawn and the bed stands in the table
+  `PIECES` (FU1a, FU1b); a piece's window can be made on Windows
+  (FUP1); the logic has a piece that can be placed and put away
+  (FU2a, FU2b). Nothing of the furniture is joined yet: no menu
+  entry, the loop knows no piece, the app makes no window for
+  one. 164 boxes ticked, 8 open (all eight wait for the owner's
+  look: W3, W3i, W3j, W3k on a PC; 11, 11d, 14, 14d parked for
+  macOS).
+- Nothing is committed. Git shows 7 files changed and 4 new: the
+  three docs; `run_cat.command` (its "can be run" mark only,
+  from the setup); `deskcat/sprites.py`,
+  `deskcat/windows/window.py` (words), `tests/test_sprites.py`;
+  new: `deskcat/furniture.py`, `deskcat/windows/piece.py`,
+  `tests/test_furniture.py`, `tests/test_windows_piece.py`.
+  `../PREFERENCES.md` was not changed. No scratch files, no
+  `data/` folder.
+- For whoever goes on, in the checklist's order (round 72's
+  list): FU2c for `logic` (a name that is no piece in `PIECES`
+  is refused; a try first, since the tests of FU2a and FU2b make
+  pieces by name). FUP2 for `platform` (`PieceWindow.show_frame`,
+  to be looked at for its size first). Then FU3 (the loop takes
+  pieces), FUP3, FUP4 and the rest of phase A, each written to
+  be done cold right before it goes out, by the plan in round
+  68. The main agent's own, docs only: LZD2b, LZD2c, LZD3.
+  Small and ready: LZAt (a test that the pounce's legs are
+  closed). Known and not items yet: an error in a later step of
+  the dot's timer goes into Tk; a moved cat shows a tick for the
+  old place (W3k line 41). For the owner's look once a bed can
+  be seen: whether it reads as a bed, and whether an empty
+  key-colour label is seen through.
+- The two agents live only in this chat; another chat starts its
+  own two once. `../PREFERENCES.md` says two items for each agent
+  in a round; in every round of this chat the owner named one
+  each, and in the last three one agent only (`logic`), so
+  `platform` has had nothing since FUP1; that rule was not
+  changed. A fresh checkout needs its `.venv` made and `chmod +x
+  run_cat.command` before the suite is green.

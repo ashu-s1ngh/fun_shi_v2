@@ -258,7 +258,8 @@ def pointer_x(window):
     pointer() does not raise for: this is to run inside the tick.
 
     A function and not a method of the window, for the reason tk_root is
-    one. Nothing calls it yet, and it has not run on a Windows PC.
+    one. The app hands it to the loop, which calls it once on each tick
+    of a cat that chases, and it has not run on a Windows PC.
     """
     place = pointer(window)
     if place is None:

@@ -3,12 +3,15 @@ import pytest
 from deskcat.animation import Player
 from deskcat.sprites import (
     ANIMATIONS,
+    BED,
     CLEAR,
     DRAGGED,
     FALL,
+    FURNITURE,
     IDLE,
     LAND,
     ORANGE_TABBY,
+    PIECES,
     POUNCE,
     RUN,
     SIT,
@@ -286,3 +289,87 @@ def test_replacing_a_row_that_is_not_in_the_frame_is_refused():
     for number in (-1, 32, 99):
         with pytest.raises(ValueError):
             _with_rows(IDLE[0], {number: CLEAR * SIZE})
+
+
+# The furniture. Its grids are not in FRAMES above: that list is the cat's,
+# held to the coat's palette.
+SOLID = {char: colour for char, colour in FURNITURE.items() if char != CLEAR}
+
+
+def bed_left_showing(frame):
+    """The bed's pixels, as (column, row), that a cat's frame laid over it leaves to be seen."""
+    return [
+        (column, row)
+        for row in range(SIZE)
+        for column in range(SIZE)
+        if BED[row][column] != CLEAR and frame[row][column] == CLEAR
+    ]
+
+
+def test_the_furniture_palette_is_clear_plus_three_to_five_solid_colours_each_under_one_capital_letter():
+    assert FURNITURE[CLEAR] == (0, 0, 0, 0)
+    assert 3 <= len(SOLID) <= 5 and len(set(SOLID.values())) == len(SOLID)
+    for char, colour in FURNITURE.items():
+        assert char == CLEAR or (len(char) == 1 and "A" <= char <= "Z")
+        assert len(colour) == 4 and all(isinstance(part, int) and 0 <= part <= 255 for part in colour)
+        assert colour[3] == (0 if char == CLEAR else 255)
+
+
+def test_the_furniture_shares_no_letter_with_the_coat_but_the_clear_one():
+    assert set(FURNITURE) & set(ORANGE_TABBY) == {CLEAR}
+
+
+def test_no_furniture_colour_is_one_of_the_cats_and_none_is_the_windows_see_through_colour():
+    assert not set(SOLID.values()) & set(ORANGE_TABBY.values())
+    assert (255, 0, 255, 255) not in SOLID.values()
+
+
+def test_the_bed_is_32_by_32_in_the_furnitures_letters_and_makes_4096_bytes():
+    assert len(BED) == SIZE and {len(row) for row in BED} == {SIZE}
+    assert set("".join(BED)) <= set(FURNITURE)
+    assert len(to_rgba(BED, FURNITURE)) == 4096
+
+
+def test_the_bed_stands_on_the_bottom_row_and_its_top_twelve_rows_are_clear():
+    assert set(BED[-1]) != {CLEAR}
+    assert all(set(row) == {CLEAR} for row in BED[:12])
+
+
+def test_the_bed_is_the_same_from_both_sides():
+    assert mirror(BED) == BED
+
+
+@pytest.mark.parametrize("frame", SLEEP, ids=[f"sleep {number}" for number in range(len(SLEEP))])
+def test_under_a_sleeping_cat_the_bed_still_shows_above_its_back_and_at_both_ends(frame):
+    showing = bed_left_showing(frame)
+    assert len(SLEEP) == 4 and len(showing) >= 40
+    assert any(row < 18 for _, row in showing)
+    assert any(column == 0 for column, _ in showing)
+    assert any(column == SIZE - 1 for column, _ in showing)
+
+
+def test_no_frame_of_the_cat_holds_a_capital_letter():
+    for name, animation in ANIMATIONS.items():
+        for frame in animation.frames:
+            assert not any(char.isupper() for char in "".join(frame)), name
+
+
+def test_the_table_of_pieces_holds_the_bed_alone_and_its_grid_is_the_bed_itself():
+    assert list(PIECES) == ["bed"]
+    assert PIECES["bed"] is BED
+
+
+@pytest.mark.parametrize("name", PIECES)
+def test_every_piece_has_a_name_in_small_letters_and_a_32_by_32_grid_in_the_furnitures_letters_that_stands_on_the_bottom_row(
+    name,
+):
+    grid = PIECES[name]
+    assert name.isascii() and name.isalpha() and name.islower()
+    assert len(grid) == SIZE and {len(row) for row in grid} == {SIZE}
+    assert set("".join(grid)) <= set(FURNITURE)
+    assert len(to_rgba(grid, FURNITURE)) == 4096
+    assert set(grid[-1]) != {CLEAR}
+
+
+def test_no_piece_has_the_name_of_an_animation():
+    assert not set(PIECES) & set(ANIMATIONS)

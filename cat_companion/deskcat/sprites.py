@@ -1,4 +1,4 @@
-"""Cat art as text grids: one character per pixel, coloured by a palette."""
+"""Cat art, and the furniture's, as text grids: one character per pixel, coloured by a palette."""
 
 from typing import NamedTuple
 
@@ -438,6 +438,69 @@ POUNCE = (
         31: ".....kkkk.kkkk.....kkkk.kkkk....",
     }),
 )
+
+# The furniture's colours, apart from any coat's: every letter is a capital,
+# so no grid of the cat's can hold one by mistake, and no colour is one of
+# the cat's, so the cat stands out against what it lies in. Alpha is 0 or 255
+# only, as for the cat, and none is the window's see-through colour
+# (255, 0, 255). Every grid in PIECES below is drawn in it; nothing else
+# uses it yet.
+FURNITURE = {
+    CLEAR: (0, 0, 0, 0),
+    "K": (38, 48, 82, 255),  # outline
+    "B": (92, 122, 172, 255),  # rim
+    "S": (62, 88, 138, 255),  # the rim's shaded band
+    "C": (204, 218, 238, 255),  # cushion
+}
+
+# The bed, seen from the front: a back rim that stands higher than a sleeping
+# cat's back and ears, a cushion, and a low rim in front. It is as wide as
+# the grid and stands on the bottom row. The cat's window is to be in front
+# of the bed's, both the same grid at the same place, so the bed shows only
+# where the cat's frame is clear: the back rim above the cat and the two
+# ends beside it. It is the same from both sides, so it is never mirrored.
+# It stands in PIECES below, and nothing else uses it yet.
+BED = (
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "................................",
+    "....KKKKKKKKKKKKKKKKKKKKKKKK....",
+    "..KKBBBBBBBBBBBBBBBBBBBBBBBBKK..",
+    ".KBBBBBBBBBBBBBBBBBBBBBBBBBBBBK.",
+    "KBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBK",
+    "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+    "KBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBK",
+    "KBBKKKKKKKKKKKKKKKKKKKKKKKKKKBBK",
+    "KBBKCCCCCCCCCCCCCCCCCCCCCCCCKBBK",
+    "KBBKCCCCCCCCCCCCCCCCCCCCCCCCKBBK",
+    "KBBKCCCCCCCCCCCCCCCCCCCCCCCCKBBK",
+    "KBBKCCCCCCCCCCCCCCCCCCCCCCCCKBBK",
+    "KBBKCCCCCCCCCCCCCCCCCCCCCCCCKBBK",
+    "KBBKCCCCCCCCCCCCCCCCCCCCCCCCKBBK",
+    "KBBKKKKKKKKKKKKKKKKKKKKKKKKKKBBK",
+    "KBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBK",
+    "KSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSK",
+    "KBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBK",
+    "KBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBK",
+    ".KBBBBBBBBBBBBBBBBBBBBBBBBBBBBK.",
+    "..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..",
+)
+
+# The pieces of furniture there are, by name, each with its grid. All of them
+# are drawn in FURNITURE, so a piece's picture is
+# to_rgba(PIECES[name], FURNITURE). A piece stands here once it is drawn.
+# Apart from ANIMATIONS below, which is the cat's: a piece is one grid that
+# stands still. Nothing reads it yet.
+PIECES = {"bed": BED}
 
 
 class Animation(NamedTuple):
