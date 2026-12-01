@@ -9115,3 +9115,610 @@ before it goes out):
 - Not an item yet: an error in a later step of the dot's timer
   goes into Tk; a moved cat shows a tick for the old place (W3k
   line 41).
+
+### Round 73 (2026-12-01, chat `fun-shi-v2-base`): FU2c, FUP2a
+
+Asked by the owner: "FU 2C for logic and FUP 2 for platform".
+Both were looked at for their size first. FU2c is one check and
+its tests and goes out whole (tried on a copy: one existing test
+moves, the "post" half of
+`test_a_new_piece_is_put_away_with_no_place_and_keeps_the_name_it_was_given`).
+FUP2 names four things (the picture into the label; a frame of
+the wrong length; the same frame again; a bad colour) and is cut
+into FUP2a, FUP2b and FUP2c; only FUP2a goes out.
+
+Decided before they went out (the main agent):
+- FU2c: the name is looked at first, before the range. A name
+  that is not a text, or is no key of `PIECES` exactly as written
+  ("Bed", " bed" and "" are none), is refused with a ValueError
+  that says the name; nothing else is raised (a list as a name
+  is a ValueError too, not a TypeError). The table is asked when
+  the piece is made, so a piece drawn later needs no change
+  here. The moved test keeps its meaning by putting "post" into
+  the table for the length of the test.
+- FUP2a: `show_frame(rgba)` does what the cat's window does and
+  no more: `_colour_rows` of `window.py` is used, not written
+  again (one place knows what `put()` takes); a picture of `SIZE`
+  by `SIZE`, enlarged by `SCALE`, into the label, and kept on
+  the piece, since Tk drops a picture nobody holds. It shows
+  nothing: the window stays hidden.
+
+- [x] **FU2c. Furniture: a name that is no piece is refused** (done 2026-12-01, by agent `logic`; round 73; phase A; third and last part of FU2)
+  - Why: a piece is drawn by its name from the table `PIECES`
+    (FU1b). A piece with a name the table lacks could be placed
+    and saved and never drawn; it is to fail where it is made.
+  - Files: `deskcat/furniture.py`, `tests/test_furniture.py`.
+  - Steps: `furniture.py` imports `PIECES` from `deskcat.sprites`.
+    In `Piece.__init__`, before the range is looked at: a name
+    that is not a `str` or is not in `PIECES` raises
+    `ValueError` naming it. The words of the class say it.
+  - Tests: new, in `tests/test_furniture.py`: names refused
+    ("post", "box", "Bed", " bed", "", None, 3, a list); the
+    error says the name; the name is refused before a bad range
+    is; "bed" is still taken; a name put into the table for the
+    test is taken (`monkeypatch.setitem`). The one existing test
+    that moves is changed in its "post" half only, the same way.
+    Each new test is seen to fail once with its rule broken.
+  - Done when: the suite passes; nothing but the two files
+    changed.
+  - Done: the check stands first in `Piece.__init__`; the error
+    names the keys of the table and the bad name. 4 new test
+    functions (34 cases); the one moved test puts "post" into
+    the table. The agent broke the rule 8 ways. Checked by the
+    main agent: the diff read; one break of its own (the check
+    switched off fails 21 tests); one docstring line rewrapped
+    (words only); the suite (1868).
+
+- [x] **FUP2a. Windows: a piece's picture goes into its label** (done 2026-12-01, by agent `platform`; round 73; phase A; first part of FUP2; needs FUP1)
+  - Why: a piece's window is made with an empty label (FUP1);
+    the bed's picture has nowhere to go.
+  - Files: `deskcat/windows/piece.py`,
+    `tests/test_windows_piece.py`.
+  - Steps: `piece.py` imports `_colour_rows` from
+    `deskcat.windows.window` with the three names it takes
+    already. `PieceWindow.show_frame(rgba)`: the rows from
+    `_colour_rows(rgba, SIZE)`, a `tkinter.PhotoImage` of `SIZE`
+    by `SIZE`, `put(rows)`, `zoom(SCALE)`, the label's
+    `configure(image=...)`, the enlarged picture kept on the
+    piece. `__init__` gets no new call to Tk. The words of the
+    module and class say what is true now. Not in this item: a
+    frame of the wrong length, the same frame again (FUP2b,
+    FUP2c).
+  - Tests: new, in `tests/test_windows_piece.py`: the calls and
+    their order for the bed's frame
+    (`to_rgba(PIECES["bed"], FURNITURE)`); the label gets the
+    enlarged picture and the piece keeps that very one; a larger
+    `SCALE` is followed; a second frame takes the first one's
+    place; the window is not shown and the root is asked
+    nothing. The Tk-names test gets `PhotoImage`, `put`, `zoom`.
+    No other existing test is expected to move. Each new test is
+    seen to fail once with its rule broken.
+  - Done when: the suite passes; nothing but the two files
+    changed.
+  - Done: `show_frame(rgba)` as written above, and `_image` is
+    None until then. 5 new test functions; the Tk-names test got
+    the three names; no other test moved. The agent broke the
+    rule 14 ways. The fake tkinter writes down no `put`, no
+    `zoom` and not the picture handed to `configure`, so the
+    order is read from the two `PhotoImage` entries, the
+    `Label.configure` entry and the enlarged picture's rows.
+    Checked by the main agent: the diff read; one break of its
+    own (the picture not kept fails 4 tests); the suite (1868).
+
+- **FUP2b.** Windows: a piece's frame of the wrong length is refused (`platform`; not sent; second part of FUP2; needs FUP2a)
+  - As the cat's window: `SIZE * SIZE * 4` bytes or a
+    `ValueError`, and a bad colour is refused, both before
+    anything of the piece changes. Written out in full before it
+    goes out.
+
+- **FUP2c.** Windows: a piece's same frame again costs nothing (`platform`; not sent; third part of FUP2; needs FUP2b)
+  - As the cat's window: the frame shown is remembered, and the
+    same one again asks nothing of Tk. Written out in full before
+    it goes out.
+
+Round 73 ended 2026-12-01 with FU2c and FUP2a done (1868 tests).
+FU2 is whole: a piece has a name the table knows, can be placed
+and put away. A piece's window can take a picture; it is still
+hidden and nothing hands it one. 166 boxes ticked, 8 open.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **FU3** (the loop takes pieces; `logic`; to be looked at for
+  its size first).
+- **FUP2b** (`platform`; above), then **FUP2c**, **FUP3**,
+  **FUP4** and the rest of phase A (see round 68).
+- **LZAt**, **LZD2b**, **LZD2c**, **LZD3** (see round 68).
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a moved cat shows a tick for the old place (W3k
+  line 41).
+
+### Round 74 (2026-12-01, chat `fun-shi-v2-base`): FU3a, FUP2b
+
+Asked by the owner: "FU3 for logic and FUP2B for platform". FU3
+was looked at for its size: it names three things (the loop takes
+pieces; `can_furnish`; `standing(name)`) and is cut into FU3a
+(the first two, which are one thing as `pointer` and `can_chase`
+are) and FU3b (`standing(name)`); only FU3a goes out. FUP2b is
+one check and its tests; the bad colour, which is refused already
+by the order of the lines, is cut off as FUP2d (a test only).
+
+Decided before they went out (the main agent):
+- FU3a: `pieces` is the fifth thing a loop is handed, None by
+  default, as `pointer` is the fourth. It is anything with
+  `show(name, rgba, x)` and `hide(name)` (round 68, FU4); one
+  that lacks either, or has them and they cannot be called, is
+  refused where it is handed in, as a bad pointer is. The loop
+  asks nothing of it yet. A loop without pieces is the loop of
+  today.
+- FUP2b: as the cat's window, and before anything else: a frame
+  that is not `SIZE * SIZE * 4` bytes is a `ValueError` with
+  both numbers, and no picture is made, the label is not asked
+  and the picture kept stays.
+
+- [x] **FU3a. Furniture: the loop can be handed pieces** (done 2026-12-01, by agent `logic`; round 74; phase A; first part of FU3; needs FU2)
+  - Why: the loop is to place a bed and tell the screen (FU4);
+    it has nothing to tell yet. The menu is to ask whether there
+    is furniture at all (FU5), as it asks `can_chase`.
+  - Files: `deskcat/loop.py`, `tests/test_loop.py`.
+  - Steps: `Loop(window, path, rng, pointer=None, pieces=None)`;
+    kept as `_pieces`. Not None and without a `show` and a `hide`
+    that can be called: `ValueError`, in `__init__`. Read-only
+    `can_furnish`: whether pieces were handed in, also before
+    `start()` and after `quit()`. Nothing is asked of the pieces.
+    The words of the class say it.
+  - Tests: new, in `tests/test_loop.py`, with the tests of
+    `can_chase` and of the bad pointer as the model: `can_furnish`
+    with and without pieces, before the start, running and after
+    the quit, and it cannot be set; bad pieces refused (no
+    `show`, no `hide`, one that is no function, a number, a
+    text); pieces are asked nothing through a start, ticks and a
+    quit; a loop with pieces and one without do the same. No
+    existing test is expected to move. Each new test is seen to
+    fail once with its rule broken.
+  - Done when: the suite passes; nothing but the two files
+    changed.
+  - Done: as written above. 4 new test functions (19 cases); no
+    existing test moved. The agent broke the rule 19 ways.
+    Checked by the main agent: the diff read; one break of its
+    own (`can_furnish` true only while running fails 6 tests);
+    the suite (1897).
+
+- **FU3b.** Furniture: the loop says whether a piece stands,
+  `standing(name)` (`logic`; not sent; second part of FU3; needs
+  FU3a). Written out in full before it goes out.
+
+- [x] **FUP2b. Windows: a piece's frame of the wrong length is refused** (done 2026-12-01, by agent `platform`; round 74; phase A; second part of FUP2; needs FUP2a)
+  - Why: `show_frame` (FUP2a) takes any bytes; a frame of
+    another size would be drawn as a skewed or cut picture.
+  - Files: `deskcat/windows/piece.py`,
+    `tests/test_windows_piece.py`.
+  - Steps: first in `show_frame`: `len(rgba)` other than
+    `SIZE * SIZE * 4` raises `ValueError` with both numbers, as
+    `CatWindow.show_frame` does. The words of the method say it.
+  - Tests: new, in `tests/test_windows_piece.py`: frames too
+    short, too long and empty are refused; the error says both
+    numbers; nothing is asked of Tk by a refused frame; after a
+    good frame a refused one leaves the kept picture as it was.
+    No existing test is expected to move. Each new test is seen
+    to fail once with its rule broken.
+  - Done when: the suite passes; nothing but the two files
+    changed.
+  - Done: the check is the first thing in `show_frame`, in the
+    cat's words. 4 new test functions (10 cases); no existing
+    test moved. The agent broke the rule 11 ways. Checked by the
+    main agent: the method read; one break of its own (only a
+    shorter frame refused fails 4 tests); the suite (1897).
+
+- **FUP2d.** Windows: a piece's frame with a bad colour changes
+  nothing (`platform`; not sent; a test only, the lines do it
+  already; fourth part of FUP2).
+
+Round 74 ended 2026-12-01 with FU3a and FUP2b done (1897 tests).
+A loop can be handed pieces and says so; it asks nothing of them.
+A piece's window refuses a frame of the wrong length. 168 boxes
+ticked, 8 open.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **FU3b** (`logic`; `standing(name)`; above). When the menu asks
+  `can_furnish` (FU5), `FakeLoop` in `tests/test_windows_app.py`
+  and `NoLoop` in `tests/test_windows_startup.py` need it as a
+  plain False.
+- **FUP2c** (`platform`; the same frame again), then **FUP2d**,
+  **FUP3**, **FUP4** and the rest of phase A (see round 68).
+- **LZAt**, **LZD2b**, **LZD2c**, **LZD3** (see round 68).
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a moved cat shows a tick for the old place (W3k
+  line 41).
+
+### Round 75 (2026-12-01, chat `fun-shi-v2-base`): FU3b, FUP2c
+
+Asked by the owner: "FU3B for logic and FU P2C for platform".
+Both were looked at for their size and go out whole: FU3b is one
+question with the pieces it reads from; FUP2c is one rule.
+
+Decided before they went out (the main agent):
+- FU3b: an answer that is always False would be a method no
+  test can tell from the real one, so the item brings what the
+  answer is read from: at `start()` a loop that was handed pieces
+  makes one put-away `Piece` for each name in `PIECES`, over the
+  world's `x_range`, kept in `_furniture` (an empty dict until
+  then, and always for a loop without pieces). `standing(name)`
+  looks at the name first (a text that is a key of `PIECES`, or
+  a `ValueError` that says it, in every state), and is then
+  False before the start, after the quit and without pieces, and
+  the piece's own `standing` otherwise. Nothing can place a
+  piece yet (FU4), so the tests put a stand-in for `Piece` into
+  `deskcat.loop`. The screen's pieces are still asked nothing.
+- FUP2c: as the cat's window: the frame shown is kept as bytes
+  of its own (`_rgba`, None at first), and the same frame again
+  returns after the length is checked, before Tk is asked. It is
+  remembered last, so a frame that was refused is not.
+
+- [x] **FU3b. Furniture: the loop says whether a piece stands** (done 2026-12-01, by agent `logic`; round 75; phase A; second and last part of FU3; needs FU3a, FU2)
+  - Why: the menu's entry "Bed" is to be ticked while the bed
+    stands (FU5); it asks the loop, as it asks `chasing`.
+  - Files: `deskcat/loop.py`, `tests/test_loop.py`.
+  - Steps: `loop.py` imports `Piece` and `PIECES`. `__init__`:
+    `self._furniture = {}`. `start()`, for a loop with pieces,
+    after the world is made: `{name: Piece(name, world.x_range)}`
+    for each name of `PIECES`. `standing(name)` as decided
+    above. The words of the class say it.
+  - Tests: new, in `tests/test_loop.py`: "bed" does not stand
+    before the start, running, after the quit, with pieces and
+    without; names that are no piece are refused in each of
+    those states; with a stand-in for `Piece`: one is made for
+    each name of the table with the world's range, at the start
+    and not before, none for a loop without pieces, none again
+    by a second `start()`; `standing` gives what the stand-in
+    says while the loop runs and False after the quit; the
+    screen's pieces are asked nothing. No existing test is
+    expected to move. Each new test is seen to fail once with
+    its rule broken.
+  - Done when: the suite passes; nothing but the two files
+    changed.
+  - Done: as written above; `start()` names its world to read
+    the range. 6 new test functions (19 cases), one beyond the
+    item (a start that cannot read the screen makes no piece,
+    and the next one makes them once); no existing test moved.
+    The agent broke the rule 21 ways. Checked by the main agent:
+    the diff read; one break of its own (a wrong range fails 3
+    tests); the suite (1923).
+
+- [x] **FUP2c. Windows: a piece's same frame again costs nothing** (done 2026-12-01, by agent `platform`; round 75; phase A; third part of FUP2; needs FUP2b)
+  - Why: the loop will hand a piece its picture whenever it is
+    shown; the same picture made again is work and a flicker
+    for nothing.
+  - Files: `deskcat/windows/piece.py`,
+    `tests/test_windows_piece.py`.
+  - Steps: `__init__`: `self._rgba = None` (no new call to Tk).
+    `show_frame`: after the length check,
+    `if rgba == self._rgba: return`; last of all
+    `self._rgba = bytes(rgba)`. The words of the method say it.
+  - Tests: new, in `tests/test_windows_piece.py`: the same frame
+    twice asks Tk once and the kept picture is the very one; a
+    second frame and then the first again are each drawn; a
+    `bytearray` changed in place after it was shown is drawn
+    again; a frame of the wrong length between two same frames
+    changes nothing. No existing test is expected to move. Each
+    new test is seen to fail once with its rule broken.
+  - Done when: the suite passes; nothing but the two files
+    changed.
+  - Done: as written above. 5 new test functions (7 cases); no
+    existing test moved. The agent broke the rule 10 ways.
+    Checked by the main agent: the method read; one break of its
+    own (the frame kept without a copy fails 1 test); the suite
+    (1923).
+
+Round 75 ended 2026-12-01 with FU3b and FUP2c done (1923 tests).
+FU3 is whole: a loop with pieces makes its furniture at the
+start and says whether a piece stands; nothing can place one
+yet. A piece's window skips a frame it shows already. 170 boxes
+ticked, 8 open.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **FU4** (`logic`; `Loop.furnish(name, on)`: places beside the
+  cat or puts away, and tells the screen's pieces; names several
+  things, to be cut first).
+- **FUP2d** (`platform`; a test only: a bad colour changes
+  nothing and is not remembered), then **FUP3** (`move_to`),
+  **FUP4** and the rest of phase A (see round 68).
+- **LZAt**, **LZD2b**, **LZD2c**, **LZD3** (see round 68).
+- Not an item yet: an error in a later step of the dot's timer
+  goes into Tk; a moved cat shows a tick for the old place (W3k
+  line 41).
+
+### Round 76 (2026-12-01, chat `fun-shi-v2-base`): FU4a, FUP2d
+
+Asked by the owner: "FU4 for logic and FUP2D for platform". FU4
+was looked at for its size: it names four things and is cut into
+FU4a (where a new piece stands), FU4b (`Loop.furnish(name, True)`
+places it), FU4c (`furnish(name, False)` puts it away) and FU4d
+(the screen's pieces are told: `show`, `hide`). Only FU4a goes
+out. FUP2d is tests only and goes out whole.
+
+Decided before they went out (the main agent):
+- FU4a: "one cat's width" (pick 5 of round 68) needs a number,
+  and the logic has none: the cat's width is the window's
+  (`SIZE * SCALE`). It becomes a distance of the logic,
+  `furniture.BESIDE = 64.0`, as `CHASE_REACH` is one: the logic
+  stays free of the window layer, and a cat drawn at another
+  scale gets a bed a little nearer or further, nothing worse.
+  The rule is the piece's own, `Piece.place_beside(x)`, since
+  the piece knows its range and clamps: right of the cat when
+  that is inside the range (the edge itself counts as inside),
+  left of it otherwise, and what is still outside is the
+  nearest edge, as `place` has it.
+- FUP2d: no source line is expected to change: `_colour_rows`
+  stands before the picture is made and `_rgba` is set last. The
+  tests hold both.
+
+- [x] **FU4a. Furniture: a piece is placed beside the cat** (done 2026-12-01, by agent `logic`; round 76; phase A; first part of FU4; needs FU2)
+  - Why: a bed chosen in the menu comes out next to the cat
+    (round 68, pick 5), with no random number. Where that is, is
+    a rule of its own, apart from the loop.
+  - Files: `deskcat/furniture.py`, `tests/test_furniture.py`.
+  - Steps: `BESIDE = 64.0` with its reason in a comment.
+    `Piece.place_beside(x)`: `x` is the cat's; the piece is
+    placed at `x + BESIDE`, or at `x - BESIDE` when `x + BESIDE`
+    is right of the range; through `place`, so it is clamped and
+    a number that is not finite is refused with the piece left
+    as it was. Gives nothing back. Nothing calls it yet.
+  - Tests: new, in `tests/test_furniture.py`: right of the cat by
+    `BESIDE`; exactly at the right edge is still right; one past
+    it is left; a range too narrow for either gives the nearest
+    edge; a standing piece is moved; a bad number is refused and
+    the piece is as it was (put away, or standing where it
+    stood); nothing is given back; `BESIDE` is 64.0. No existing
+    test is expected to move. Each new test is seen to fail once
+    with its rule broken.
+  - Done when: the suite passes; nothing but the two files
+    changed.
+  - Done: as written above; the number is looked at before the
+    sum (True + 64.0 would be a fine number). 7 new test
+    functions (44 cases); no existing test moved. The agent
+    broke the rule 15 ways. Checked by the main agent: the lines
+    read; one break of its own (the edge counted as past fails
+    the edge's test); the suite (1977).
+
+- **FU4b.** `Loop.furnish(name, True)` places the piece beside
+  the cat (`logic`; not sent; needs FU4a, FU3b).
+- **FU4c.** `Loop.furnish(name, False)` puts it away (`logic`;
+  not sent; needs FU4b).
+- **FU4d.** The screen's pieces are told: `show(name, rgba, x)`
+  and `hide(name)` (`logic`; not sent; needs FU4c).
+
+- [x] **FUP2d. Windows: a piece's frame with a bad colour changes nothing** (done 2026-12-01, by agent `platform`; round 76; phase A; tests only; fourth and last part of FUP2)
+  - Why: a pixel that is half clear, or drawn in the key colour,
+    is refused by `_colour_rows` (it would be a hole or a wrong
+    colour). Nothing holds that a piece's window is as it was
+    after that.
+  - Files: `tests/test_windows_piece.py` only.
+  - Steps: none in the source. Should a test show a fault in
+    `piece.py`, it is reported and not mended.
+  - Tests: a frame of the right length with one half-clear pixel,
+    and one with a pixel in the key colour, are each a
+    `ValueError`; Tk is asked nothing; after a good frame the
+    kept picture is the very one it was; the bad frame is not
+    remembered (shown again it is refused again) and the good
+    one still is (shown again it costs nothing). Each new test
+    is seen to fail once with the source broken (the rows made
+    after the picture; the frame remembered first), the source
+    put back after.
+  - Done when: the suite passes; nothing but the one file
+    changed.
+  - Done: 5 new test functions (10 cases); no fault found, and
+    `piece.py` is as it was. The agent broke the source 4 ways.
+    Checked by the main agent: one break of its own (the frame
+    remembered first fails 4 tests); the suite (1977).
+
+Round 76 ended 2026-12-01 with FU4a and FUP2d done (1977 tests).
+A piece can be placed beside the cat (`place_beside`, `BESIDE`);
+the loop does not do it yet. FUP2 is whole: a piece's window
+takes a picture, refuses a bad one and skips the one it shows.
+172 boxes ticked, 8 open.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **FU4b** (`logic`; `Loop.furnish(name, True)` places the piece
+  beside the cat), then **FU4c**, **FU4d**, **FU5**.
+- **FUP3** (`platform`; `PieceWindow.move_to`; to be looked at
+  for its size first), then **FUP4** and the rest of phase A
+  (see round 68).
+- **LZAt**, **LZD2b**, **LZD2c**, **LZD3** (see round 68).
+- Not an item yet: a test on the Windows side that holds
+  `BESIDE` to `SIZE * SCALE`; an error in a later step of the
+  dot's timer goes into Tk; a moved cat shows a tick for the old
+  place (W3k line 41).
+
+### Round 77 (2026-12-01, chat `fun-shi-v2-base`): FU4b, FUP3
+
+Asked by the owner: "FU4B for logic and FUP3 for platform". Both
+were looked at for their size and go out whole: each is one
+method and its tests.
+
+Decided before they went out (the main agent):
+- FU4b: `Loop.furnish(name, on)`. The name is looked at first,
+  as `standing` does. A loop that is not running or has no
+  pieces does nothing. With `on` true a piece that is put away
+  is placed beside the cat (`place_beside(cat.x)`), wherever the
+  cat is and whatever it does (held, asleep, chasing: a piece
+  stands on the ground and the cat takes no notice yet); one
+  that stands already stays where it is. No random number is
+  drawn, the cat is not touched, the window and the screen's
+  pieces are asked nothing (FU4d), nothing is saved. `on` false
+  is FU4c: no test of this item says what it does.
+- FUP3: `PieceWindow.move_to(x)`, with no height: a piece
+  stands on the ground only (round 68, pick 3). The ground is
+  the bottom of the work area, read on each call as the cat's
+  window reads it (`_work_area` of `window.py`, borrowed as
+  `_colour_rows` is); a Windows that gives none is the same
+  `OSError`, and the window is not moved. The window stays
+  hidden.
+
+- [x] **FU4b. Furniture: the loop places a piece beside the cat** (done 2026-12-01, by agent `logic`; round 77; phase A; second part of FU4; needs FU4a, FU3b)
+  - Why: choosing "Bed" in the menu is to put a bed out (FU5);
+    the loop has the cat's place and the pieces, and nothing
+    joins them.
+  - Files: `deskcat/loop.py`, `tests/test_loop.py`.
+  - Steps: `Loop.furnish(name, on)` as decided above. The words
+    of the class say it.
+  - Tests: new, in `tests/test_loop.py`, with the real `Piece`:
+    after `furnish("bed", True)` the bed stands; (with a
+    stand-in for `Piece`, as FU3b's tests have one) it was
+    placed beside the cat's x of that moment; a second time
+    moves nothing; before the start, after the quit and without
+    pieces nothing happens and nothing is raised; a bad name is
+    refused in each state; the window, the screen's pieces and
+    the random numbers are as without it (two loops of one seed,
+    one furnished, have the same cat after the same ticks); the
+    save file is not written by it. No existing test is expected
+    to move. Each new test is seen to fail once with its rule
+    broken.
+  - Done when: the suite passes; nothing but the two files
+    changed.
+  - Done: as written above; the name's check is one helper,
+    `_piece(name)`, that `standing` uses too. Beyond the item: a
+    name the table got after the start has no piece, and
+    `furnish` does nothing for it (no `KeyError`); a test holds
+    it. 9 new test functions (25 cases); no existing test moved.
+    The agent broke the rule 25 ways. Checked by the main agent:
+    the lines read; one break of its own (a standing piece
+    placed again fails 1 test); the suite (2008).
+
+- [x] **FUP3. Windows: a piece's window is put at its place on the ground** (done 2026-12-01, by agent `platform`; round 77; phase A; needs FUP1)
+  - Why: a piece's window is made at no place; the loop will say
+    where the bed stands, as an x on the ground.
+  - Files: `deskcat/windows/piece.py`,
+    `tests/test_windows_piece.py`.
+  - Steps: `piece.py` imports `_work_area` from
+    `deskcat.windows.window`. `PieceWindow.move_to(x)`: the
+    window's `geometry(f"+{round(x)}+{round(work.bottom - side)}")`,
+    `side` being `SIZE * SCALE`. Nothing else is asked of Tk. The
+    words of the module and class say what is true now.
+  - Tests: new, in `tests/test_windows_piece.py`, with the cat's
+    `test_move_to_counts_height_up_from_the_taskbar` as the
+    model: the place for an x and a work area; x rounded; a
+    work area that changed between two calls is followed; a
+    larger scale lifts the window by its larger side; no work
+    area is an `OSError` and no `geometry` is asked; the window
+    is not shown and the root is asked nothing. The Tk-names
+    test changes only if `_work_area` makes it. Each new test is
+    seen to fail once with its rule broken.
+  - Done when: the suite passes; nothing but the two files
+    changed.
+  - Done: as written above; the side is kept as `_side`. 6 new
+    test functions; no existing test moved, the Tk-names test
+    included. The agent broke the rule 14 ways. Checked by the
+    main agent: the lines read; one break of its own (the foot
+    not lifted fails 5 tests); the suite (2008).
+
+Round 77 ended 2026-12-01 with FU4b and FUP3 done (2008 tests).
+The loop can stand a piece beside the cat; it cannot take it
+away and tells no screen. A piece's window can be put at its
+place; nothing shows it. 174 boxes ticked, 8 open.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **FU4c** (`logic`; `Loop.furnish(name, False)` puts the piece
+  away), then **FU4d**, **FU5**.
+- **FUP4** (`platform`; `PieceWindow.show` and `hide`; names two
+  things, to be looked at for its size first), then **FUP5**,
+  **FUP6** (see round 68).
+- **LZAt**, **LZD2b**, **LZD2c**, **LZD3** (see round 68).
+- Not an item yet: a test on the Windows side that holds
+  `BESIDE` to `SIZE * SCALE`; an error in a later step of the
+  dot's timer goes into Tk; a moved cat shows a tick for the old
+  place (W3k line 41).
+
+### Round 78 (2026-12-01, chat `fun-shi-v2-base`): FU4c, FUP4a
+
+Asked by the owner: "FU4C for logic and FUP4 for platform". FU4c
+is one branch and its tests and goes out whole. FUP4 names two
+things and is cut into FUP4a (`show`) and FUP4b (`hide`); only
+FUP4a goes out.
+
+Decided before they went out (the main agent):
+- FU4c: `furnish(name, False)` puts a standing piece away
+  (`put_away()`); one that is put away already is not asked
+  again, as a standing one is not placed again. Everything else
+  of `furnish` stays: the name first, nothing for a loop that
+  does not run or has no pieces, nothing else touched. Put out
+  again afterwards, the piece comes beside the cat where the cat
+  is then.
+- FUP4a: `PieceWindow.show()` as the dot's: the piece's own
+  window is asked `deiconify()` and nothing else; never the
+  root, which is the cat's window and may be hidden behind a
+  full-screen app; nothing is remembered, so showing a shown
+  one asks Tk again and changes nothing. The picture and the
+  place are as they were set.
+
+- [x] **FU4c. Furniture: the loop puts a piece away** (done 2026-12-01, by agent `logic`; round 78; phase A; third part of FU4; needs FU4b)
+  - Why: choosing "Bed" again in the menu is to take the bed
+    away (the spec, section 5: "Each can be put away again").
+    `furnish(name, False)` does nothing yet.
+  - Files: `deskcat/loop.py`, `tests/test_loop.py`.
+  - Steps: in `Loop.furnish`: `on` false and the piece standing:
+    `put_away()`. The words of the method say it.
+  - Tests: new, in `tests/test_loop.py`: a furnished bed taken
+    away does not stand; with the stand-in for `Piece`,
+    `put_away` is asked once, and not for a piece that does not
+    stand; put out again it is placed beside the cat's x of
+    then; before the start, after the quit and without pieces
+    nothing happens; a bad name is refused; the cat, the window,
+    the screen's pieces, the save file and the random numbers
+    are as without it. No existing test is expected to move.
+    Each new test is seen to fail once with its rule broken.
+  - Done when: the suite passes; nothing but the two files
+    changed.
+  - Done: as written above. 9 new test functions (25 cases), one
+    beyond the item (put away whatever the cat does, the cat not
+    touched); no existing test moved. The agent broke the rule
+    21 ways. Checked by the main agent: the lines read; one
+    break of its own (no putting away fails 10 tests); the suite
+    (2038).
+
+- [x] **FUP4a. Windows: a piece's window is shown** (done 2026-12-01, by agent `platform`; round 78; phase A; first part of FUP4; needs FUP1)
+  - Why: a piece's window is made hidden and nothing can bring
+    it on screen.
+  - Files: `deskcat/windows/piece.py`,
+    `tests/test_windows_piece.py`.
+  - Steps: `PieceWindow.show()`: `self._window.deiconify()`.
+    The words of the module and class say what is true now.
+  - Tests: new, in `tests/test_windows_piece.py`, with the dot's
+    tests of `show` as the model: `deiconify` is asked of the
+    piece's window and nothing else of Tk; the root is asked
+    nothing; a second `show` asks again and raises nothing; a
+    picture and a place set before are not asked again; it gives
+    nothing back. The Tk-names test gets `deiconify`. The
+    existing tests that say "does not show the window" stand.
+    Each new test is seen to fail once with its rule broken.
+  - Done when: the suite passes; nothing but the two files
+    changed.
+  - Done: as written above. 5 new test functions; the Tk-names
+    test got `deiconify`; no other test moved. The agent broke
+    the rule 12 ways. Checked by the main agent: the lines read;
+    one break of its own (the root shown instead fails 5 tests);
+    the suite (2038).
+
+- **FUP4b.** `PieceWindow.hide()` (`platform`; not sent; second
+  part of FUP4).
+
+Round 78 ended 2026-12-01 with FU4c and FUP4a done (2038 tests).
+The loop can stand a piece and take it away; it tells no screen
+yet. A piece's window can be shown; it cannot be hidden again.
+176 boxes ticked, 8 open.
+
+Not sent yet (in order; each is written out to be done cold right
+before it goes out):
+- **FU4d** (`logic`; the screen's pieces are told:
+  `show(name, rgba, x)` and `hide(name)`; to be looked at for
+  its size first), then **FU5**.
+- **FUP4b** (`platform`; `PieceWindow.hide()`), then **FUP5**,
+  **FUP6** (see round 68).
+- **LZAt**, **LZD2b**, **LZD2c**, **LZD3** (see round 68).
+- Not an item yet: a test on the Windows side that holds
+  `BESIDE` to `SIZE * SCALE`; an error in a later step of the
+  dot's timer goes into Tk; a moved cat shows a tick for the old
+  place (W3k line 41).

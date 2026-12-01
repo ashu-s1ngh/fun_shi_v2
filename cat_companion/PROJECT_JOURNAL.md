@@ -3466,3 +3466,185 @@ Append only. Newest entry at the bottom.
   `platform` has had nothing since FUP1; that rule was not
   changed. A fresh checkout needs its `.venv` made and `chmod +x
   run_cat.command` before the suite is green.
+
+## 2026-12-01: chat `fun-shi-v2-base` set up
+
+- A new checkout at commit 3cc2b69, which holds rounds 67 to 72
+  (committed by the owner's sync). The owner asked for
+  `../PREFERENCES.md` to be read and followed in this chat, the
+  whole environment set up from it, and how much of the project
+  is left. All 11 sections (134 lines) were read and are
+  followed from this turn. The file was not changed: no rule is
+  new.
+- Made, inside `cat_companion/` only: `.venv` (Python 3.15.2,
+  pytest 9.2.0 from `requirements-dev.txt`, pip with
+  `--no-cache-dir` and `PIP_CONFIG_FILE=/dev/null`), and
+  `.venv/tmp` as `TMPDIR`. Both are ignored by Git.
+- `chmod +x run_cat.command` was done before the first run (the
+  checkout brings it without its "can be run" mark, and
+  `test_launcher_can_be_double_clicked` fails without it). Git
+  shows that file as changed, the mark only; no line of it or of
+  any source file was edited. The suite: 1829 passed.
+- How much is left, as told to the owner. v1: 8 of 96 boxes
+  open, 8%, and all eight wait for the owner's look (W3, W3i,
+  W3j, W3k on a Windows PC; 11, 11d, 14, 14d parked for macOS).
+  Phase 2: of the 41 features in its list, 4 are whole in code
+  (personality, hiding on full screen and lock, start at login,
+  the laser dot, whose docs LZD2b, LZD2c and LZD3 are open) and
+  the furniture is begun and not joined (FU1a, FU1b, FU2a, FU2b
+  and FUP1 of about 25 items for the bed alone), so about 10%
+  done and about 90% left. All boxes together: 164 ticked, 8
+  open, which says too much, since most of phase 2 is not cut
+  into boxes yet.
+- Nothing runs in the background; no routine was made; the two
+  agents (`logic`, `platform`) are not started in this chat yet.
+  Next, not started: FU2c for `logic` (a name that is no piece
+  in `PIECES` is refused; a try first), FUP2 for `platform`
+  (`PieceWindow.show_frame`, to be looked at for its size
+  first); the main agent's own, docs only: LZD2b.
+
+## 2026-12-01: round 73 (FU2c, FUP2a)
+
+- Asked by the owner: "FU 2C for logic and FUP 2 for platform.
+  Also set up a scheduled automation for 1 hour from now to run
+  the tests". The two agents were started in this chat (once,
+  to be used again): `logic`, `platform`.
+- FU2c went out whole (a try on a copy first: one test moved).
+  FUP2 was cut in three (FUP2a the picture into the label, FUP2b
+  a wrong length refused, FUP2c the same frame again); only
+  FUP2a went out.
+- FU2c done (`logic`): `Piece` refuses a name that is no text or
+  no key of `PIECES`, before the range. FUP2a done (`platform`):
+  `PieceWindow.show_frame(rgba)`. No file was shared. Each was
+  read and broken once by the main agent. The suite: 1868
+  passed. 166 boxes ticked, 8 open.
+- The test run in an hour: read as one run, not one every hour.
+  Routine `da67f8ccb971fdff9199ac175cc05ab7`, once at 08:57,
+  gone after it; it changes no file and reports in one line.
+- Nothing is committed. Nothing else runs in the background.
+  Next, not started: FU3 for `logic` (size first), FUP2b for
+  `platform`.
+
+## 2026-12-01: round 74 (FU3a, FUP2b)
+
+- Asked by the owner: "FU3 for logic and FUP2B for platform".
+  FU3 was cut in two (FU3a the loop takes pieces and says so,
+  FU3b `standing(name)`); only FU3a went out. FUP2b went out
+  whole; the bad colour was cut off it as FUP2d (a test only).
+- FU3a done (`logic`): `Loop(..., pointer=None, pieces=None)`,
+  bad pieces refused, `can_furnish`. FUP2b done (`platform`):
+  `show_frame` refuses a frame that is not `SIZE * SIZE * 4`
+  bytes. The same two agents, by message; no file was shared.
+  Each was read and broken once by the main agent. The suite:
+  1897 passed. 168 boxes ticked, 8 open.
+- Nothing is committed. The one test run of 08:57 is still to
+  come (routine `da67f8ccb971fdff9199ac175cc05ab7`). Next, not
+  started: FU3b for `logic`, FUP2c for `platform`.
+
+## 2026-12-01: round 75 (FU3b, FUP2c)
+
+- Asked by the owner: "FU3B for logic and FU P2C for platform".
+  Both went out whole. FU3b brought what its answer is read
+  from (the loop's pieces, made at the start), since an answer
+  that is always False could not be tested.
+- FU3b done (`logic`): `Loop.standing(name)`, `_furniture`.
+  FUP2c done (`platform`): `show_frame` skips the frame it
+  shows already (`_rgba`). The same two agents, by message; no
+  file was shared. Each was read and broken once by the main
+  agent. The suite: 1923 passed. 170 boxes ticked, 8 open.
+- Nothing is committed. The one test run of 08:57 is still to
+  come. Next, not started: FU4 for `logic` (to be cut first),
+  FUP2d for `platform`.
+
+## 2026-12-01: round 76 (FU4a, FUP2d)
+
+- Asked by the owner: "FU4 for logic and FUP2D for platform".
+  FU4 was cut in four (FU4a where a new piece stands, FU4b the
+  loop places it, FU4c the loop puts it away, FU4d the screen's
+  pieces are told); only FU4a went out. Decided for it: "one
+  cat's width" is `furniture.BESIDE = 64.0`, a distance of the
+  logic, so the logic need not know the window's scale.
+- FU4a done (`logic`): `Piece.place_beside(x)`. FUP2d done
+  (`platform`): tests only, no fault found, `piece.py`
+  untouched. The same two agents, by message; no file was
+  shared. Each was broken once by the main agent. The suite:
+  1977 passed. 172 boxes ticked, 8 open.
+- Nothing is committed. The one test run of 08:57 is still to
+  come. Next, not started: FU4b for `logic`, FUP3 for `platform`
+  (size first).
+
+## 2026-12-01: round 77 (FU4b, FUP3)
+
+- Asked by the owner: "FU4B for logic and FUP3 for platform".
+  Both went out whole.
+- FU4b done (`logic`): `Loop.furnish(name, on)` stands a piece
+  beside the cat when `on` is true; `on` false does nothing yet
+  (FU4c). FUP3 done (`platform`): `PieceWindow.move_to(x)`, on
+  the bottom of the work area. The same two agents, by message;
+  no file was shared. Each was read and broken once by the main
+  agent. The suite: 2008 passed. 174 boxes ticked, 8 open.
+- Nothing is committed. The one test run of 08:57 is still to
+  come. Next, not started: FU4c for `logic`, FUP4 for `platform`
+  (size first).
+
+## 2026-12-01: round 78 (FU4c, FUP4a)
+
+- Asked by the owner: "FU4C for logic and FUP4 for platform".
+  FU4c went out whole. FUP4 was cut in two (FUP4a `show`, FUP4b
+  `hide`); only FUP4a went out. Before the round the owner asked
+  for one run of the suite: 2008 passed.
+- FU4c done (`logic`): `Loop.furnish(name, False)` puts a
+  standing piece away. FUP4a done (`platform`):
+  `PieceWindow.show()`. The same two agents, by message; no file
+  was shared. Each was read and broken once by the main agent.
+  The suite: 2038 passed. 176 boxes ticked, 8 open.
+- Nothing is committed. The one test run of 08:57 is still to
+  come. Next, not started: FU4d for `logic` (size first), FUP4b
+  for `platform`.
+
+## 2026-12-01: chat `fun-shi-v2-base` wrapped up
+
+- Asked by the owner: to wrap up, to do any promise still open,
+  to delete the automation, and to add to `../PREFERENCES.md`
+  that, no matter what happens, the project folder is never
+  left.
+- Promises: none was open. The "next" lists are information and
+  nothing of them was started.
+- The automation: the one test run set for 08:57 (routine
+  `da67f8ccb971fdff9199ac175cc05ab7`) was deleted before it
+  ran; this chat has no routine left, no background task and no
+  agent at work. The suite was run here instead: 2038 passed.
+- `../PREFERENCES.md`, section 4: the new line (never out of the
+  project folder, no exception; what cannot be done inside is
+  not done and the owner is told), and the date at the top.
+- Docs held against the code: one sentence was behind,
+  `furniture.py`'s "Nothing uses it yet" (the loop uses it since
+  FU3b); it now says what the loop does. Words only; the suite
+  again: 2038 passed.
+- What this chat did (rounds 73 to 78, on commit 3cc2b69): FU2c,
+  FU3a, FU3b, FU4a, FU4b, FU4c (`logic`); FUP2a to FUP2d, FUP3,
+  FUP4a (`platform`). A piece has a name the table knows; the
+  loop can be handed pieces, makes its furniture at the start,
+  says whether a piece stands, stands one beside the cat and
+  takes it away. A piece's window takes a picture, is put at its
+  place and is shown. Not joined yet: the loop tells no screen,
+  no menu entry, the app makes no piece window. 176 boxes
+  ticked, 8 open (all eight wait for the owner's look: W3, W3i,
+  W3j, W3k on a PC; 11, 11d, 14, 14d parked for macOS).
+- Nothing is committed. Git shows 11 files changed and none
+  new: `../PREFERENCES.md`; the three docs; `run_cat.command`
+  (its "can be run" mark only); `deskcat/furniture.py`,
+  `deskcat/loop.py`, `deskcat/windows/piece.py`;
+  `tests/test_furniture.py`, `tests/test_loop.py`,
+  `tests/test_windows_piece.py`. No scratch files.
+- For whoever goes on, in the checklist's order (round 78's
+  list): FU4d for `logic` (the screen's pieces are told; size
+  first), then FU5 (the menu's entry; `FakeLoop` and `NoLoop`
+  need `can_furnish` as a plain False then). FUP4b for
+  `platform` (`PieceWindow.hide()`), then FUP5, FUP6. The main
+  agent's own, docs only: LZD2b, LZD2c, LZD3. Small and ready:
+  LZAt. Not an item yet: a test on the Windows side that holds
+  `BESIDE` to `SIZE * SCALE`.
+- The two agents live only in this chat; another chat starts its
+  own two once. A fresh checkout needs its `.venv` made and
+  `chmod +x run_cat.command` before the suite is green.

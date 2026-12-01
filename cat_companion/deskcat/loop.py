@@ -12,8 +12,9 @@ from datetime import timedelta
 
 from deskcat import store
 from deskcat.cat import Cat
+from deskcat.furniture import Piece
 from deskcat.personality import Personality
-from deskcat.sprites import ORANGE_TABBY, to_rgba
+from deskcat.sprites import ORANGE_TABBY, PIECES, to_rgba
 from deskcat.world import World
 
 # Ticks a second. Every animation speed in sprites.py divides the first, and a
@@ -57,6 +58,14 @@ def _place(answer):
     return None
 
 
+def _piece(name):
+    """The name of a piece, as it is. One the table lacks is refused, and so
+    is what is no text: a list is no key and cannot even be asked for."""
+    if not isinstance(name, str) or name not in PIECES:
+        raise ValueError(f"name must be a piece, one of {sorted(PIECES)}, not {name!r}")
+    return name
+
+
 class Loop:
     """`window` is anything with show(), show_frame(rgba), move_to(x, y) and
     bounds() -> (left, right, top). A loop runs once: before start() and after
@@ -69,17 +78,30 @@ class Loop:
     the cat is chasing as the tick begins, and nowhere else. An answer that
     is no real number counts as None: the cat stands for that tick.
     chase(on) sends the cat after the dot and stops it, for a loop that has
-    one."""
+    one.
 
-    def __init__(self, window, path, rng, pointer=None):
+    `pieces` is for the furniture, and a loop made without one cannot
+    furnish. It is the screen's side of the pieces: anything with
+    show(name, rgba, x) and hide(name). It is kept, and nothing is asked of
+    it yet. A loop that has one makes its pieces at start(), one for each
+    name in sprites.PIECES and all of them put away, and standing(name)
+    says whether one stands. furnish(name, on) stands one beside the cat
+    and puts it away again, for a loop that has pieces."""
+
+    def __init__(self, window, path, rng, pointer=None, pieces=None):
         # Refused here, where it is handed in, and not on the first tick of a
         # chase.
         if pointer is not None and not callable(pointer):
             raise ValueError(f"pointer must be something to call or None, not {pointer!r}")
+        # The same for the pieces: not on the first bed that is placed.
+        if pieces is not None and not all(callable(getattr(pieces, word, None)) for word in ("show", "hide")):
+            raise ValueError(f"pieces must have show() and hide() or be None, not {pieces!r}")
         self._window = window
         self._path = path
         self._rng = rng
         self._pointer = pointer
+        self._pieces = pieces
+        self._furniture = {}
         self._cat = None
         self._running = False
         self._save_error = None
@@ -107,6 +129,12 @@ class Loop:
         """Whether the loop was handed a pointer. Also before start() and after
         quit(): the menu is made round a loop that has not started."""
         return self._pointer is not None
+
+    @property
+    def can_furnish(self):
+        """Whether the loop was handed pieces. Also before start() and after
+        quit(), as can_chase is."""
+        return self._pieces is not None
 
     @property
     def chasing(self):
@@ -139,8 +167,13 @@ class Loop:
             state.personality = _rolled(self._rng)
         # World clamps a position saved on a bigger screen. The cat is who the
         # file says it is, or who it was just rolled to be.
-        cat = Cat(World(self._window.bounds(), state.x, state.y), self._rng, state.energy, state.personality)
+        world = World(self._window.bounds(), state.x, state.y)
+        cat = Cat(world, self._rng, state.energy, state.personality)
         cat.catch_up(store.seconds_away(state, now))
+        # A piece may stand where the cat may. A loop without pieces has no
+        # screen to put one on, and makes none.
+        if self._pieces is not None:
+            self._furniture = {name: Piece(name, world.x_range) for name in PIECES}
         self._state = state
         self._cat = cat
         self._ticked = self._saved = now
@@ -199,6 +232,35 @@ class Loop:
             return
         self._screen_error = None
         self.refresh()
+
+    def standing(self, name):
+        """Whether the piece of that name stands; False before start(), after
+        quit() and for a loop without pieces. A name that is no piece is
+        refused, whatever the loop is doing: the menu asks before the start."""
+        name = _piece(name)
+        return bool(self._running and name in self._furniture and self._furniture[name].standing)
+
+    def furnish(self, name, on):
+        """Stand the piece of that name beside the cat when `on` is true:
+        where the cat is now, whatever it is doing. A piece that stands
+        already stays where it is. When `on` is not true the piece is put
+        away, and one that is put away already is left so: put out again, it
+        stands beside the cat as the cat is then. Before start(), after
+        quit() and for a loop without pieces nothing is done; a name that is
+        no piece is refused all the same, as standing() refuses it.
+
+        Only the piece is touched: not the cat, the window, the screen's
+        pieces or the save file, and no random number is drawn.
+        """
+        piece = self._furniture.get(_piece(name))
+        # No piece: a loop without pieces, one that has not started, or a
+        # name the table got after the start.
+        if not self._running or piece is None:
+            return
+        if on and not piece.standing:
+            piece.place_beside(self._cat.x)
+        elif not on and piece.standing:
+            piece.put_away()
 
     def chase(self, on):
         """Send the cat after the dot when `on` is true, stop it when not, and

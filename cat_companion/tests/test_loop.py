@@ -3,6 +3,7 @@ import random
 import sys
 from dataclasses import replace
 from datetime import date, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,7 +13,7 @@ from deskcat.cat import Cat
 from deskcat.loop import ASLEEP_RATE, AWAKE_RATE, LONGEST_TICK, SAVE_SECONDS, Loop
 from deskcat.needs import Energy
 from deskcat.personality import Personality
-from deskcat.sprites import ANIMATIONS, ORANGE_TABBY, to_rgba
+from deskcat.sprites import ANIMATIONS, BED, ORANGE_TABBY, PIECES, to_rgba
 from deskcat.store import State
 from deskcat.world import World
 
@@ -1058,3 +1059,503 @@ def test_a_bad_answer_through_all_of_the_minute_raises_nothing_and_the_cat_wins_
     assert (loop.chasing, loop.cat.x, pointer.asked) == (True, 300, 119)
     run(loop, now, 1, 5 * TICK)
     assert (loop.chasing, loop.cat.animation, loop.cat.x, pointer.asked) == (False, WIN, 300, 120)
+
+
+class FakePieces:
+    """The screen's side of the furniture. Writes down every call of show()
+    and hide(), and the name of anything else it is asked for."""
+
+    def __init__(self):
+        self.calls = []
+
+    def show(self, name, rgba, x):
+        self.calls.append(("show", name, rgba, x))
+
+    def hide(self, name):
+        self.calls.append(("hide", name))
+
+    def __getattr__(self, word):
+        self.calls.append(("asked for", word))
+        raise AttributeError(word)
+
+
+def nothing(*_):
+    return None
+
+
+@pytest.mark.parametrize(
+    ("pieces", "can"),
+    [({}, False), ({"pieces": None}, False), ({"pieces": FakePieces()}, True)]
+    + [({"pieces": SimpleNamespace(show=nothing, hide=nothing)}, True), ({"pointer": Pointer()}, False)],
+    ids=["none", "None", "pieces", "two functions", "a pointer only"],
+)
+def test_a_loop_can_furnish_when_it_was_handed_pieces_whether_it_runs_or_not(path, pieces, can):
+    window = FakeWindow()
+    loop = Loop(window, path, random.Random(0), **pieces)
+    assert loop.can_furnish is can and window.calls == []
+    loop.start(NOON)
+    assert loop.can_furnish is can
+    now = run(loop, NOON, 5)
+    assert loop.can_furnish is can
+    loop.quit(now)
+    assert loop.can_furnish is can
+    with pytest.raises(AttributeError):
+        loop.can_furnish = not can
+    assert loop.can_furnish is can
+    # The fifth thing by its place: after the pointer.
+    assert Loop(FakeWindow(), path, random.Random(0), None, FakePieces()).can_furnish is True
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [SimpleNamespace(hide=nothing), SimpleNamespace(show=nothing), SimpleNamespace(show="show", hide=nothing)]
+    + [SimpleNamespace(show=nothing, hide=3), SimpleNamespace(), 3, 0, "pieces", "", True, [FakePieces()], nothing],
+    ids=["no show", "no hide", "show is a text", "hide is a number", "neither", "3", "0", "a text", "no text"]
+    + ["True", "a list", "a function"],
+)
+def test_pieces_without_a_show_and_a_hide_to_call_are_refused_when_the_loop_is_made(path, wrong):
+    window, rng = FakeWindow(), random.Random(0)
+    before = rng.getstate()
+    with pytest.raises(ValueError, match=r"^pieces must have show\(\) and hide\(\) or be None") as refused:
+        Loop(window, path, rng, pieces=wrong)
+    assert str(refused.value).endswith(repr(wrong))
+    assert window.calls == [] and rng.getstate() == before and not path.exists()
+
+
+def test_the_pieces_are_asked_nothing_through_a_start_ticks_a_chase_a_new_name_and_a_quit(path):
+    store.save(path, RESTED_TAMA, NOON)
+    window, pieces = FakeWindow(), FakePieces()
+    loop = Loop(window, path, random.Random(0), Pointer(900.0), pieces)
+    for call in (lambda: loop.tick(NOON), loop.refresh, loop.screen_changed, lambda: loop.rename("Momo", NOON)):
+        call()
+    assert pieces.calls == []
+    loop.start(NOON)
+    now = run(loop, NOON, 1200)
+    loop.chase(True)
+    now = run(loop, now, 20)
+    loop.chase(False)
+    loop.refresh()
+    loop.screen_changed()
+    assert loop.rename("Momo", now) is True
+    loop.quit(now)
+    assert loop.can_furnish is True and pieces.calls == [] and len(window.calls) > 1200
+
+
+def test_a_loop_with_pieces_does_what_one_without_them_does(path, tmp_path):
+    loops = []
+    for name, pieces in (("plain.json", {}), ("pieces.json", {"pieces": FakePieces()})):
+        store.save(tmp_path / name, RESTED_TAMA, NOON)
+        window = FakeWindow()
+        loop = Loop(window, tmp_path / name, random.Random(0), Pointer(900.0), **pieces)
+        loop.start(NOON)
+        now = run(loop, NOON, 100)
+        loop.chase(True)
+        now = run(loop, now, 20)
+        seen = (facts(loop), loop.rate, loop.can_chase, loop.chasing, loop.name)
+        loop.quit(now)
+        loops.append((window.calls, seen, (tmp_path / name).read_bytes()))
+    assert loops[0] == loops[1] and loops[0][1][2:] == (True, True, "Tama")
+    assert len(loops[0][0]) > 100
+
+
+class StandIn:
+    """In Piece's place in the loop: writes down how each one was made, and
+    says it stands when the class is told so."""
+
+    made = []
+    stands = False
+    beside = []
+    away = []
+
+    def __init__(self, name, x_range):
+        self.name = name
+        self.made.append((name, x_range))
+
+    @property
+    def standing(self):
+        return self.stands
+
+    def place_beside(self, x):
+        """Writes down the name and the place, and this one stands from now on."""
+        self.beside.append((self.name, x))
+        self.stands = True
+
+    def put_away(self):
+        """Writes down the name, and this one does not stand from now on."""
+        self.away.append(self.name)
+        self.stands = False
+
+
+@pytest.fixture
+def stand_in(monkeypatch):
+    monkeypatch.setattr(StandIn, "made", [])
+    monkeypatch.setattr(StandIn, "stands", False)
+    monkeypatch.setattr(StandIn, "beside", [])
+    monkeypatch.setattr(StandIn, "away", [])
+    monkeypatch.setattr("deskcat.loop.Piece", StandIn)
+    return StandIn
+
+
+def furnished(path, pieces=True, screen=BOUNDS):
+    """A loop that has not started, its window and the screen's pieces it was
+    handed: None for a loop without."""
+    store.save(path, TAMA, NOON)
+    window, pieces = FakeWindow(screen), FakePieces() if pieces else None
+    return Loop(window, path, random.Random(0), pieces=pieces), window, pieces
+
+
+def life(loop):
+    """Takes the loop through all it can be, and says where it is."""
+    yield "before the start"
+    loop.start(NOON)
+    yield "started"
+    now = run(loop, NOON, 5)
+    yield "running"
+    loop.quit(now)
+    yield "after the quit"
+
+
+WITH_AND_WITHOUT = pytest.mark.parametrize("pieces", [True, False], ids=["with pieces", "without"])
+
+
+@WITH_AND_WITHOUT
+def test_the_bed_does_not_stand_before_the_start_running_or_after_the_quit(path, pieces):
+    loop, _, pieces = furnished(path, pieces)
+    for where in life(loop):
+        assert loop.standing("bed") is False, where
+    assert where == "after the quit" and (pieces is None or pieces.calls == [])
+
+
+@WITH_AND_WITHOUT
+@pytest.mark.parametrize("name", ["post", "Bed", "", None, 3, ["bed"]], ids=repr)
+def test_standing_refuses_a_name_that_is_no_piece_whatever_the_loop_is_doing_and_says_the_name(path, pieces, name):
+    loop, _, pieces = furnished(path, pieces)
+    for where in life(loop):
+        with pytest.raises(ValueError) as refused:
+            loop.standing(name)
+        assert f"not {name!r}" in str(refused.value), where
+    assert where == "after the quit" and (pieces is None or pieces.calls == [])
+
+
+@pytest.mark.parametrize(("screen", "x_range"), [(BOUNDS, (0, 1000)), ((100, 700, 300), (100, 700))])
+def test_a_piece_is_made_for_each_name_in_the_table_with_the_worlds_x_range_at_the_start_and_only_then(
+    path, stand_in, monkeypatch, screen, x_range
+):
+    monkeypatch.setitem(PIECES, "post", BED)
+    loop, _, pieces = furnished(path, screen=screen)
+    assert stand_in.made == [] and loop.standing("post") is False
+    loop.start(NOON)
+    made = [("bed", x_range), ("post", x_range)]
+    assert stand_in.made == made
+    now = run(loop, NOON, 5)
+    loop.start(now)
+    assert stand_in.made == made and loop.standing("post") is False
+    loop.quit(now)
+    loop.start(now)
+    assert stand_in.made == made and pieces.calls == []
+
+
+def test_a_loop_without_pieces_makes_no_piece_and_says_none_stands(path, stand_in):
+    stand_in.stands = True
+    loop, _, _ = furnished(path, pieces=False)
+    for where in life(loop):
+        assert loop.standing("bed") is False and stand_in.made == [], where
+    assert where == "after the quit"
+
+
+def test_a_start_that_cannot_read_the_screen_makes_no_piece_and_the_next_one_makes_them_once(path, stand_in):
+    loop, window, _ = furnished(path, screen=OSError("no screen"))
+    with pytest.raises(OSError, match="no screen"):
+        loop.start(NOON)
+    assert stand_in.made == []
+    window.screen = BOUNDS
+    loop.start(NOON)
+    assert stand_in.made == [("bed", (0, 1000))]
+
+
+def test_standing_is_read_from_the_piece_each_time_while_the_loop_runs_and_is_false_after_the_quit(path, stand_in):
+    loop, _, pieces = furnished(path)
+    stand_in.stands = True
+    assert loop.standing("bed") is False
+    loop.start(NOON)
+    assert loop.standing("bed") is True
+    now = run(loop, NOON, 5)
+    assert loop.standing("bed") is True
+    stand_in.stands = False
+    assert loop.standing("bed") is False
+    # A real yes or no, whatever the piece gives.
+    stand_in.stands = "yes"
+    assert loop.standing("bed") is True
+    loop.quit(now)
+    assert loop.standing("bed") is False and pieces.calls == []
+
+
+def test_a_bed_furnished_on_a_running_loop_with_pieces_stands_and_nothing_is_given_back(path):
+    loop, _, pieces = furnished(path)
+    loop.start(NOON)
+    assert loop.standing("bed") is False
+    assert loop.furnish("bed", True) is None
+    assert loop.standing("bed") is True
+    run(loop, NOON, 5)
+    assert loop.standing("bed") is True and pieces.calls == []
+
+
+def test_the_piece_is_placed_beside_the_cat_where_it_is_at_that_moment_once_and_not_again_while_it_stands(
+    path, stand_in
+):
+    store.save(path, TAMA, NOON)
+    loop = Loop(FakeWindow(), path, Rigged(WANDER, 0.9), pieces=FakePieces())
+    loop.start(NOON)
+    now = NOON
+    while loop.cat.x < 400:
+        now = run(loop, now, 1)
+        assert now < NOON + MINUTE, "never walked"
+    assert stand_in.beside == []
+    there = loop.cat.x
+    loop.furnish("bed", True)
+    assert stand_in.beside == [("bed", there)] and 400 <= there < 900
+    loop.furnish("bed", True)
+    run(loop, now, 20)
+    assert loop.cat.x > there
+    loop.furnish("bed", True)
+    assert stand_in.beside == [("bed", there)]
+
+
+def lifted(pet):
+    pet.pick_up()
+    pet.drag_to(700, 200)
+
+
+@pytest.mark.parametrize("what", [None, Cat.nap, Cat.chase, Cat.poke, lifted], ids=["idle", "nap", "chase", "poke", "held"])
+def test_the_piece_is_placed_whatever_the_cat_is_doing_and_the_cat_is_not_touched(path, stand_in, what):
+    store.save(path, RESTED_TAMA, NOON)
+    loop = Loop(FakeWindow(), path, random.Random(0), Pointer(900.0), FakePieces())
+    loop.start(NOON)
+    if what is not None:
+        what(loop.cat)
+    pet = loop.cat
+    before = (facts(loop), pet.asleep, pet.chasing, pet.held, pet.sitting, loop.rate)
+    loop.furnish("bed", True)
+    assert stand_in.beside == [("bed", 700 if what is lifted else 300)]
+    assert (facts(loop), pet.asleep, pet.chasing, pet.held, pet.sitting, loop.rate) == before and loop.cat is pet
+
+
+def test_furnishing_before_the_start_or_after_the_quit_does_nothing_and_raises_nothing(path, stand_in):
+    loop, window, pieces = furnished(path)
+    assert loop.furnish("bed", True) is None
+    assert (stand_in.beside, stand_in.made, window.calls, loop.cat) == ([], [], [], None)
+    loop.start(NOON)
+    now = run(loop, NOON, 5)
+    assert stand_in.beside == [] and loop.standing("bed") is False
+    loop.quit(now)
+    seen = list(window.calls)
+    assert loop.furnish("bed", True) is None
+    assert stand_in.beside == [] and window.calls == seen and pieces.calls == []
+
+
+@pytest.mark.parametrize("real", [True, False], ids=["the real piece", "the stand-in"])
+def test_furnishing_a_loop_without_pieces_does_nothing_raises_nothing_and_nothing_stands(path, request, real):
+    stand_in = None if real else request.getfixturevalue("stand_in")
+    loop, _, _ = furnished(path, pieces=False)
+    for where in life(loop):
+        assert loop.furnish("bed", True) is None, where
+        assert loop.standing("bed") is False, where
+        assert real or (stand_in.made, stand_in.beside) == ([], []), where
+    assert where == "after the quit"
+
+
+def test_a_name_the_table_got_after_the_start_is_furnished_with_nothing_and_raises_nothing(path, monkeypatch):
+    loop, _, _ = furnished(path)
+    loop.start(NOON)
+    monkeypatch.setitem(PIECES, "post", BED)
+    assert loop.furnish("post", True) is None
+    assert (loop.standing("post"), loop.standing("bed")) == (False, False)
+
+
+@WITH_AND_WITHOUT
+@pytest.mark.parametrize("name", ["post", "Bed", "", None, 3, ["bed"]], ids=repr)
+def test_furnish_refuses_a_name_that_is_no_piece_whatever_the_loop_is_doing_and_says_the_name(path, pieces, name):
+    loop, _, pieces = furnished(path, pieces)
+    for where in life(loop):
+        with pytest.raises(ValueError) as refused:
+            loop.furnish(name, True)
+        assert f"not {name!r}" in str(refused.value), where
+        assert loop.standing("bed") is False, where
+    assert where == "after the quit" and (pieces is None or pieces.calls == [])
+
+
+def test_furnishing_asks_nothing_of_the_window_or_the_screens_pieces_draws_no_number_and_writes_no_file(path):
+    window, pieces, rng = FakeWindow(), FakePieces(), random.Random(0)
+    loop = Loop(window, path, rng, pieces=pieces)
+    loop.start(NOON)
+    now = run(loop, NOON, 5)
+    seen, drawn = list(window.calls), rng.getstate()
+    loop.furnish("bed", True)
+    loop.furnish("bed", True)
+    assert loop.standing("bed") is True
+    assert (window.calls, pieces.calls, rng.getstate()) == (seen, [], drawn)
+    # A first run: nothing was saved yet, and the furnishing is no reason to.
+    assert not path.exists() and loop.save_error is None
+    run(loop, now, 5)
+    assert not path.exists()
+
+
+def test_a_furnished_loop_and_one_that_is_not_have_the_same_cat_window_and_file_after_the_same_ticks(tmp_path):
+    loops = []
+    for name, furnish in (("plain.json", False), ("furnished.json", True)):
+        store.save(tmp_path / name, RESTED_TAMA, NOON)
+        window, pieces = FakeWindow(), FakePieces()
+        loop = Loop(window, tmp_path / name, random.Random(0), Pointer(900.0), pieces)
+        loop.start(NOON)
+        now = run(loop, NOON, 300)
+        if furnish:
+            loop.furnish("bed", True)
+        assert loop.standing("bed") is furnish
+        now = run(loop, now, 300)
+        loop.chase(True)
+        now = run(loop, now, 20)
+        seen = (facts(loop), loop.rate, loop.chasing, loop.name)
+        loop.quit(now)
+        loops.append((window.calls, seen, pieces.calls, (tmp_path / name).read_bytes()))
+    assert loops[0] == loops[1] and loops[0][2] == [] and len(loops[0][0]) > 600
+
+
+def strolling(path):
+    """A running loop with pieces whose cat walks from 300 to 900, and the time: the cat is past 400."""
+    store.save(path, TAMA, NOON)
+    loop = Loop(FakeWindow(), path, Rigged(WANDER, 0.9), pieces=FakePieces())
+    loop.start(NOON)
+    now = NOON
+    while loop.cat.x < 400:
+        now = run(loop, now, 1)
+        assert now < NOON + MINUTE, "never walked"
+    return loop, now
+
+
+def test_a_furnished_bed_that_is_taken_away_does_not_stand_and_stands_again_when_it_is_put_out_again(path):
+    loop, now = strolling(path)
+    loop.furnish("bed", True)
+    assert loop.standing("bed") is True
+    assert loop.furnish("bed", False) is None
+    assert loop.standing("bed") is False
+    there = loop.cat.x
+    run(loop, now, 20)
+    assert loop.standing("bed") is False and loop.cat.x > there
+    loop.furnish("bed", True)
+    assert loop.standing("bed") is True
+
+
+def test_a_standing_piece_is_put_away_once_and_one_that_does_not_stand_is_not_asked_at_all(path, stand_in):
+    loop, now = strolling(path)
+    loop.furnish("bed", False)
+    assert (stand_in.away, stand_in.beside) == ([], [])
+    loop.furnish("bed", True)
+    loop.furnish("bed", False)
+    assert stand_in.away == ["bed"]
+    loop.furnish("bed", False)
+    run(loop, now, 5)
+    loop.furnish("bed", False)
+    assert stand_in.away == ["bed"] and len(stand_in.beside) == 1
+
+
+def test_a_piece_put_out_again_is_placed_beside_the_cat_where_it_is_at_that_later_moment(path, stand_in):
+    loop, now = strolling(path)
+    first = loop.cat.x
+    loop.furnish("bed", True)
+    run(loop, now, 20)
+    loop.furnish("bed", False)
+    later = loop.cat.x
+    loop.furnish("bed", True)
+    assert stand_in.beside == [("bed", first), ("bed", later)] and first < later
+    assert stand_in.away == ["bed"]
+
+
+@pytest.mark.parametrize("what", [None, Cat.nap, Cat.chase, Cat.poke, lifted], ids=["idle", "nap", "chase", "poke", "held"])
+def test_the_piece_is_put_away_whatever_the_cat_is_doing_and_the_cat_is_not_touched(path, stand_in, what):
+    store.save(path, RESTED_TAMA, NOON)
+    loop = Loop(FakeWindow(), path, random.Random(0), Pointer(900.0), FakePieces())
+    loop.start(NOON)
+    loop.furnish("bed", True)
+    if what is not None:
+        what(loop.cat)
+    pet = loop.cat
+    before = (facts(loop), pet.asleep, pet.chasing, pet.held, pet.sitting, loop.rate)
+    loop.furnish("bed", False)
+    assert stand_in.away == ["bed"] and loop.standing("bed") is False
+    assert (facts(loop), pet.asleep, pet.chasing, pet.held, pet.sitting, loop.rate) == before and loop.cat is pet
+
+
+def test_taking_away_before_the_start_or_after_the_quit_does_nothing_and_raises_nothing(path, stand_in):
+    loop, window, pieces = furnished(path)
+    assert loop.furnish("bed", False) is None
+    assert (stand_in.away, stand_in.made, window.calls, loop.cat) == ([], [], [], None)
+    loop.start(NOON)
+    loop.furnish("bed", True)
+    now = run(loop, NOON, 5)
+    loop.quit(now)
+    seen = list(window.calls)
+    # It stood when the loop was quit, and is not put away after it.
+    assert loop.furnish("bed", False) is None
+    assert stand_in.away == [] and window.calls == seen and pieces.calls == []
+
+
+@pytest.mark.parametrize("real", [True, False], ids=["the real piece", "the stand-in"])
+def test_taking_away_from_a_loop_without_pieces_does_nothing_and_raises_nothing(path, request, real):
+    stand_in = None if real else request.getfixturevalue("stand_in")
+    loop, _, _ = furnished(path, pieces=False)
+    for where in life(loop):
+        assert loop.furnish("bed", False) is None, where
+        assert loop.standing("bed") is False, where
+        assert real or (stand_in.made, stand_in.beside, stand_in.away) == ([], [], []), where
+    assert where == "after the quit"
+
+
+@WITH_AND_WITHOUT
+@pytest.mark.parametrize("name", ["post", "Bed", "", None, 3, ["bed"]], ids=repr)
+def test_taking_away_refuses_a_name_that_is_no_piece_whatever_the_loop_is_doing_and_says_the_name(path, pieces, name):
+    loop, _, pieces = furnished(path, pieces)
+    for where in life(loop):
+        with pytest.raises(ValueError) as refused:
+            loop.furnish(name, False)
+        assert f"not {name!r}" in str(refused.value), where
+    assert where == "after the quit" and (pieces is None or pieces.calls == [])
+
+
+def test_taking_away_asks_nothing_of_the_window_or_the_screens_pieces_draws_no_number_and_writes_no_file(path):
+    window, pieces, rng = FakeWindow(), FakePieces(), random.Random(0)
+    loop = Loop(window, path, rng, pieces=pieces)
+    loop.start(NOON)
+    now = run(loop, NOON, 5)
+    loop.furnish("bed", True)
+    seen, drawn = list(window.calls), rng.getstate()
+    loop.furnish("bed", False)
+    loop.furnish("bed", False)
+    assert loop.standing("bed") is False
+    assert (window.calls, pieces.calls, rng.getstate()) == (seen, [], drawn)
+    # A first run: nothing was saved yet, and the taking away is no reason to.
+    assert not path.exists() and loop.save_error is None
+    run(loop, now, 5)
+    assert not path.exists()
+
+
+def test_a_loop_that_furnishes_and_takes_away_and_one_that_does_neither_have_the_same_cat_window_and_file(tmp_path):
+    loops = []
+    for name, furnish in (("plain.json", False), ("furnished.json", True)):
+        store.save(tmp_path / name, RESTED_TAMA, NOON)
+        window, pieces = FakeWindow(), FakePieces()
+        loop = Loop(window, tmp_path / name, random.Random(0), Pointer(900.0), pieces)
+        loop.start(NOON)
+        now = run(loop, NOON, 300)
+        if furnish:
+            loop.furnish("bed", True)
+        now = run(loop, now, 300)
+        if furnish:
+            loop.furnish("bed", False)
+        assert loop.standing("bed") is False
+        now = run(loop, now, 300)
+        loop.chase(True)
+        now = run(loop, now, 20)
+        seen = (facts(loop), loop.rate, loop.chasing, loop.name)
+        loop.quit(now)
+        loops.append((window.calls, seen, pieces.calls, (tmp_path / name).read_bytes()))
+    assert loops[0] == loops[1] and loops[0][2] == [] and len(loops[0][0]) > 900

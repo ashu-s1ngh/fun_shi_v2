@@ -4,7 +4,7 @@ Every rule and preference the owner has given for this work, in one place.
 Anyone (person or agent) working in this repo follows them, in every project
 folder. When the owner
 gives a new one or changes one, this file is updated in the same turn.
-Last updated: 2026-11-30.
+Last updated: 2026-12-01.
 
 ## 1. Replies
 
@@ -58,6 +58,12 @@ Last updated: 2026-11-30.
   project and no other chat's folder or history: not to read, not to list,
   not to search. Only this repo's own folder is used. Agents are told the
   same.
+- No matter what happens, never go out of the project folder (set
+  2026-12-01, said again: "no matter what happens, never to go out of the
+  project folder"). There is no exception: not for a failing command, a
+  missing file, a setup step, a clean-up or a check. What cannot be done
+  inside this folder is not done, and the owner is told. Agents are told
+  the same.
 - Commands for a project are run from inside its folder.
 - No scratch files, stray changes or unrelated edits left behind.
 

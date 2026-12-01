@@ -3069,3 +3069,135 @@ Lessons:
 Known and left: a name that is no piece (FU2c); nothing makes a
 piece (FU3 and after); the piece's picture and place on Windows
 (FUP2 to FUP4).
+
+## 94. A piece's name and a piece's picture (items FU2c and FUP2a, 2026-12-01)
+
+| What | Where | How it works |
+|---|---|---|
+| A name that is no piece is refused | `deskcat/furniture.py`, `Piece.__init__` | The name is looked at first: it must be a text and a key of `sprites.PIECES` exactly as written, or a `ValueError` names it. The table is asked when the piece is made. |
+| The picture into the label | `deskcat/windows/piece.py`, `PieceWindow.show_frame(rgba)` | As the cat's window: `_colour_rows` of `window.py`, a `PhotoImage` of `SIZE` by `SIZE`, `put`, `zoom(SCALE)`, into the label, and kept in `_image`. The window stays hidden. |
+| Their tests | `tests/test_furniture.py`, `tests/test_windows_piece.py` | Eight names refused, the error's words, the name before the range, a name added to the table for the test; the calls for the bed's frame, the kept picture, a larger scale, a second frame, nothing shown. |
+
+Decisions and why:
+
+- A list as a name is a `ValueError`, not the `TypeError` that
+  asking the table would raise: one kind of error for one
+  mistake.
+- The piece borrows `_colour_rows` and does not write it again:
+  what `put()` takes is known in one place.
+- A wrong length and the same frame again are their own items
+  (FUP2b, FUP2c): each is a rule with its own tests.
+
+Lessons:
+
+- The fake tkinter writes down no `put` and no `zoom`. An order
+  of calls it does not log has to be read from what the calls
+  leave behind (the enlarged picture's rows).
+- Two breaks of a file within one second can run the old
+  bytecode; the breaks are run with bytecode off.
+
+Known and left: a frame of the wrong length (FUP2b); the same
+frame again (FUP2c); nothing makes a piece (FU3 and after); the
+piece's place on Windows (FUP3, FUP4).
+
+## 95. The loop can be handed pieces; a frame of the wrong length (items FU3a and FUP2b, 2026-12-01)
+
+| What | Where | How it works |
+|---|---|---|
+| Pieces for the loop | `deskcat/loop.py`, `Loop(window, path, rng, pointer=None, pieces=None)` | `pieces` is the screen's side of the furniture: anything with `show(name, rgba, x)` and `hide(name)`. One without both, to be called, is a `ValueError` where it is handed in. Kept as `_pieces`; nothing is asked of it yet. |
+| Whether there is furniture | `Loop.can_furnish` | True for a loop that was handed pieces, also before the start and after the quit, as `can_chase` is. Read-only. |
+| A frame of the wrong length | `deskcat/windows/piece.py`, `PieceWindow.show_frame` | First of all: not `SIZE * SIZE * 4` bytes is a `ValueError` with both numbers; Tk is asked nothing and the kept picture stays. |
+
+Decisions and why:
+
+- Pieces are refused in `__init__`, as a bad pointer is: the
+  mistake shows where it is made, not at the first bed.
+- `can_furnish` does not wait for the start: the menu is made
+  round a loop that has not started.
+
+Known and left: `standing(name)` (FU3b); the loop places nothing
+(FU4); the same frame again (FUP2c); a test for a bad colour
+(FUP2d).
+
+## 96. Whether a piece stands; the same frame again (items FU3b and FUP2c, 2026-12-01)
+
+| What | Where | How it works |
+|---|---|---|
+| The loop's furniture | `deskcat/loop.py`, `Loop.start` | A loop that was handed pieces makes one put-away `Piece` for each name in `PIECES`, over the world's `x_range`, in `_furniture`. A loop without pieces makes none. |
+| Whether a piece stands | `Loop.standing(name)` | The name first: a text that is a key of `PIECES`, or a `ValueError`. Then False before the start, after the quit and without pieces; otherwise the piece's own `standing`. |
+| The same frame again | `deskcat/windows/piece.py`, `PieceWindow.show_frame` | The frame shown is kept as bytes of its own in `_rgba`, set last. An equal frame returns after the length check and asks Tk nothing. |
+
+Decisions and why:
+
+- `standing` came with the pieces it reads: alone it would have
+  answered False always, and no test could have told it from
+  the real thing.
+- The tests put a stand-in for `Piece` into `deskcat.loop`:
+  nothing can place a piece through the loop until FU4.
+
+Known and left: nothing places a piece (FU4); the menu's entry
+(FU5); a test for a bad colour (FUP2d); a piece's place and
+showing on Windows (FUP3, FUP4).
+
+## 97. Beside the cat; a bad colour (items FU4a and FUP2d, 2026-12-01)
+
+| What | Where | How it works |
+|---|---|---|
+| How far beside | `deskcat/furniture.py`, `BESIDE = 64.0` | One cat's width as the cat is drawn today. A distance of the logic, as `CHASE_REACH` is. |
+| Placing beside the cat | `Piece.place_beside(x)` | `x + BESIDE`, or `x - BESIDE` when the right would be past the range's right edge (the edge is inside). Then `place`: clamped, a standing piece moved, a bad number refused with the piece as it was. |
+| A bad colour | `tests/test_windows_piece.py` | Tests only: a half-clear pixel or one in the key colour is a `ValueError`, Tk is asked nothing, the kept picture stays, the bad frame is not remembered and the good one still is. |
+
+Decisions and why:
+
+- The cat's width is the window's (`SIZE * SCALE`), and the
+  logic knows no window. A number of the logic's own keeps it
+  so; at another scale the bed is a little nearer or further.
+- The rule is the piece's and not the loop's: the piece has the
+  range and the clamp, and it can be tested without a loop.
+
+Lessons:
+
+- A break made by moving a line can fail for the wrong reason
+  (a name used before it is made fails every test). Read why a
+  break fails, not only that it does.
+
+Known and left: the loop places nothing yet (FU4b to FU4d); no
+test holds `BESIDE` to the window's size; a piece's place and
+showing on Windows (FUP3, FUP4).
+
+## 98. The loop stands a piece; a piece's window at its place (items FU4b and FUP3, 2026-12-01)
+
+| What | Where | How it works |
+|---|---|---|
+| Standing a piece | `deskcat/loop.py`, `Loop.furnish(name, on)` | The name first (`_piece(name)`, shared with `standing`). Not running, or no piece of that name: nothing. `on` true and the piece put away: `place_beside(cat.x)`. One that stands stays. `on` false does nothing yet. |
+| What it leaves alone | the same | The cat, the window, the screen's pieces, the save file, the random numbers. |
+| A piece's window at its place | `deskcat/windows/piece.py`, `PieceWindow.move_to(x)` | `_work_area()` of `window.py`, read on each call; the window's top-left corner at x and the work area's bottom less the side (`_side`). No work area is an `OSError` and nothing moves. |
+
+Decisions and why:
+
+- No height for a piece's window: a piece stands on the ground
+  only, so the logic's x is all there is to say.
+- The cat's doing does not matter to `furnish`: a bed put out
+  beside a sleeping or held cat is a bed on the ground.
+
+Known and left: `furnish(name, False)` (FU4c); the screen's
+pieces told (FU4d); the menu (FU5); showing and hiding a piece's
+window (FUP4).
+
+## 99. The loop takes a piece away; a piece's window is shown (items FU4c and FUP4a, 2026-12-01)
+
+| What | Where | How it works |
+|---|---|---|
+| Taking a piece away | `deskcat/loop.py`, `Loop.furnish(name, False)` | A standing piece is asked `put_away()`; one that is put away is not asked again. All else as for `on` true: the name first, nothing unless running with a piece of that name, nothing else touched. |
+| Showing a piece's window | `deskcat/windows/piece.py`, `PieceWindow.show()` | `deiconify()` on the piece's own window, never the root. Nothing is remembered; the picture and the place stay as set. |
+
+Decisions and why:
+
+- A piece's window never asks the root: the root is the cat's
+  window, which may be hidden behind a full-screen app and is
+  to stay so.
+- Put out again, a piece comes beside the cat where the cat is
+  then: nothing of the old place is kept (FU2b).
+
+Known and left: the screen's pieces told (FU4d); the menu (FU5);
+hiding a piece's window (FUP4b); `Pieces(root)` (FUP5).
